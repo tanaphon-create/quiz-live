@@ -91,3 +91,65 @@ html.gc-lite .in-go, html.gc-lite .intro-go, html.gc-lite .btn.big.gold, html.gc
 html.gc-lite .gt-ghost *, html.gc-lite .rk-stars i { animation-play-state: paused !important; }
 html.gc-lite #gcFestFront, html.gc-lite .gf-snow:nth-child(2n), html.gc-lite .gf-flk { display: none !important; }
 html.gc-lite .u3-tilt.u3-on { transform: none !important; }
+
+/* ═════════ ชั้น 3D ส่วนที่ 2: ทุกชิ้นบนเว็บนูนแบบของเล่นปั้น (เบาเครื่อง: ไม่มีแอนิเมชันเงา/ฟิลเตอร์) ═════════ */
+:root { --u3-ext: 0 1px 0 #E4DEFA, 0 2px 0 #D8D0F6, 0 3px 0 #CDC3F2, 0 4px 0 #C2B6EE, 0 5px 0 #B7AAEA, 0 8px 14px rgba(60,40,150,.28); }
+
+/* หัวข้อใหญ่ + ตัวเลขสำคัญ: ตัวหนังสือนูนเป็นชั้น ๆ */
+.board-h, .live-title, .ex-title, .ls-title, .room-title, .ed-title, .lj-title, .gc-hero h1, .hero-txt h1, .sec > h2 { text-shadow: var(--u3-ext); }
+.pin, .ex-pin, .loy-pin, .pin-pill b, .count b, .big-num, .final-score, .rank-big b, .ready-num, .timer span, .pod-col span, .bar-n, .gscore, .bz-gscore {
+  text-shadow: 0 1px 0 rgba(255,255,255,.6), 0 2px 0 rgba(0,0,0,.07), 0 3px 0 rgba(0,0,0,.07), 0 4px 0 rgba(0,0,0,.07), 0 8px 14px rgba(40,20,120,.25); }
+
+/* ไอคอนวงกลม: ลูกปัดนูนมีไฮไลต์ */
+.mode .mi, .md-i, .dp-ico, .aw-badge, .bs-ico, .po-ico, .bar-ico, .big-ico, .ar-chip, .rd-kind {
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.75), inset 0 -4px 6px rgba(60,40,150,.12), 0 5px 10px -3px rgba(60,40,150,.3); }
+
+/* ปุ่มเลือกโหมด: ก้อนนูน กดยุบ */
+.mode { box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 4px 0 color-mix(in srgb, var(--mc, #9B7BFF) 28%, #fff), 0 10px 18px -10px color-mix(in srgb, var(--mc, #9B7BFF) 60%, transparent);
+  transition: transform .28s var(--u3-spring), box-shadow .2s, background .2s; }
+.mode:active { transform: translateY(3px) scale(.97); box-shadow: inset 0 2px 4px rgba(0,0,0,.1), 0 1px 0 color-mix(in srgb, var(--mc, #9B7BFF) 28%, #fff); }
+
+/* แท็บ/ปุ่มแบ่งส่วน: เม็ดยานูน · อันที่เลือกนูนเด่น */
+.end-tabs button, .live-tabs button, .tabs button, .src-seg button, .dp-seg button, .ltb button {
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.7), 0 3px 0 rgba(120,100,210,.18), 0 6px 12px -6px rgba(60,40,150,.3);
+  transition: transform .25s var(--u3-spring), box-shadow .2s; }
+:is(.end-tabs, .live-tabs, .tabs, .src-seg, .dp-seg) button:is(.on, [aria-selected="true"]) {
+  transform: translateY(-2px); box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 4px 0 rgba(0,0,0,.18), 0 10px 18px -8px rgba(60,40,150,.45); }
+:is(.end-tabs, .live-tabs, .tabs, .src-seg, .dp-seg) button:active { transform: translateY(2px); }
+
+/* สวิตช์เปิด/ปิด: รางบุ๋ม ปุ่มกลมนูน */
+.tog span { box-shadow: inset 0 3px 5px rgba(40,20,120,.22); }
+.tog span::after { box-shadow: 0 3px 6px rgba(40,20,120,.3), inset 0 -2px 0 rgba(0,0,0,.06); transition: left .3s var(--u3-spring); }
+
+/* นาฬิกาจับเวลา: ลอยนูน */
+.timer { border-radius: 50%; box-shadow: 0 10px 22px -6px rgba(60,40,150,.35), inset 0 3px 0 rgba(255,255,255,.5); }
+
+/* แถวอันดับ: การ์ดนูน */
+.rk { box-shadow: inset 0 2px 0 #fff, 0 4px 0 rgba(120,100,210,.14), 0 14px 26px -14px rgba(60,40,150,.4); }
+.rk:first-child { box-shadow: inset 0 2px 0 #fff, 0 5px 0 #F2C94C, 0 16px 28px -12px rgba(230,170,30,.5); }
+.all-rank tr.top td { text-shadow: 0 1px 0 #fff; }
+
+/* โพเดียม: แท่นมีฝาด้านบน + เงาข้าง + ประกายตายตัว */
+.pod-col { position: relative; box-shadow: inset 0 -12px 0 rgba(0,0,0,.14), inset 8px 0 0 rgba(255,255,255,.18), inset -8px 0 0 rgba(0,0,0,.06), 0 18px 30px -12px rgba(60,40,150,.45); }
+.pod-col::before { content: ''; position: absolute; left: 6px; right: 6px; top: -11px; height: 12px; border-radius: 12px 12px 0 0; background: rgba(255,255,255,.6); box-shadow: inset 0 2px 0 #fff; }
+.pod-col::after { content: ''; position: absolute; inset: 0 55% 30% 8%; border-radius: 16px 0 60% 0; background: linear-gradient(160deg, rgba(255,255,255,.45), rgba(255,255,255,0)); pointer-events: none; }
+
+/* กล่องโต้ตอบ (dialog): เด้งเข้าแบบ 3 มิติ */
+dialog[open], .dlg[open] { animation: u3Dlg .45s var(--u3-ease) both; box-shadow: inset 0 2px 0 #fff, 0 6px 0 rgba(120,100,210,.16), 0 30px 60px -20px rgba(30,15,90,.55); }
+@keyframes u3Dlg { from { opacity: 0; transform: perspective(900px) rotateX(18deg) translateY(30px) scale(.92); } }
+
+/* ชิปชื่อ/ป้ายเล็ก + รายการผู้เล่น + กล่องข้อความ */
+.name-plate, .pod-name, .ar-name, .me-chip, .sid-chip, .team-chip, .mchip2, .gmem, .ls-opt, .ex-chk, .ex-nums button, .opt {
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.7), 0 3px 0 rgba(120,100,210,.14), 0 6px 12px -6px rgba(60,40,150,.28); }
+.opt { transition: transform .25s var(--u3-spring); } .opt:active { transform: translateY(2px) scale(.96); }
+.say, .in-bubble, .ch-bub, .ar-say, .rdw-say { box-shadow: inset 0 2px 0 #fff, 0 4px 0 rgba(120,100,210,.14), 0 12px 20px -10px rgba(60,40,150,.35); }
+
+/* ข้อสอบ: ตัวเลือกเป็นปุ่มนูน (ไม่มีการขยับ เพื่อให้ทำข้อสอบได้นิ่ง) */
+.ex-opt, .ex-ch { box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 3px 0 rgba(120,100,210,.16), 0 8px 14px -8px rgba(60,40,150,.3); }
+
+/* ตารางคะแนน/ข้อมูล: หัวตารางนูน */
+:is(.all-rank, .ex-tbl, .bn-tbl, .loy-tbl) thead th { box-shadow: inset 0 -3px 0 rgba(120,100,210,.12), inset 0 2px 0 rgba(255,255,255,.7); }
+
+/* โหมดเบาเครื่อง: ตัดแอนิเมชันเปิดกล่อง */
+html.gc-lite dialog[open] { animation: none; }
+@media (prefers-reduced-motion: reduce) { dialog[open], .dlg[open] { animation: none; } }
