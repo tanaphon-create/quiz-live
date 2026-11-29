@@ -160,7 +160,11 @@ export function cellDetailHtml(ov, classes, subj, cid, key) {
   const grp = { none: [], fail: [], wait: [], doing: [], pass: [] };
   st.forEach((x) => { const r = B[x.sid]; const k = !r ? 'none' : r.state === 'locked' ? 'doing' : r.state; grp[k].push({ ...x, r }); });
   const T = { none: '⛔ ยังไม่สอบ', fail: '❌ ไม่ผ่าน (สอบแก้ตัวได้)', wait: '⏳ ส่งแล้ว รอตรวจ', doing: '✍️ กำลังทำ / ถูกตัดสิทธิ์', pass: '✅ ผ่าน' };
+  const PICK = { none: 'makeup', fail: 'retake' }, can = grp.none.length + grp.fail.length;
   return `<div class="card ov-detail"><div class="bk-head"><div><h3>${esc(c.name)} · 📄 ${esc(s.title)}</h3><p class="muted">${st.length} คนในห้อง</p></div><button class="btn light sm" data-ovclose>ปิด ✕</button></div>
-    <div class="ov-groups">${Object.entries(grp).filter(([, v]) => v.length).map(([k, v]) => `<section class="ov-g ${k}"><h4>${T[k]} <small>${v.length} คน</small></h4>
-      <ul>${v.map((x) => `<li><span>${esc(x.sid)}</span><b>${esc(x.name)}</b>${x.r?.score != null ? `<em>${x.r.score}/${x.r.total}</em>` : ''}</li>`).join('')}</ul></section>`).join('')}</div></div>`;
+    <div class="ov-groups">${Object.entries(grp).filter(([, v]) => v.length).map(([k, v]) => `<section class="ov-g ${k}"><h4>${PICK[k] ? `<label class="ov-all"><input type="checkbox" data-ovall checked> ` : ''}${T[k]} <small>${v.length} คน</small>${PICK[k] ? '</label>' : ''}</h4>
+      <ul>${v.map((x) => `<li>${PICK[k] ? `<input type="checkbox" data-ovpick="${PICK[k]}" value="${esc(x.sid)}" checked aria-label="เลือก ${esc(x.name)}">` : ''}<span>${esc(x.sid)}</span><b>${esc(x.name)}</b>${x.r?.score != null ? `<em>${x.r.score}/${x.r.total}</em>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>
+    ${can ? `<div class="ov-go"><div><b>🔁 เปิดห้องสอบรอบใหม่ให้คนที่ยังไม่สอบ / ยังไม่ผ่าน</b><small>ยังไม่สอบ = สอบซ่อม (ได้คะแนนจริง) · ไม่ผ่าน = สอบแก้ตัว (ได้ไม่เกินเกณฑ์) · PIN ใหม่ เข้าได้เฉพาะคนที่ติ๊ก · ข้อเดิม สุ่มลำดับใหม่</small></div>
+      <label class="ov-dur">เวลา <input class="input" type="number" id="ovDur" min="1" max="300" value=""> นาที</label>
+      <button class="btn gold" id="ovGo" data-set="${esc(key)}">🔁 เปิดห้องสอบให้ ${can} คนที่เลือก</button></div>` : '<p class="ov-done">🎉 ทุกคนในห้องนี้สอบผ่านชุดนี้แล้ว</p>'}</div>`;
 }

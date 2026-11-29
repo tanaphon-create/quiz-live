@@ -5,8 +5,8 @@ import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
-import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130d';
-import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130d';
+import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130e';
+import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130e';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
@@ -50,7 +50,7 @@ async function loadSetup() {
   $('#subjList').innerHTML = subjectList(sets).map((s) => `<option value="${esc(s)}">`).join('');
   $('#openBtn').disabled = !quizzes.length;
   quizInfo();
-  await renderOpenList();
+  if (roomsData) drawRooms(); else await renderOpenList();
   setTab(exTab || (Object.keys(exams).length ? 'ov' : 'bank'));
 }
 /* ── แท็บ: ภาพรวมห้องเรียน · ห้องสอบ · คลังข้อสอบ · เปิดห้องสอบ ── */
@@ -60,6 +60,7 @@ function setTab(t) {
   document.querySelectorAll('#exTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
   if (t === 'ov') renderOverview();
+  if (t === 'rooms' && !roomsData) renderOpenList();
 }
 $('#exTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
 let bookClasses = null, ovUi = { subject: '', allClasses: false }, ovData = null;
@@ -70,7 +71,7 @@ async function renderOverview(force) {
     try { bookClasses = (await bookApi({ action: 'classes' })).classes || []; } catch (e) { console.warn(e); bookClasses = bookClasses || null; }
     if (force) roomsData = await loadRooms(DB, exams);
   }
-  roomsData ||= await loadRooms(DB, exams);
+  if (!roomsData) { roomsData = await loadRooms(DB, exams); drawRooms(); }
   ovData = buildOverview(roomsData, sets, bookClasses || []);
   if (!ovUi.subject) ovUi.subject = Object.keys(ovData.data)[0] || '';
   body.innerHTML = overviewHtml(ovData, bookClasses, ovUi);
@@ -81,7 +82,48 @@ $('#overview').onclick = (e) => {
   const c = e.target.closest('[data-cell]');
   if (c) { const [cid, k] = c.dataset.cell.split('|'); $('#ovDetail').innerHTML = cellDetailHtml(ovData, bookClasses, ovUi.subject, cid, k); $('#ovDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
   if (e.target.closest('[data-ovclose]')) $('#ovDetail').innerHTML = '';
+  const all = e.target.closest('[data-ovall]');
+  if (all) { const on = all.checked; all.closest('.ov-g').querySelectorAll('[data-ovpick]').forEach((c) => (c.checked = on)); }
+  if (e.target.closest('[data-ovpick], [data-ovall]')) ovPickCount();
+  const go = e.target.closest('#ovGo'); if (go) return ovOpenRoom(go);
 };
+function ovPickCount() {
+  const n = document.querySelectorAll('#ovDetail [data-ovpick]:checked').length, b = $('#ovGo');
+  if (b) { b.disabled = !n; b.textContent = n ? `🔁 เปิดห้องสอบให้ ${n} คนที่เลือก` : '🔁 เลือกนักเรียนก่อน'; }
+}
+// ห้องหลักล่าสุดของชุดข้อสอบนี้ (ห้องสอบแก้ตัว/ซ่อมจะผูกกับห้องนี้ → คะแนนรวมกับรอบเดิม)
+function latestRootOf(setKey) {
+  const roots = Object.values(roomsData || {}).filter((r) => !r.meta.retakeOf && ((r.rec?.setId || 't:' + r.meta.title) === setKey));
+  return roots.sort((a, b) => (b.meta.createdAt || 0) - (a.meta.createdAt || 0))[0] || null;
+}
+async function ovOpenRoom(btn) {
+  const allow = {};
+  document.querySelectorAll('#ovDetail [data-ovpick]:checked').forEach((c) => (allow[c.value] = c.dataset.ovpick));
+  const n = Object.keys(allow).length; if (!n) return toast('ยังไม่ได้เลือกนักเรียน');
+  const root = latestRootOf(btn.dataset.set); if (!root) return toast('ไม่พบห้องสอบหลักของชุดนี้');
+  const nm = Object.values(allow).filter((k) => k === 'makeup').length, nr = n - nm;
+  if (!confirm(`เปิดห้องสอบ “${root.meta.title}” รอบใหม่ให้ ${n} คน?\n• สอบซ่อม (ยังไม่สอบ) ${nm} คน — ได้คะแนนตามจริง\n• สอบแก้ตัว (ยังไม่ผ่าน) ${nr} คน — ได้ไม่เกินเกณฑ์ผ่าน\n\nPIN ใหม่ · เข้าได้เฉพาะคนที่เลือก · เวลา ${$('#ovDur').value || root.meta.duration} นาที`)) return;
+  btn.disabled = true;
+  try {
+    const p = await openRetakeRoom(root.pin, allow, +$('#ovDur').value || root.meta.duration);
+    toast(`เปิดห้องสอบแล้ว (${n} คน) — PIN ${p}`, 5000); openProctor(p);
+  } catch (err) { console.error(err); toast('เปิดห้องสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); btn.disabled = false; }
+}
+/* สร้างห้องสอบแก้ตัว/ซ่อมใต้ห้องหลัก (ใช้ทั้งจากจอคุมสอบและหน้าภาพรวม) */
+async function openRetakeRoom(root, allow, duration) {
+  const rootMeta = await DB.get(`quiz/exams/${root}/meta`), rootRec = exams[root];
+  const paper = await DB.get(`quiz/exams/${root}/paper`);
+  const round = Object.values(exams).filter((x) => x.retakeOf === root).reduce((m, x) => Math.max(m, x.round || 0), 0) + 1;
+  const p = await newPin();
+  const m = { ...rootMeta, hostUid: me, state: 'open', revealed: false, retakeOf: root, round, duration: Math.max(1, +duration || rootMeta.duration || 30), createdAt: Date.now() };
+  delete m.closedAt; delete m.revealedAt; delete m.autoRevealed; delete m.roster;
+  await DB.set(`quiz/exams/${p}`, { meta: m, paper, allow });
+  const rec = { title: rootRec?.title || rootMeta.title, subject: rootRec?.subject || rootMeta.subject || '', setId: rootRec?.setId || '', key: rootRec?.key || [], retakeOf: root, round, createdAt: m.createdAt };
+  await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
+  sendRoster(p);
+  roomsData = null;   // ครั้งหน้าที่เปิดแท็บห้องสอบ/ภาพรวม จะโหลดใหม่
+  return p;
+}
 $('#overview').onchange = (e) => { if (e.target.id === 'ovAll') { ovUi.allClasses = e.target.checked; renderOverview(); } };
 function quizInfo() {
   const q = quizzes.find((x) => x.id === $('#quizSel').value);
@@ -101,7 +143,15 @@ $('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo;
 
 let roomsData = null, roomUi = { subject: 'all', status: 'all' };
 async function renderOpenList() {
+  if ($('#openList').childElementCount) $('#openList').classList.add('loading');
   roomsData = await loadRooms(DB, exams);
+  $('#openList').classList.remove('loading');
+  ovData = null;   // ภาพรวมคำนวณใหม่จากข้อมูลชุดใหม่
+  drawRooms();
+}
+/* วาดรายการห้องสอบจากข้อมูลที่โหลดไว้ (กดตัวกรองไม่ต้องโหลดใหม่ → ลื่น) */
+function drawRooms() {
+  if (!roomsData) return;
   const metas = Object.fromEntries(Object.entries(roomsData).map(([p, r]) => [p, r.meta]));
   const all = Object.keys(metas);
   renderOpenList.metas = metas; renderOpenList.kids = (r) => all.filter((p) => metas[p]?.retakeOf === r);
@@ -141,8 +191,8 @@ $('#openList').onclick = (e) => {
   if (g('close')) return closeFromList(g('close'));
   if (e.target.closest('#delPicked')) return deleteRooms(picked());
   if (e.target.closest('#roomsReload')) return renderOpenList();
-  const fs = e.target.closest('[data-fsubj]'); if (fs) { roomUi.subject = fs.dataset.fsubj; return renderOpenList(); }
-  const ft = e.target.closest('[data-fstat]'); if (ft) { roomUi.status = ft.dataset.fstat; return renderOpenList(); }
+  const fs = e.target.closest('[data-fsubj]'); if (fs) { roomUi.subject = fs.dataset.fsubj; return drawRooms(); }
+  const ft = e.target.closest('[data-fstat]'); if (ft) { roomUi.status = ft.dataset.fstat; return drawRooms(); }
   if (e.target.closest('#pickAll')) { document.querySelectorAll('#openList [data-pick]').forEach((c) => { c.checked = renderOpenList.metas[c.dataset.pick]?.state !== 'open'; }); $('#openList').onchange(); }
 };
 
@@ -452,15 +502,8 @@ async function retakeDialog(body, close) {
       if (!n) return toast('ยังไม่ได้เลือกนักเรียน');
       $('#rtGo').disabled = true;
       try {
-        const root = family.root, rootRec = exams[root] || exams[pin];
-        const paper = await DB.get(`quiz/exams/${root}/paper`);
-        const p = await newPin(), round = family.rounds + 1;
-        const m = { ...family.rootMeta, hostUid: me, state: 'open', revealed: false, retakeOf: root, round, duration: Math.max(1, +$('#rtDur').value || meta.duration), createdAt: Date.now() };
-        delete m.closedAt; delete m.revealedAt; delete m.autoRevealed;
-        await DB.set(`quiz/exams/${p}`, { meta: m, paper, allow });
-        const rec = { title: rootRec.title, subject: rootRec.subject || '', setId: rootRec.setId || '', key: rootRec.key, retakeOf: root, round, createdAt: m.createdAt };
-        await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
-        close(); toast(`เปิดห้องสอบรอบ ${round} แล้ว (${n} คน) — PIN ใหม่ ${p}`, 5000); openProctor(p);
+        const p = await openRetakeRoom(family.root, allow, +$('#rtDur').value || meta.duration);
+        close(); toast(`เปิดห้องสอบรอบ ${exams[p].round} แล้ว (${n} คน) — PIN ใหม่ ${p}`, 5000); openProctor(p);
       } catch (err) { console.error(err); toast('เปิดห้องสอบไม่สำเร็จ'); $('#rtGo').disabled = false; }
     };
   };

@@ -305,3 +305,14 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 }
 .ex-wrap.wide { grid-template-columns: minmax(0, 1fr); } .ex-wrap.wide > * { min-width: 0; }
 .ex-ov, .ex-open { overflow: hidden; }
+
+/* เปิดห้องสอบรอบใหม่จากภาพรวม */
+.ov-g li { grid-template-columns: auto auto 1fr auto; align-items: center; }
+.ov-g li:not(:has(input)) { grid-template-columns: auto 1fr auto; }
+.ov-g input[type=checkbox] { width: 17px; height: 17px; accent-color: #7C5CFF; }
+.ov-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ov-go { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #FFF8E6, #F3EEFF); border: 2px solid #F5D98B; }
+.ov-go > div { display: grid; flex: 1 1 280px; } .ov-go small { color: #6B6291; font-size: .82rem; }
+.ov-dur { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #4A4170; } .ov-dur .input { width: 76px; padding: 6px 8px; }
+.ov-done { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: #F0FCF6; color: #166534; font-weight: 600; }
+#openList.loading { opacity: .55; pointer-events: none; transition: opacity .2s; }
