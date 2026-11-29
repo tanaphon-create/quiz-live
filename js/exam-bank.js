@@ -10,7 +10,11 @@ const norm = (q) => {
   const choices = type === 'tf' ? ['ถูก', 'ผิด', '', ''] : [0, 1, 2, 3].map((i) => String(q.choices?.[i] ?? ''));
   return { type, text: String(q.text || ''), image: String(q.image || ''), choices, correct: Math.max(0, Math.min(type === 'tf' ? 1 : 3, +q.correct || 0)) };
 };
-export const normSet = (s) => ({ id: s.id || uid8(), title: String(s.title || 'ชุดข้อสอบ').slice(0, 120), questions: (s.questions || []).map(norm), updatedAt: s.updatedAt || Date.now() });
+export const normSet = (s) => ({ id: s.id || uid8(), title: String(s.title || 'ชุดข้อสอบ').slice(0, 120), subject: String(s.subject || '').trim().slice(0, 60), questions: (s.questions || []).map(norm), updatedAt: s.updatedAt || Date.now() });
+const SUBJ_NONE = 'ไม่ระบุวิชา';
+const subjOfSet = (s) => String(s?.subject || '').trim() || SUBJ_NONE;
+export const subjectList = (sets) => [...new Set(Object.values(sets).map((s) => String(s.subject || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'));
+let bankSubj = 'all';
 
 /* ───────── นำเข้าไฟล์: JSON (รูปแบบเดียวกับเกม) หรือ Excel แบบ Kahoot ───────── */
 let XLSX = null;
@@ -52,16 +56,26 @@ export async function importFile(file) {
 
 /* ───────── รายการคลังข้อสอบ ───────── */
 export function renderBank(box, sets, h) {
-  const list = Object.values(sets).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  box.innerHTML = `<div class="bk-head"><div><h2>📚 คลังข้อสอบ</h2><p class="muted">ข้อสอบแยกจากชุดคำถามของเกม · แก้ที่นี่ไม่กระทบเกม</p></div>
-    <div class="row"><label class="btn light">⤒ นำเข้าไฟล์ (.xlsx / .json)<input type="file" id="bkImport" accept=".json,.xlsx,.xls,application/json" hidden multiple></label>
-    <button type="button" class="btn gold" id="bkNew">＋ สร้างชุดข้อสอบ</button></div></div>
-    ${list.length ? `<ul class="bk-list">${list.map((s) => { const ok = s.questions.filter(usable).length; return `<li>
+  const all = Object.values(sets).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const subjects = [...new Set(all.map(subjOfSet))].sort((a, b) => (a === SUBJ_NONE) - (b === SUBJ_NONE) || a.localeCompare(b, 'th'));
+  if (bankSubj !== 'all' && !subjects.includes(bankSubj)) bankSubj = 'all';
+  const list = all.filter((s) => bankSubj === 'all' || subjOfSet(s) === bankSubj);
+  const row = (s) => { const ok = s.questions.filter(usable).length; return `<li>
       <div><b>${esc(s.title)}</b><small>${ok} ข้อ${ok < s.questions.length ? ` · ยังไม่สมบูรณ์ ${s.questions.length - ok} ข้อ` : ''} · แก้ล่าสุด ${new Date(s.updatedAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
       <span class="sp"></span>
+      <button type="button" class="btn light sm" data-subj="${s.id}" title="ย้ายไปวิชาอื่น">🏷 วิชา</button>
       <button type="button" class="btn light sm" data-edit="${s.id}">✏️ แก้ไข</button>
       <button type="button" class="btn light sm" data-dl="${s.id}" title="ดาวน์โหลดไฟล์ข้อสอบ">⤓</button>
-      <button type="button" class="btn light sm ex-danger" data-del="${s.id}" title="ลบชุดข้อสอบ">🗑</button></li>`; }).join('')}</ul>`
+      <button type="button" class="btn light sm ex-danger" data-del="${s.id}" title="ลบชุดข้อสอบ">🗑</button></li>`; };
+  const grouped = subjects.filter((g) => bankSubj === 'all' || g === bankSubj).map((g) => {
+    const items = list.filter((s) => subjOfSet(s) === g);
+    return items.length ? `<section class="bk-subj"><h3>📘 ${esc(g)} <small>${items.length} ชุด</small></h3><ul class="bk-list">${items.map(row).join('')}</ul></section>` : '';
+  }).join('');
+  box.innerHTML = `<div class="bk-head"><div><h2>📚 คลังข้อสอบ</h2><p class="muted">แยกเป็นชุดตามรายวิชา · กด “🏷 วิชา” เพื่อย้ายชุดไปวิชาอื่น · แก้ที่นี่ไม่กระทบเกม</p></div>
+    <div class="row"><label class="btn light">⤒ นำเข้าไฟล์ (.xlsx / .json)<input type="file" id="bkImport" accept=".json,.xlsx,.xls,application/json" hidden multiple></label>
+    <button type="button" class="btn gold" id="bkNew">＋ สร้างชุดข้อสอบ</button></div></div>
+    ${subjects.length > 1 ? `<div class="seg-chips bk-chips" role="group" aria-label="กรองตามวิชา"><button type="button" data-bsubj="all" class="${bankSubj === 'all' ? 'on' : ''}">ทุกวิชา (${all.length})</button>${subjects.map((g) => `<button type="button" data-bsubj="${esc(g)}" class="${bankSubj === g ? 'on' : ''}">${esc(g)} (${all.filter((s) => subjOfSet(s) === g).length})</button>`).join('')}</div>` : ''}
+    ${all.length ? grouped
       : '<p class="bk-empty">ยังไม่มีชุดข้อสอบ — กด “＋ สร้างชุดข้อสอบ” หรือนำเข้าไฟล์ Excel แบบ Kahoot / ไฟล์ .json</p>'}`;
   $('#bkNew').onclick = () => h.edit(normSet({ title: 'ชุดข้อสอบใหม่', questions: [blankQ()] }), true);
   $('#bkImport').onchange = async (e) => {
@@ -73,6 +87,13 @@ export function renderBank(box, sets, h) {
   };
   box.onclick = (e) => {
     const id = (k) => e.target.closest(`[data-${k}]`)?.dataset[k];
+    const bs = e.target.closest('[data-bsubj]'); if (bs) { bankSubj = bs.dataset.bsubj; renderBank(box, sets, h); return; }
+    if (id('subj')) {
+      const s = sets[id('subj')], have = subjectList(sets);
+      const v = prompt(`ย้ายชุด “${s.title}” ไปวิชา:\n(พิมพ์ชื่อวิชา เช่น ส32104 ประวัติศาสตร์ · เว้นว่าง = ไม่ระบุวิชา)${have.length ? '\n\nวิชาที่มีแล้ว:\n• ' + have.join('\n• ') : ''}`, s.subject || '');
+      if (v != null) h.save(normSet({ ...s, subject: v }));
+      return;
+    }
     if (id('edit')) h.edit(structuredClone(sets[id('edit')]), false);
     if (id('del')) { const s = sets[id('del')]; if (confirm(`ลบชุดข้อสอบ “${s.title}”? (ห้องสอบที่เคยเปิดไปแล้วยังดูผลได้ตามเดิม)`)) h.remove(s.id); }
     if (id('dl')) { const s = sets[id('dl')]; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ title: s.title, questions: s.questions }, null, 1)], { type: 'application/json' })); a.download = s.title + '.json'; a.click(); }
@@ -127,6 +148,8 @@ export function openEditor(set, { onSave, onClose }) {
     touch(); draw();
   };
   $('#edTitle').oninput = (e) => { set.title = e.target.value; touch(); };
+  $('#edSubject').value = set.subject || '';
+  $('#edSubject').oninput = (e) => { set.subject = e.target.value; touch(); };
   $('#edSave').onclick = async () => {
     set.title = set.title.trim() || 'ชุดข้อสอบ';
     set.questions.forEach((q) => delete q._mc);

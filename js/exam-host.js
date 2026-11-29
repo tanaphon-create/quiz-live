@@ -5,7 +5,8 @@ import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
-import { usable, renderBank, openEditor } from './exam-bank.js';
+import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130d';
+import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130d';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
@@ -42,13 +43,46 @@ async function loadSetup() {
   drawBank();
   quizzes = Object.values(sets).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).filter((q) => q.questions.some(usable));
   exams = (await DB.get(`quiz/banks/${me}/exams`)) || {};
+  const qsubj = [...new Set(quizzes.map(subjOf))].sort((a, b) => (a === NOSUBJ) - (b === NOSUBJ) || a.localeCompare(b, 'th'));
   $('#quizSel').innerHTML = quizzes.length
-    ? quizzes.map((q) => `<option value="${esc(q.id)}">${esc(q.title)} (${q.questions.filter(usable).length} ข้อ)</option>`).join('')
+    ? qsubj.map((g) => `<optgroup label="📘 ${esc(g)}">${quizzes.filter((q) => subjOf(q) === g).map((q) => `<option value="${esc(q.id)}">${esc(q.title)} (${q.questions.filter(usable).length} ข้อ)</option>`).join('')}</optgroup>`).join('')
     : '<option value="">ยังไม่มีชุดข้อสอบที่พร้อมใช้ — สร้างหรือนำเข้าในคลังข้อสอบก่อน</option>';
+  $('#subjList').innerHTML = subjectList(sets).map((s) => `<option value="${esc(s)}">`).join('');
   $('#openBtn').disabled = !quizzes.length;
   quizInfo();
   await renderOpenList();
+  setTab(exTab || (Object.keys(exams).length ? 'ov' : 'bank'));
 }
+/* ── แท็บ: ภาพรวมห้องเรียน · ห้องสอบ · คลังข้อสอบ · เปิดห้องสอบ ── */
+let exTab = sessionStorage.getItem('gc_exam_tab') || '';
+function setTab(t) {
+  exTab = t; try { sessionStorage.setItem('gc_exam_tab', t); } catch {}
+  document.querySelectorAll('#exTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
+  if (t === 'ov') renderOverview();
+}
+$('#exTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
+let bookClasses = null, ovUi = { subject: '', allClasses: false }, ovData = null;
+async function renderOverview(force) {
+  const body = $('#ovBody');
+  if (force || !bookClasses) {
+    body.innerHTML = '<p class="muted">กำลังโหลดรายชื่อห้องเรียนจากสมุดคะแนน และผลสอบทุกห้อง…</p>';
+    try { bookClasses = (await bookApi({ action: 'classes' })).classes || []; } catch (e) { console.warn(e); bookClasses = bookClasses || null; }
+    if (force) roomsData = await loadRooms(DB, exams);
+  }
+  roomsData ||= await loadRooms(DB, exams);
+  ovData = buildOverview(roomsData, sets, bookClasses || []);
+  if (!ovUi.subject) ovUi.subject = Object.keys(ovData.data)[0] || '';
+  body.innerHTML = overviewHtml(ovData, bookClasses, ovUi);
+}
+$('#ovReload').onclick = () => renderOverview(true);
+$('#overview').onclick = (e) => {
+  const s = e.target.closest('[data-osubj]'); if (s) { ovUi.subject = s.dataset.osubj; return renderOverview(); }
+  const c = e.target.closest('[data-cell]');
+  if (c) { const [cid, k] = c.dataset.cell.split('|'); $('#ovDetail').innerHTML = cellDetailHtml(ovData, bookClasses, ovUi.subject, cid, k); $('#ovDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+  if (e.target.closest('[data-ovclose]')) $('#ovDetail').innerHTML = '';
+};
+$('#overview').onchange = (e) => { if (e.target.id === 'ovAll') { ovUi.allClasses = e.target.checked; renderOverview(); } };
 function quizInfo() {
   const q = quizzes.find((x) => x.id === $('#quizSel').value);
   if (!q) { $('#quizInfo').textContent = ''; return; }
@@ -65,32 +99,15 @@ function drawBank() {
 async function saveSet(s) { await DB.set(`quiz/banks/${me}/examSets/${s.id}`, JSON.parse(JSON.stringify(s))); sets[s.id] = s; }
 $('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo;
 
-let showAll = false;
+let roomsData = null, roomUi = { subject: 'all', status: 'all' };
 async function renderOpenList() {
-  const all = Object.keys(exams);
-  const metas = Object.fromEntries(await Promise.all(all.map(async (p) => [p, await DB.get(`quiz/exams/${p}/meta`).catch(() => null)])));
-  // จัดกลุ่ม: ห้องสอบหลัก + สอบแก้ตัวแต่ละรอบอยู่ใต้ห้องหลัก
-  const roots = all.filter((p) => metas[p] && !metas[p].retakeOf).sort((a, b) => (metas[b].createdAt || 0) - (metas[a].createdAt || 0));
-  const kids = (r) => all.filter((p) => metas[p]?.retakeOf === r).sort((a, b) => (metas[a].round || 0) - (metas[b].round || 0));
-  const orphans = all.filter((p) => metas[p]?.retakeOf && !metas[metas[p].retakeOf]);
-  const shown = showAll ? roots : roots.slice(0, 8);
-  const badge = (m) => `<span class="ex-badge ${m.state}">${m.state === 'open' ? '🟢 เปิดอยู่' : m.revealed ? '📢 เฉลยแล้ว' : '⚪ ปิดแล้ว'}</span>`;
-  const row = (p, sub) => { const m = metas[p]; return `<li class="${sub ? 'sub' : ''}">
-      <input type="checkbox" class="ex-pick" data-pick="${p}" aria-label="เลือกห้อง ${p}">
-      ${badge(m)}
-      <b>${sub ? '↳ ' : ''}${esc(m.title)}${m.round ? ` <small class="ex-round">สอบแก้ตัว/ซ่อม รอบ ${m.round}</small>` : ''}</b>
-      <small>PIN ${p} · ${new Date(m.createdAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}</small>
-      <span class="ex-row-act"><button class="btn light sm" data-pin="${p}">${m.state === 'open' ? 'เข้าจอคุมสอบ' : 'ดูผล'}</button>
-      ${m.state === 'open' ? `<button class="btn light sm" data-close="${p}" title="ปิดรับคำตอบ">ปิดห้อง</button>` : ''}
-      <button class="btn light sm ex-danger" data-del="${p}" title="ลบห้องสอบ">🗑</button></span></li>`; };
-  const total = roots.length + orphans.length;
-  $('#openList').hidden = !total;
-  if (!total) return;
-  $('#openList').innerHTML = `<div class="bk-head"><div><h2>🗂 ห้องสอบของฉัน <small class="muted">(${total} ห้อง)</small></h2><p class="muted">ติ๊กเลือกหลายห้องแล้วลบพร้อมกันได้ · ลบห้องหลักจะลบสอบแก้ตัวทุกรอบของห้องนั้นด้วย</p></div>
-      <div class="row"><button class="btn light sm" id="pickAll">เลือกห้องที่ปิดแล้วทั้งหมด</button><button class="btn sm ex-danger" id="delPicked" disabled>🗑 ลบที่เลือก</button></div></div>
-    <ul class="ex-list">${shown.map((r) => row(r) + kids(r).map((k) => row(k, true)).join('')).join('')}${orphans.map((p) => row(p, true)).join('')}</ul>
-    ${roots.length > 8 ? `<button class="btn light sm" id="moreRooms">${showAll ? 'แสดงน้อยลง' : `แสดงทั้งหมด (${roots.length})`}</button>` : ''}`;
-  renderOpenList.metas = metas; renderOpenList.kids = kids;
+  roomsData = await loadRooms(DB, exams);
+  const metas = Object.fromEntries(Object.entries(roomsData).map(([p, r]) => [p, r.meta]));
+  const all = Object.keys(metas);
+  renderOpenList.metas = metas; renderOpenList.kids = (r) => all.filter((p) => metas[p]?.retakeOf === r);
+  const live = all.filter((p) => metas[p].state === 'open').length;
+  $('#liveN').hidden = !live; $('#liveN').textContent = live;
+  $('#openList').innerHTML = `<div class="bk-head"><div><h2>🗂 ห้องสอบของฉัน <small class="muted">(${all.length} ห้อง)</small></h2><p class="muted">แยกตามรายวิชา → ชุดข้อสอบ · ห้องสอบแก้ตัวอยู่ใต้ห้องหลัก · ติ๊กหลายห้องแล้วลบพร้อมกันได้</p></div><button class="btn light sm" id="roomsReload">🔄 โหลดใหม่</button></div>` + roomsHtml(roomsData, sets, roomUi);
 }
 // ลบห้องสอบ (ครูกดเอง + ยืนยันก่อนเสมอ) — ลบทั้งห้องใน quiz/exams และเฉลยในคลังครู
 async function deleteRooms(pins) {
@@ -123,7 +140,9 @@ $('#openList').onclick = (e) => {
   if (g('del')) return deleteRooms([g('del')]);
   if (g('close')) return closeFromList(g('close'));
   if (e.target.closest('#delPicked')) return deleteRooms(picked());
-  if (e.target.closest('#moreRooms')) { showAll = !showAll; return renderOpenList(); }
+  if (e.target.closest('#roomsReload')) return renderOpenList();
+  const fs = e.target.closest('[data-fsubj]'); if (fs) { roomUi.subject = fs.dataset.fsubj; return renderOpenList(); }
+  const ft = e.target.closest('[data-fstat]'); if (ft) { roomUi.status = ft.dataset.fstat; return renderOpenList(); }
   if (e.target.closest('#pickAll')) { document.querySelectorAll('#openList [data-pick]').forEach((c) => { c.checked = renderOpenList.metas[c.dataset.pick]?.state !== 'open'; }); $('#openList').onchange(); }
 };
 
@@ -138,11 +157,11 @@ $('#setupForm').onsubmit = async (e) => {
   const b = $('#openBtn'); b.disabled = true; b.textContent = 'กำลังเปิด…';
   try {
     const p = await newPin();
-    const m = { hostUid: me, title: q.title, state: 'open', n: qs.length, duration: Math.max(1, +$('#dur').value || 30), maxLeave: Math.max(1, +$('#maxLeave').value || 1),
+    const m = { hostUid: me, title: q.title, subject: String(q.subject || '').trim(), state: 'open', n: qs.length, duration: Math.max(1, +$('#dur').value || 30), maxLeave: Math.max(1, +$('#maxLeave').value || 1),
       passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, showScore: $('#showScore').checked, createdAt: Date.now() };
     const paper = qs.map((x) => ({ type: x.type, text: x.text, image: x.image || '', choices: (x.choices || []).slice(0, x.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')) }));
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
-    const rec = { title: q.title, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
+    const rec = { title: q.title, subject: m.subject, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
     await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
     openProctor(p);
     sendRoster(p);
@@ -439,7 +458,7 @@ async function retakeDialog(body, close) {
         const m = { ...family.rootMeta, hostUid: me, state: 'open', revealed: false, retakeOf: root, round, duration: Math.max(1, +$('#rtDur').value || meta.duration), createdAt: Date.now() };
         delete m.closedAt; delete m.revealedAt; delete m.autoRevealed;
         await DB.set(`quiz/exams/${p}`, { meta: m, paper, allow });
-        const rec = { title: rootRec.title, setId: rootRec.setId || '', key: rootRec.key, retakeOf: root, round, createdAt: m.createdAt };
+        const rec = { title: rootRec.title, subject: rootRec.subject || '', setId: rootRec.setId || '', key: rootRec.key, retakeOf: root, round, createdAt: m.createdAt };
         await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
         close(); toast(`เปิดห้องสอบรอบ ${round} แล้ว (${n} คน) — PIN ใหม่ ${p}`, 5000); openProctor(p);
       } catch (err) { console.error(err); toast('เปิดห้องสอบไม่สำเร็จ'); $('#rtGo').disabled = false; }
