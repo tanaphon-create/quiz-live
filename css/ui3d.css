@@ -1,0 +1,86 @@
+/* ═════════ Ghost Class · ชั้น UI 3 มิติ (โหลดเป็นไฟล์สุดท้ายทุกหน้า) ═════════
+   ปุ่ม/การ์ดแบบดินปั้นนูน มีแสงด้านบน เงาด้านล่าง กดแล้วยุบ · การ์ดเอียงตามเมาส์ (ui3d.js)
+   · เข้าแบบเด้ง · ฟองลอยพื้นหลัง — เปลี่ยนแค่หน้าตา ไม่แตะการทำงาน */
+:root { --u3-spring: cubic-bezier(.3, 1.6, .5, 1); --u3-ease: cubic-bezier(.2, .9, .3, 1.1); }
+
+/* ── ปุ่ม: นูน มันวาว เด้ง ── */
+.btn {
+  --dep: 5px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.08) 48%, rgba(0,0,0,.04) 100%);
+  box-shadow: 0 var(--dep) 0 var(--bd), 0 calc(var(--dep) + 8px) 18px -8px color-mix(in srgb, var(--bd) 75%, transparent),
+    inset 0 2px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(0,0,0,.07);
+  text-shadow: 0 1px 0 rgba(0,0,0,.1);
+  transition: transform .28s var(--u3-spring), box-shadow .2s, filter .2s;
+}
+.btn.sm { --dep: 3px; }
+.btn.big { --dep: 7px; }
+.btn.light, .btn.ghost { text-shadow: none; }
+@media (hover: hover) {
+  .btn:not(:disabled):hover { transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 calc(var(--dep) + 2px) 0 var(--bd), 0 calc(var(--dep) + 14px) 24px -8px color-mix(in srgb, var(--bd) 80%, transparent),
+      inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.07); }
+}
+.btn:not(:disabled):active { transform: translateY(calc(var(--dep) - 1px)) scale(.98); transition-duration: .06s;
+  box-shadow: 0 1px 0 var(--bd), 0 3px 8px -4px color-mix(in srgb, var(--bd) 70%, transparent), inset 0 3px 6px rgba(0,0,0,.12); }
+
+/* ── การ์ด: ดินปั้นนุ่ม ขอบบนสว่าง ── */
+.card, .qcard, .qr-big-card, .ls-card {
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.95), inset 0 -4px 0 rgba(90,70,170,.06),
+    0 4px 0 rgba(120,100,210,.09), 0 18px 36px -16px rgba(60,40,150,.32);
+}
+
+/* ── ปุ่มคำตอบ: ลูกอมมันวาว ── */
+.ans { isolation: isolate; box-shadow: 0 6px 0 var(--d), 0 14px 22px -10px color-mix(in srgb, var(--d) 80%, transparent), inset 0 2px 0 rgba(255,255,255,.35); }
+.ans::after { content: ''; position: absolute; inset: 3px 3px 50% 3px; border-radius: 17px 17px 40% 40% / 17px 17px 14px 14px; z-index: -1;
+  background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0)); pointer-events: none; }
+.ans .shape { box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 3px 6px rgba(0,0,0,.12); }
+@media (hover: hover) { .ans:not(:disabled):hover { transform: translateY(-3px); } }
+
+/* ── ช่องกรอก: บุ๋มลงไป ── */
+.input, input.input, select.input, textarea.input { box-shadow: inset 0 3px 6px rgba(60,40,140,.08), inset 0 -1px 0 rgba(255,255,255,.8); transition: box-shadow .2s, transform .2s; }
+.input:focus { box-shadow: inset 0 3px 6px rgba(60,40,140,.06), 0 0 0 4px color-mix(in srgb, var(--accent, #7C5CFF) 22%, transparent); }
+
+/* ── ป้าย/ชิป: เม็ดนูนเล็ก ── */
+.pill, .chip, .mode-tag, .rank-chip { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 8px -3px rgba(60,40,150,.22); }
+
+/* ── ไทล์เมนูรวม + การ์ดที่เอียงได้ ── */
+.u3-tilt { transform-style: preserve-3d; will-change: transform;
+  transition: transform .5s var(--u3-ease), box-shadow .3s; }
+.u3-tilt.u3-on { transition: transform .08s linear, box-shadow .3s;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.015) !important; }
+.u3-glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 30%), rgba(255,255,255,.55), rgba(255,255,255,0) 55%); mix-blend-mode: soft-light; }
+.u3-on > .u3-glare { opacity: 1; }
+.gtile { box-shadow: 0 7px 0 color-mix(in srgb, var(--tc) 30%, #fff), 0 18px 30px -12px color-mix(in srgb, var(--tc) 55%, transparent), inset 0 2px 0 #fff; }
+.gtile .gt-ghost { transition: transform .4s var(--u3-spring); }
+.u3-on .gt-ghost { transform: translateZ(30px) scale(1.12) rotate(-6deg); }
+
+/* ── เข้าฉากแบบเด้ง (ui3d.js ใส่ .u3-rise ให้ของที่เพิ่งเห็น) ── */
+.u3-rise { animation: u3Rise .7s var(--u3-ease) var(--u3d, 0s) both; }
+@keyframes u3Rise { from { opacity: 0; transform: perspective(700px) translateY(26px) rotateX(14deg) scale(.95); } }
+
+/* ── ปุ่มหลัก: หายใจเบา ๆ ชวนกด ── */
+.in-go, .intro-go, .btn.big.gold, #startBtn { animation: u3Breathe 2.6s ease-in-out infinite; }
+@keyframes u3Breathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.08) drop-shadow(0 0 12px rgba(255,200,80,.45)); } }
+
+/* ── ฟองแก้วลอยพื้นหลัง (เฉพาะตอนไม่มีธีมเทศกาล) ── */
+.u3-orbs { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+html[data-fest] .u3-orbs { display: none; }
+.u3-orbs i { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; opacity: .55;
+  background: radial-gradient(circle at 32% 28%, #fff 0 8%, color-mix(in srgb, var(--c) 55%, #fff) 22%, var(--c) 62%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+  box-shadow: inset -6px -8px 16px rgba(0,0,0,.08), 0 18px 30px -14px var(--c);
+  animation: u3Float var(--d) ease-in-out var(--w) infinite alternate; }
+@keyframes u3Float { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(var(--mx), var(--my), 0) rotate(25deg); } }
+
+/* ── เอฟเฟกต์กด: วงคลื่นนุ่ม ── */
+.u3-rip-box { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 4; }
+.u3-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: scale(0); opacity: .45; background: #fff; animation: u3Rip .55s ease-out forwards; z-index: 4; }
+@keyframes u3Rip { to { transform: scale(1); opacity: 0; } }
+
+/* ── ไม่เอาการเคลื่อนไหว ── */
+@media (prefers-reduced-motion: reduce) {
+  .u3-rise, .in-go, .intro-go, .btn.big.gold, #startBtn, .u3-orbs i { animation: none !important; }
+  .u3-tilt.u3-on { transform: none !important; }
+  .u3-ripple { display: none; }
+}
+html[data-fest="plain"] .u3-orbs, html[data-fest="mono"] .u3-orbs { display: none; }
