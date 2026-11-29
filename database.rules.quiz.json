@@ -46,6 +46,19 @@
               ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('quiz/live/' + $pin + '/meta/state').val() === 'reflect'",
               ".validate": "newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300"
             }
+          },
+          "devs": {
+            "$gid": {
+              ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('quiz/live/' + $pin + '/groups/' + $gid).exists() && root.child('quiz/live/' + $pin + '/meta/join').val() === 'group'"
+            }
+          },
+          "abans": {
+            "$q": {
+              "$gid": {
+                ".write": "auth != null && root.child('quiz/live/' + $pin + '/players/' + auth.uid + '/gid').val() === $gid && (root.child('quiz/live/' + $pin + '/meta/join').val() !== 'group' || root.child('quiz/live/' + $pin + '/devs/' + $gid).val() === auth.uid) && root.child('quiz/live/' + $pin + '/abcd/open').val() === true && root.child('quiz/live/' + $pin + '/abcd/qn').val() + '' === $q",
+                ".validate": "newData.hasChildren(['c', 'uid', 'at']) && newData.child('c').isString() && newData.child('c').val().matches(/^[ABCD]$/) && newData.child('uid').val() === auth.uid"
+              }
+            }
           }
         }
       },
@@ -131,25 +144,6 @@
               },
               "$other": {
                 ".validate": "false"
-              }
-            }
-          }
-        }
-      },
-      "gact": {
-        "$pin": {
-          ".read": "auth != null",
-          ".write": "auth != null && ((!data.exists() && auth.token.email === 'tanaphon@wangchan.ac.th' && auth.token.email_verified === true) || (data.exists() && data.child('meta/hostUid').val() === auth.uid))",
-          "devs": {
-            "$gid": {
-              ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('quiz/gact/' + $pin + '/groups/' + $gid).exists() && root.child('quiz/gact/' + $pin + '/meta/state').val() === 'live'"
-            }
-          },
-          "ans": {
-            "$q": {
-              "$gid": {
-                ".write": "auth != null && root.child('quiz/gact/' + $pin + '/devs/' + $gid).val() === auth.uid && root.child('quiz/gact/' + $pin + '/cur/open').val() === true && root.child('quiz/gact/' + $pin + '/cur/qn').val() + '' === $q",
-                ".validate": "newData.hasChildren(['c', 'uid', 'at']) && newData.child('c').isString() && newData.child('c').val().matches(/^[ABCD]$/) && newData.child('uid').val() === auth.uid"
               }
             }
           }

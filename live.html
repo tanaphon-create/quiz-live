@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/style.css?v=20261130a">
 <link rel="stylesheet" href="css/host.css">
 <link rel="stylesheet" href="css/live.css?v=20261125b">
+<link rel="stylesheet" href="css/gact.css?v=20261130b">
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/cute.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
@@ -68,6 +69,12 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
         <label class="field"><span>จำนวนกลุ่ม</span><input class="input" id="nGroups" type="number" min="2" max="12" value="6"></label>
         <p class="muted setup-hint">นักเรียนเลือกหมายเลขกลุ่มเองตอนเข้าระบบ</p>
       </div>
+      <div class="field"><span>นักเรียนเข้าห้องแบบไหน</span>
+        <div class="seg src-seg" id="joinSeg">
+          <button data-join="each" class="on">👤 เข้าทีละคน (มือถือใครมือถือมัน)</button>
+          <button data-join="group">📱 กลุ่มละ 1 เครื่อง (ตัวแทนกลุ่มสแกน)</button>
+        </div>
+        <small class="hint" id="joinHint">นักเรียนทุกคนสแกนเข้าเอง · ตอบ ABCD ได้ทุกคนในกลุ่ม (ใช้คำตอบล่าสุดของกลุ่ม)</small></div>
       <label class="field"><span>ชื่อคาบ / หัวข้อ (แสดงบนจอ)</span><input class="input" id="liveTitle" maxlength="60" placeholder="เช่น การฟื้นฟูศิลปวิทยาการ"></label>
       <button class="btn gold big" id="openBtn">เปิดห้อง ▶</button>
     </div>
@@ -84,6 +91,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <nav class="live-tabs" id="liveTabs">
       <button data-tab="scores" class="on">🏆 คะแนนกลุ่ม</button>
       <button data-tab="buzz">🔔 กดแข่ง</button>
+      <button data-tab="abcd">🅰️ ตอบ ABCD</button>
       <button data-tab="random">🎲 สุ่มตอบ</button>
       <button data-tab="reflect">💬 ความคิดเห็น</button>
     </nav>
@@ -112,7 +120,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <!-- สรุปท้ายคาบ -->
 <dialog id="endDlg" class="dlg card end-dlg"><div id="endBody"></div></dialog>
 
-<script type="module" src="js/live.js?v=20261129a"></script>
+<script type="module" src="js/live.js?v=20261130b"></script>
 <script src="js/festival.js?v=20261130a" defer></script>
 <script src="js/ui3d.js?v=20261130b" defer></script>
 </body>

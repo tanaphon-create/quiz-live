@@ -11,7 +11,9 @@ const av = (g) => renderAvatar(mascotOf(g), { bg: false });
 const qs = new URLSearchParams(location.search);
 let DB = null, authed = '';
 let pin = '', R = '', meta = {}, groups = {}, players = {}, buzz = {}, presses = {}, notes = {}, pick = null;
-let tab = 'scores', unsubs = [], pressUnsub = null, books = null, src = 'book';
+let tab = 'scores', unsubs = [], pressUnsub = null, books = null, src = 'book', joinMode = 'each';
+let abcd = {}, abAns = {}, abUnsub = null, abPick = null, abPaper = null, abBank = null, devs = {};
+const ABL = ['A', 'B', 'C', 'D'], ABC = { A: '#FF5D73', B: '#3BA3FF', C: '#F5A524', D: '#22C58B' };
 let wrong = new Set(), award = 1, randKind = 'student', randDone = new Set(), randAll = false, notesNames = true;
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -64,6 +66,11 @@ function fillSets() {
   if (c && !$('#liveTitle').value) $('#liveTitle').placeholder = c.name;
 }
 $('#selClass').onchange = fillSets;
+$('#joinSeg').onclick = (e) => {
+  const b = e.target.closest('[data-join]'); if (!b) return;
+  joinMode = b.dataset.join; $$('#joinSeg button').forEach((x) => x.classList.toggle('on', x === b));
+  $('#joinHint').textContent = joinMode === 'group' ? 'ตัวแทนกลุ่ม 1 คนสแกน QR แล้วเลือกกลุ่ม · กลุ่มที่มีเครื่องแล้วเข้าซ้ำไม่ได้ · ใช้ได้ทุกแท็บ (กดแข่ง สุ่ม ความคิดเห็น ตอบ ABCD)' : 'นักเรียนทุกคนสแกนเข้าเอง · ตอบ ABCD ได้ทุกคนในกลุ่ม (ใช้คำตอบล่าสุดของกลุ่ม)';
+};
 
 const hashCode = async (p, code) => {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p + ':' + String(code).trim()));
@@ -92,7 +99,7 @@ $('#openBtn').onclick = async () => {
   gl.forEach((g, i) => (gobj['g' + (i + 1)] = { no: i + 1, name: g.name, color: VCOLORS[i % VCOLORS.length], score: 0, members: g.members, avatar: MASCOTS[i % MASCOTS.length] }));
   R = `quiz/live/${pin}`;
   await DB.set(R, {
-    meta: { hostUid: DB.uid, title, sub, mode: src, classId, state: 'live', prompt: 'วันนี้ได้เรียนรู้อะไร / มีความคิดเห็นอย่างไร?', createdAt: TS },
+    meta: { hostUid: DB.uid, title, sub: sub + (joinMode === 'group' ? ' · กลุ่มละ 1 เครื่อง' : ''), mode: src, join: joinMode, classId, state: 'live', prompt: 'วันนี้ได้เรียนรู้อะไร / มีความคิดเห็นอย่างไร?', createdAt: TS },
     groups: gobj, codes, buzz: { armed: false, rkey: 'r0' },
   });
   enterLive();
@@ -112,6 +119,13 @@ function enterLive() {
     if (buzz.rkey !== prev) { pressUnsub && pressUnsub(); presses = {}; pressUnsub = DB.on(`${R}/presses/${buzz.rkey}`, (pv) => { const before = Object.keys(presses).length; presses = pv || {}; if (Object.keys(presses).length && !before) sfx.first(); if (tab === 'buzz') renderTab(); }); }
     if (tab === 'buzz') renderTab();
   });
+  on('devs', (v) => { devs = v || {}; if (tab === 'abcd' || tab === 'scores') renderTab(); });
+  on('abcd', (v) => {
+    const prevQ = abcd.qn; abcd = v || {};
+    if (abcd.qn !== prevQ) { abPick = abQ(abcd.qn) ? ABL[abQ(abcd.qn).correct] : abPick; abUnsub && abUnsub(); abAns = {}; abUnsub = DB.on(`${R}/abans/${abcd.qn}`, (a) => { const n0 = Object.keys(abAns).length; abAns = a || {}; if (Object.keys(abAns).length > n0) sfx.tap(); if (tab === 'abcd') renderTab(); }); }
+    if (tab === 'abcd') renderTab();
+  });
+  on('abpaper', (v) => { abPaper = v || null; if (tab === 'abcd') renderTab(); });
   on('notes', (v) => { const n0 = Object.keys(notes).length; notes = v || {}; if (Object.keys(notes).length > n0 && tab === 'reflect') sfx.pop(); if (tab === 'reflect') renderTab(); });
   renderTab();
 }
@@ -119,6 +133,8 @@ $('#liveTabs').onclick = (e) => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   tab = b.dataset.tab; $$('#liveTabs button').forEach((x) => x.classList.toggle('on', x === b)); sfx.tap();
   if (meta.state === 'reflect' && tab !== 'reflect') DB.update(R, { 'meta/state': 'live' });
+  if (meta.state === 'abcd' && tab !== 'abcd') DB.update(R, { 'meta/state': 'live', 'abcd/open': false });
+  if (tab === 'abcd' && meta.state !== 'abcd' && meta.state !== 'end') DB.update(R, { 'meta/state': 'abcd' });
   renderTab();
 };
 $('#lvMute').onclick = () => { setMuted(!isMuted()); $('#lvMute').textContent = isMuted() ? '🔇' : '🔊'; bgmFor(); };
@@ -140,7 +156,7 @@ const joinedIn = (gid) => Object.values(players).filter((p) => p.gid === gid && 
 function renderTab() {
   if (!R) return;
   if (spinning && tab === 'random') return;
-  ({ scores: renderScores, buzz: renderBuzz, random: renderRandom, reflect: renderReflect })[tab]();
+  ({ scores: renderScores, buzz: renderBuzz, abcd: renderAbcd, random: renderRandom, reflect: renderReflect })[tab]();
   bgmFor();
 }
 
@@ -231,6 +247,82 @@ async function arm() {
   counting = false;
   await DB.update(R, { 'buzz/armed': true, 'buzz/count': 0, 'buzz/armedAt': TS });
   sfx.go();
+}
+
+/* — ตอบ ABCD ทั้งกลุ่ม: เปิดรับ → กลุ่มเลือก A B C D → ปิดรับ → เฉลย (กลุ่มที่ถูกได้คะแนนกลุ่ม) — */
+async function loadAbBank() {
+  const [qz, ex] = await Promise.all([DB.get(`quiz/banks/${DB.uid}/quizzes`).catch(() => null), DB.get(`quiz/banks/${DB.uid}/examSets`).catch(() => null)]);
+  abBank = {};
+  const add = (kind, s) => {
+    const q = (s?.questions || []).filter((x) => String(x?.text || '').trim() && (x.choices || []).filter((c) => String(c ?? '').trim()).length >= 2);
+    if (q.length) abBank[kind + ':' + s.id] = { title: s.title || 'ชุดคำถาม', questions: q.map((x) => ({ text: String(x.text), choices: (x.choices || []).slice(0, 4).map((c) => String(c ?? '')), correct: +x.correct || 0 })) };
+  };
+  Object.values(qz || {}).forEach((s) => add('game', s)); Object.values(ex || {}).forEach((s) => add('exam', s));
+  if (tab === 'abcd') renderTab();
+}
+const abQ = (n) => abPaper?.questions?.[n - 1] || null;
+function renderAbcd() {
+  if (!abBank) { abBank = {}; loadAbBank(); }
+  const q = abQ(abcd.qn), n = Object.keys(abAns).length, G = gList().length;
+  const counts = Object.fromEntries(ABL.map((k) => [k, 0])); Object.values(abAns).forEach((a) => { if (counts[a.c] != null) counts[a.c]++; });
+  const nch = q ? Math.max(2, q.choices.filter((c) => String(c).trim()).length) : 4;
+  const opt = (k) => `<option value="${esc(k)}" ${abPaper?.key === k ? 'selected' : ''}>${esc(abBank[k].title)} (${abBank[k].questions.length} ข้อ)</option>`;
+  const gk = Object.keys(abBank || {}).filter((k) => k.startsWith('game:')), xk = Object.keys(abBank || {}).filter((k) => k.startsWith('exam:'));
+  const qBox = !abcd.qn ? `<div class="ga-wait"><div class="ga-big">🅰️🅱️</div><h2>ตอบคำถามทั้งกลุ่ม</h2>
+      <p>${meta.join === 'group' ? 'ตัวแทนกลุ่ม (กลุ่มละ 1 เครื่อง) เลือกคำตอบ' : 'สมาชิกคนไหนในกลุ่มก็กดได้ — ใช้คำตอบล่าสุดของกลุ่ม'}<br>ครูเปิดรับ → กลุ่มเลือก A B C D → ปิดรับ → เฉลย</p>
+      <label class="ab-set">ชุดคำถามบนจอ (ไม่บังคับ) <select class="input" id="abSet"><option value="">— ครูถามเอง (สไลด์/กระดาน/ปากเปล่า) —</option>${gk.length ? `<optgroup label="🎮 ชุดคำถามเกม">${gk.map(opt).join('')}</optgroup>` : ''}${xk.length ? `<optgroup label="📝 คลังข้อสอบ">${xk.map(opt).join('')}</optgroup>` : ''}</select></label></div>`
+    : `<div class="ga-qhead"><span class="ga-qn">ข้อ ${abcd.qn}${abPaper ? ` / ${abPaper.questions.length}` : ''}</span>
+      <span class="ga-state ${abcd.revealed ? 'rev' : abcd.open ? 'open' : 'closed'}">${abcd.revealed ? '✅ เฉลยแล้ว' : abcd.open ? '🟢 กำลังรับคำตอบ' : '⏸ ปิดรับคำตอบแล้ว'}</span></div>
+      ${q ? `<h2 class="ga-text">${esc(q.text)}</h2>` : `<h2 class="ga-text muted-q">${abcd.revealed ? 'เฉลยข้อนี้' : 'ครูอ่านคำถาม — กลุ่มเลือกคำตอบ A B C D'}</h2>`}
+      <div class="ga-choices">${ABL.slice(0, nch).map((k, i) => { const right = abcd.revealed && abcd.correct === k;
+        return `<div class="ga-ch ${right ? 'right' : abcd.revealed ? 'dim' : ''}" style="--lc:${ABC[k]}"><b>${k}</b><span>${q ? esc(q.choices[i]) : ''}</span>${abcd.revealed ? `<em class="ga-cnt">${counts[k]} กลุ่ม</em><i class="ga-bar" style="width:${(counts[k] / (n || 1)) * 100}%"></i>` : ''}</div>`; }).join('')}</div>`;
+  const hasNext = !abPaper || abcd.qn < abPaper.questions.length;
+  const ctrl = !abcd.qn ? `<button class="btn gold big" id="abStart">${abPaper ? '▶ เริ่มข้อ 1' : '▶ เปิดรับคำตอบข้อ 1'}</button>`
+    : abcd.open ? `<div class="ga-prog"><b>${n}</b> / ${G} กลุ่มตอบแล้ว<div class="ga-pbar"><i style="width:${G ? (n / G) * 100 : 0}%"></i></div></div><button class="btn big" id="abClose">⏹ ปิดรับคำตอบ</button>`
+    : !abcd.revealed ? `<div class="ga-prog"><b>${n}</b> / ${G} กลุ่มตอบ</div><p class="ga-lab">เลือกคำตอบที่ถูก${abPick && q ? ' (ตั้งไว้ตามชุดคำถาม)' : ''}</p>
+      <div class="ga-pick">${ABL.map((k) => `<button class="${abPick === k ? 'on' : ''}" style="--lc:${ABC[k]}" data-abpick="${k}">${k}</button>`).join('')}</div>
+      <label class="ab-pts">ถูกได้ ${[1, 2, 3].map((v) => `<button class="chip ${award === v ? 'on' : ''}" data-abaward="${v}">+${v}</button>`).join('')}</label>
+      <button class="btn gold big" id="abReveal" ${abPick ? '' : 'disabled'}>✅ เฉลย${abPick ? ` ${abPick}` : ''}</button><button class="btn light sm" id="abReopen">↺ เปิดรับคำตอบต่อ</button>`
+    : `<div class="ga-prog">✅ ถูก <b>${Object.values(abAns).filter((a) => a.c === abcd.correct).length}</b> กลุ่ม · ได้ +${abcd.pts || 1}</div>
+      ${hasNext ? `<button class="btn gold big" id="abNext">ข้อต่อไป ›</button>` : '<p class="ga-lab">🎉 ครบทุกข้อในชุดแล้ว</p>'}<button class="btn light sm" id="abNew">↺ เริ่มชุดใหม่ / เปลี่ยนชุดคำถาม</button>`;
+  const max = Math.max(1, ...gList().map(([, g]) => g.score || 0));
+  const gHtml = gList().map(([gid, g]) => {
+    const a = abAns[gid], dev = meta.join === 'group' ? !!devs[gid] : joinedIn(gid).length > 0, show = abcd.revealed;
+    const st = !abcd.qn ? '' : show ? (a ? `<span class="ga-ans ${a.c === abcd.correct ? 'ok' : 'bad'}" style="--lc:${ABC[a.c]}">${a.c} ${a.c === abcd.correct ? '✅' : '❌'}</span>` : '<span class="ga-ans none">ไม่ได้ตอบ</span>')
+      : a ? '<span class="ga-ans sent">✔ ตอบแล้ว</span>' : abcd.open ? '<span class="ga-ans wait">…</span>' : '<span class="ga-ans none">ไม่ได้ตอบ</span>';
+    const devTxt = meta.join === 'group' ? (dev ? `📱 เข้าแล้ว <button class="ga-rel" data-rel="${gid}" title="ให้เครื่องใหม่เข้ากลุ่มนี้แทน">ปลดเครื่อง</button>` : '⚪ ยังไม่มีเครื่อง') : `👥 ${joinedIn(gid).length} คนออนไลน์`;
+    return `<div class="ga-g ${dev ? '' : 'nodev'} ${show && a?.c === abcd.correct ? 'win' : ''}" style="--gc:${g.color}"><i class="ga-av">${av(g)}</i>
+      <div class="ga-gi"><b>${esc(g.name)}</b><small>${devTxt}</small><div class="ga-sbar"><i style="width:${((g.score || 0) / max) * 100}%"></i></div></div>
+      <div class="ga-gr"><em>${g.score || 0}</em>${st}</div></div>`;
+  }).join('');
+  main().innerHTML = `<div class="ga-main in-live"><section class="ga-q card">${qBox}</section><section class="ga-side"><div class="ga-ctrl card">${ctrl}</div><div class="ga-groups">${gHtml}</div></section></div>`;
+  $('#abSet') && ($('#abSet').onchange = async (e) => { const k = e.target.value; await DB.set(`${R}/abpaper`, k ? { key: k, title: abBank[k].title, questions: abBank[k].questions } : null); });
+  $('#abStart') && ($('#abStart').onclick = () => abNext());
+  $('#abNext') && ($('#abNext').onclick = () => abNext());
+  $('#abClose') && ($('#abClose').onclick = () => DB.update(R, { 'abcd/open': false }));
+  $('#abReopen') && ($('#abReopen').onclick = () => DB.update(R, { 'abcd/open': true }));
+  $('#abReveal') && ($('#abReveal').onclick = abReveal);
+  $('#abNew') && ($('#abNew').onclick = async () => { if (!confirm('เริ่มชุดใหม่? (คะแนนกลุ่มที่ได้แล้วยังอยู่)')) return; await DB.update(R, { abcd: { qn: 0, open: false, revealed: false }, abpaper: null }); });
+  $$('[data-abpick]').forEach((b) => (b.onclick = () => { abPick = b.dataset.abpick; sfx.tap(); renderAbcd(); }));
+  $$('[data-abaward]').forEach((b) => (b.onclick = () => { award = +b.dataset.abaward; renderAbcd(); }));
+  $$('[data-rel]').forEach((b) => (b.onclick = async () => { const g = groups[b.dataset.rel]; if (!confirm(`ปลดเครื่องของ “${g?.name}”?\nให้ตัวแทนกลุ่มสแกนเข้าใหม่ด้วยเครื่องอื่นได้`)) return; const uid = devs[b.dataset.rel]; await DB.update(R, { [`devs/${b.dataset.rel}`]: null, ...(uid ? { [`players/${uid}`]: null } : {}) }); toast('ปลดเครื่องแล้ว'); }));
+}
+async function abNext() {
+  unlock();
+  const qn = (abcd.qn || 0) + 1, q = abQ(qn);
+  if (abPaper && !q) return;
+  abPick = q ? ABL[q.correct] : null;
+  await DB.update(R, { abcd: { qn, open: true, revealed: false, at: TS, ...(q ? { text: q.text, choices: q.choices } : {}) }, 'meta/state': 'abcd' });
+  sfx.whoosh();
+}
+async function abReveal() {
+  if (!abPick || abcd.revealed) return;
+  const pts = award || 1, up = { 'abcd/open': false, 'abcd/revealed': true, 'abcd/correct': abPick, 'abcd/pts': pts };
+  const winners = Object.entries(abAns).filter(([, a]) => a.c === abPick).map(([gid]) => gid);
+  winners.forEach((gid) => { up[`groups/${gid}/score`] = (groups[gid]?.score || 0) + pts; });
+  up[`ablog/${abcd.qn}`] = { correct: abPick, ans: Object.fromEntries(Object.entries(abAns).map(([g, a]) => [g, a.c])) };
+  await DB.update(R, up);
+  sfx.reveal(); if (winners.length) setTimeout(() => confetti(90, 2500), 900);
 }
 
 /* — สุ่มตอบ — */
@@ -379,7 +471,7 @@ $('#lvEnd').onclick = () => {
         toast(`บันทึกคะแนนเสริมแล้ว ${j.added.length} คน`, 4000);
       } catch (e) { b.disabled = false; b.textContent = 'จบคาบ'; return toast('บันทึกลงสมุดคะแนนไม่สำเร็จ ลองใหม่'); }
     }
-    await DB.update(R, { 'meta/state': 'end', 'buzz/armed': false });
+    await DB.update(R, { 'meta/state': 'end', 'buzz/armed': false, 'abcd/open': false });
     music(null); sfx.fanfare(); confetti(160, 4000);
     unsubs.forEach((u) => u && u()); unsubs = []; pressUnsub && pressUnsub();
     $('#endDlg').close(); R = ''; pin = ''; show('setup'); toast('จบคาบแล้ว');

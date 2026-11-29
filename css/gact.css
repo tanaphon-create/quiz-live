@@ -67,3 +67,9 @@
 .gq-b.wrong { filter: grayscale(.4); }
 .gq-st { margin: 0; text-align: center; font-weight: 700; color: #4A4170; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.85); }
 .gq-st.ok { background: #DCFCE7; color: #166534; font-size: 1.2rem; } .gq-st.bad { background: #FFE4E6; color: #9F1239; }
+
+/* อยู่ในโหมดห้องเรียน */
+.ga-main.in-live { padding: 0; max-width: none; }
+.ab-set { display: grid; gap: 6px; max-width: 520px; margin: 14px auto 0; text-align: left; font-weight: 600; color: #4A4170; }
+.ab-pts { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #4A4170; }
+.ab-pts .chip { cursor: pointer; } .ab-pts .chip.on { background: #2B2350; color: #fff; }
