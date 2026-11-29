@@ -1089,7 +1089,8 @@ async function finish() {
   const fin = {}; list.forEach((p, i) => (fin[p.uid] = i + 1));
   const awards = calcAwards(fin), stUp = {};
   for (const [u, s] of Object.entries(gstats)) if (players[u]) stUp[`players/${u}/st`] = { ok: s.ok, ans: s.ans, avg: s.ans ? Math.round(s.ms / s.ans) : 0, best: s.best };
-  await DB.update(R, { 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) });
+  const bg = (p) => p.catch((e) => { console.warn('finish save', e); toast('⚠ บันทึกผลขึ้นระบบไม่สำเร็จ — โพเดียมยังแสดงได้ ลองเช็กอินเทอร์เน็ต', 5000); });
+  bg(DB.update(R, { 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) }));
   let teams = opts.mode === 'team' ? teamTable(list, (p) => p.score).sort((a, b) => a.rank - b.rank) : null;
   if (opts.mode === 'vote') {
     teams = vstate.map((st, k) => ({ k, n: list.filter((p) => p.vteam === k).length, score: st.score })).filter((t) => t.n > 0 || t.score > 0)
@@ -1097,12 +1098,12 @@ async function finish() {
     teams.forEach((t, i) => (t.rank = i + 1));
   }
   if (isLand) teams = landTeams || [];
-  if (teams) await DB.update(R, { 'meta/finalTeams': teams });
+  if (teams) bg(DB.update(R, { 'meta/finalTeams': teams }));
   const ent = teams
     ? teams.map((t) => { const I = teamInfo(opts.mode, t.k); return { name: I.name, score: t.score, icon: `<div class="team-icon" style="--tc:${I.c}">${I.e}</div>` }; })
     : list.map((p) => ({ name: p.name, score: p.score, icon: renderAvatar(p.avatar, { bg: false }) }));
   const podium = [ent[1], ent[0], ent[2]];
-  const T3 = 2.2, T2 = 5.6, T1 = 10.0; // วินาทีที่แต่ละอันดับขึ้น (กลองรัวก่อนทุกอันดับ)
+  const T3 = 1.0, T2 = 2.6, T1 = 4.6; // วินาทีที่แต่ละอันดับขึ้น (กลองรัวก่อนทุกอันดับ) — สั้นลงให้ไม่ต้องรอนาน
   const hasStats = !isLand && qstats.some(Boolean);
   stage().innerHTML = `
     <div class="end">
@@ -1138,11 +1139,11 @@ async function finish() {
     return (p.hearts ?? 1) > 0 ? 'รอด ' + hearts(p.hearts ?? opts.hearts, opts.hearts) : `ตกรอบข้อ ${(p.outAt ?? 0) + 1}`;
   }
   const at = (s, fn) => setTimeout(() => phase === 'end' && fn(), s * 1000);
-  if (ent[2]) { at(T3 - 1.4, () => sfx.drumroll(1.4)); at(T3, () => sfx.rankStep(0)); }
-  if (ent[1]) { at(T2 - 1.8, () => sfx.drumroll(1.8)); at(T2, () => sfx.rankStep(2)); }
-  at(T1 - 2.8, () => sfx.drumroll(2.8));
+  if (ent[2]) { at(T3 - 0.8, () => sfx.drumroll(0.8)); at(T3, () => sfx.rankStep(0)); }
+  if (ent[1]) { at(T2 - 1.1, () => sfx.drumroll(1.1)); at(T2, () => sfx.rankStep(2)); }
+  at(T1 - 1.6, () => sfx.drumroll(1.6));
   at(T1, () => { sfx.fanfare(); fxConfetti(220, 6000); });
-  at(T1 + 1.2, () => DB.update(R, { 'meta/podiumDone': true }));
+  at(T1 + 1.2, () => bg(DB.update(R, { 'meta/podiumDone': true })));
   $('#homeBtn').onclick = leave;
   $('.end-tabs').onclick = (e) => {
     const b = e.target.closest('[data-tab]'); if (!b) return;

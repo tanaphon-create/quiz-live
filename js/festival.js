@@ -115,7 +115,7 @@
   .gf-lights svg{position:absolute;inset:0;width:100%;height:40px}
   .gf-bulb{position:absolute;top:13px;width:13px;height:17px;margin-left:-6.5px;border-radius:50%/46% 46% 54% 54%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,var(--c) 30%);box-shadow:0 0 12px 3px var(--c);animation:gf-blink 1.6s ease-in-out var(--w) infinite alternate}
   .gf-bulb::before{content:'';position:absolute;top:-4px;left:3px;width:7px;height:5px;border-radius:2px;background:#8E7BC4}
-  @keyframes gf-blink{from{opacity:.45;box-shadow:0 0 3px 1px var(--c)}to{opacity:1}}
+  @keyframes gf-blink{from{opacity:.4}to{opacity:1}}.gf-bulb{will-change:opacity}
   .gf-tree{position:absolute;bottom:0;width:clamp(90px,11vw,170px)}
   .gf-snowman,.gf-gifts{position:absolute;bottom:0}.gf-snowman svg,.gf-gifts svg{display:block;width:100%}
   .gf-sway{transform-origin:50% 100%;animation:gf-sway var(--sw,4s) ease-in-out infinite alternate}
@@ -126,7 +126,7 @@
   .gf-flk{position:absolute;top:-24px;width:var(--s);height:var(--s);opacity:.9;filter:drop-shadow(0 0 3px rgba(150,170,255,.8));animation:gf-snowfall var(--d) linear var(--w) infinite}
   .gf-flk svg{display:block;width:100%;height:100%;animation:gf-spin 6s linear infinite}@keyframes gf-spin{to{transform:rotate(360deg)}}
   .gf-tree svg{display:block;width:100%}
-  .gf-orn{animation:gf-blink 1.3s ease-in-out var(--w,0s) infinite alternate}
+  .gf-orn{animation:none}
   .gf-snowbank{position:absolute;left:0;right:0;bottom:0;height:clamp(40px,7vh,70px);background:radial-gradient(ellipse 30% 90% at 12% 100%,#fff 60%,transparent 61%),radial-gradient(ellipse 34% 100% at 48% 100%,#FAFCFF 60%,transparent 61%),radial-gradient(ellipse 30% 85% at 86% 100%,#fff 60%,transparent 61%),linear-gradient(180deg,transparent 50%,#fff 51%);filter:drop-shadow(0 -3px 8px rgba(170,150,240,.3))}
   html[data-fest="plain"] body:not(.qz){background:#F6F6F4!important}
   html[data-fest="plain"] body:not(.qz).sky::before,html[data-fest="plain"] body:not(.qz).sky::after,html[data-fest="plain"] :is(.fog,.mini-ghosts,.sparkles,.bubbles,.clouds,.dawn){display:none!important}
@@ -262,7 +262,7 @@
     <g transform="translate(50 6) rotate(-12)"><path d="M10 74 V20 Q10 4 24 4 Q38 4 38 18" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M10 74 V20 Q10 4 24 4 Q38 4 38 18" fill="none" stroke="#E8243F" stroke-width="9" stroke-linecap="round" stroke-dasharray="6 7"/></g></svg>`;
   const flakeSvg = `<svg viewBox="-12 -12 24 24"><g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M0 -10 V10 M-8.7 -5 L8.7 5 M-8.7 5 L8.7 -5"/><path d="M-3 -7.5 L0 -5 L3 -7.5 M-3 7.5 L0 5 L3 7.5" fill="none"/></g></svg>`;
   const flakes = (n) => [...Array(n)].map((_, i) => `<i class="gf-flk" style="left:${(11 + i * 43) % 97}%;--s:${12 + (i % 3) * 6}px;--d:${12 + (i % 4) * 3}s;--w:${-(i * 2.3).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (20 + (i % 3) * 10)}px">${flakeSvg}</i>`).join('');
-  const xmasScene = (phone, big = false) => `${lights(N(phone, 8, 16))}${snow(N(phone, 18, big ? 50 : 30))}${flakes(N(phone, 5, big ? 14 : 9))}<div class="gf-snowbank"${big ? ` style="height:${phone ? 8 : 13}vh"` : ''}></div>
+  const xmasScene = (phone, big = false) => `${lights(N(phone, 8, 14))}${snow(N(phone, 14, big ? 40 : 22))}${flakes(N(phone, 4, big ? 10 : 6))}<div class="gf-snowbank"${big ? ` style="height:${phone ? 8 : 13}vh"` : ''}></div>
     <div class="gf-tree" style="left:${phone ? '1vw' : '1.5vw'};width:${phone ? '72px' : big ? 'clamp(130px,22vmin,230px)' : 'clamp(100px,11vw,170px)'}">${tree}</div>
     ${phone ? '' : `<div class="gf-gifts" style="left:calc(1.5vw + ${big ? 'clamp(120px,20vmin,210px)' : 'clamp(92px,10vw,155px)'});width:${big ? 'clamp(90px,13vmin,150px)' : 'clamp(70px,7vw,110px)'}">${gifts}</div>`}
     <div class="gf-snowman" style="right:${phone ? '1vw' : '2vw'};width:${phone ? '62px' : big ? 'clamp(110px,18vmin,190px)' : 'clamp(80px,9vw,140px)'}">${snowman}</div>`;

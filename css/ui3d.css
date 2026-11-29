@@ -84,3 +84,10 @@ html[data-fest] .u3-orbs { display: none; }
   .u3-ripple { display: none; }
 }
 html[data-fest="plain"] .u3-orbs, html[data-fest="mono"] .u3-orbs { display: none; }
+
+/* ── โหมดเบาเครื่อง: เปิดเองเมื่อเครื่องช้า (ui3d.js) — หยุดของตกแต่งที่ขยับ เหลือแต่สิ่งที่บอกสถานะเกม ── */
+html.gc-lite #gcFest *, html.gc-lite #gcFestFront *, html.gc-lite .u3-orbs i, html.gc-lite .av .eyes,
+html.gc-lite .in-go, html.gc-lite .intro-go, html.gc-lite .btn.big.gold, html.gc-lite #startBtn,
+html.gc-lite .gt-ghost *, html.gc-lite .rk-stars i { animation-play-state: paused !important; }
+html.gc-lite #gcFestFront, html.gc-lite .gf-snow:nth-child(2n), html.gc-lite .gf-flk { display: none !important; }
+html.gc-lite .u3-tilt.u3-on { transform: none !important; }

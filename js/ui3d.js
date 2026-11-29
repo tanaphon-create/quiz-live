@@ -91,5 +91,20 @@
     document.body.prepend(box);
   }
 
+  /* ── 5) วัดความลื่น: ถ้าภาพกระตุกต่อเนื่อง (ต่ำกว่า ~40 เฟรม/วินาที) เปิดโหมดเบาเครื่องเอง ── */
+  (function watch() {
+    let slow = 0, n = 0, t0 = performance.now();
+    const tick = (t) => {
+      n++;
+      if (t - t0 >= 2000) {
+        const fps = (n * 1000) / (t - t0); n = 0; t0 = t;
+        if (document.visibilityState === 'visible') slow = fps < 40 ? slow + 1 : 0;
+        if (slow >= 2) { document.documentElement.classList.add('gc-lite'); return; }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })();
+
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
