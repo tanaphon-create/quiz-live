@@ -225,3 +225,14 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .ex-link { display: grid; gap: 8px; justify-items: center; width: 100%; }
 .ex-link code { font-size: .8rem; word-break: break-all; background: #F1EEFC; padding: 8px 10px; border-radius: 10px; -webkit-user-select: all; user-select: all; }
 .ex-qrtip { margin: 6px 0 0; text-align: center; font-size: .9rem; line-height: 1.45; color: var(--ex-ink); } .ex-qrtip small { color: var(--ex-ink2); }
+
+/* ชื่อที่ระบบหาเจอจากเลขประจำตัว */
+.ex-whoami { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #E9FBF2, #F3EEFF); border: 2px solid #BDEBD4;
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 rgba(60,160,110,.15); animation: whoIn .35s cubic-bezier(.3,1.5,.5,1); }
+.ex-whoami .wa-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.08); flex: none; }
+.ex-whoami div { display: grid; flex: 1; min-width: 0; } .ex-whoami small { color: #3E7A5E; font-size: .8rem; }
+.ex-whoami b { font-size: 1.15rem; color: #1F2A44; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-whoami .link-btn { flex: none; font-size: .85rem; color: #6B6291; text-decoration: underline; background: none; border: 0; cursor: pointer; }
+.ex-whohint { margin: -4px 0 0; min-height: 1.2em; font-size: .88rem; color: #8A5A00; }
+@keyframes whoIn { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+#nameField[hidden], #whoBox[hidden] { display: none !important; }

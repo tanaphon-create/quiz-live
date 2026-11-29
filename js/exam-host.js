@@ -139,15 +139,27 @@ $('#setupForm').onsubmit = async (e) => {
   try {
     const p = await newPin();
     const m = { hostUid: me, title: q.title, state: 'open', n: qs.length, duration: Math.max(1, +$('#dur').value || 30), maxLeave: Math.max(1, +$('#maxLeave').value || 1),
-      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, voidOnLeave: $('#voidQ').checked, showScore: $('#showScore').checked, createdAt: Date.now() };
+      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, showScore: $('#showScore').checked, createdAt: Date.now() };
     const paper = qs.map((x) => ({ type: x.type, text: x.text, image: x.image || '', choices: (x.choices || []).slice(0, x.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')) }));
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
     const rec = { title: q.title, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
     await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
     openProctor(p);
+    sendRoster(p);
   } catch (err) { console.error(err); toast('เปิดห้องสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); }
   b.disabled = false; b.textContent = 'เปิดห้องสอบ ›';
 };
+
+/* ── รายชื่อนักเรียนจากสมุดคะแนน → ห้องสอบ (นักเรียนพิมพ์เลขประจำตัวแล้วขึ้นชื่อเอง) ── */
+async function sendRoster(p) {
+  try {
+    const classes = (await bookApi({ action: 'classes' })).classes || [], roster = {};
+    for (const c of classes) for (const s of c.students || []) { const k = String(s.code || '').replace(/\D/g, ''); if (k && s.name && !roster[k]) roster[k] = String(s.name).slice(0, 40); }
+    if (!Object.keys(roster).length) return;
+    await DB.set(`quiz/exams/${p}/roster`, roster);
+    await DB.update(`quiz/exams/${p}/meta`, { roster: true });
+  } catch (e) { console.warn('roster', e); }
+}
 
 /* ───────── QR ขยายเต็มจอ ───────── */
 let qrHref = '';

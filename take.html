@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261125b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261126d">
+<link rel="stylesheet" href="css/exam.css?v=20261130c">
 <link rel="stylesheet" href="css/ui3d.css?v=20261130b">
 </head>
 <body class="sky ex-student">
@@ -38,7 +38,9 @@
     <form class="card ex-card" id="infoForm">
       <h2 id="infoTitle">ข้อสอบ</h2>
       <label class="field"><span>เลขประจำตัวนักเรียน</span><input class="input big-in" id="sidIn" inputmode="numeric" autocomplete="off" maxlength="10" required></label>
-      <label class="field"><span>ชื่อ-สกุล</span><input class="input" id="nameIn" autocomplete="name" maxlength="40" required></label>
+      <div class="ex-whoami" id="whoBox" hidden><span class="wa-ic" aria-hidden="true">👤</span><div><small>ชื่อในรายชื่อห้อง</small><b id="whoName"></b></div><button type="button" class="link-btn" id="notMe">ไม่ใช่ฉัน</button></div>
+      <p class="ex-whohint" id="whoHint" aria-live="polite"></p>
+      <label class="field" id="nameField"><span>ชื่อ-สกุล</span><input class="input" id="nameIn" autocomplete="name" maxlength="40"></label>
       <button class="btn gold big">เข้าห้องสอบ ›</button>
     </form>
   </div>
@@ -125,8 +127,8 @@
 <div class="ex-overlay lock" id="lockOv" hidden>
   <div class="ex-ov-card">
     <div class="ex-big">🔒</div>
-    <h2>ข้อสอบถูกล็อก</h2>
-    <p>ออกนอกหน้าจอเกินจำนวนที่กำหนด<br>ระบบแจ้งครูคุมสอบแล้ว — <b>รอครูปลดล็อก</b> ห้ามปิดหน้านี้</p>
+    <h2>ถูกตัดสิทธิ์สอบ</h2>
+    <p>ออกนอกหน้าจอเกินจำนวนที่กำหนด<br>ระบบแจ้งครูคุมสอบแล้ว — ถ้าครูอนุญาตให้สอบต่อ ครูจะปลดล็อกให้ ห้ามปิดหน้านี้</p>
     <p class="hint" id="lockTxt"></p>
   </div>
 </div>
@@ -145,7 +147,7 @@
   </div>
 </dialog>
 
-<script type="module" src="js/exam-take.js?v=20261126i"></script>
+<script type="module" src="js/exam-take.js?v=20261130c"></script>
 <script src="js/ui3d.js?v=20261130b" defer></script>
 </body>
 </html>

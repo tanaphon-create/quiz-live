@@ -42,19 +42,41 @@ $('#pinForm').onsubmit = async (e) => {
   const m = await DB.get(`quiz/exams/${p}/meta`);
   if (!m) return toast('ไม่พบห้องสอบนี้ ตรวจ PIN อีกครั้ง');
   pin = p; R = `quiz/exams/${p}`; meta = m;
-  if (m.voidOnLeave && badBrowser()) return showBrowserBlock();
+  if ((m.strictBrowser || m.voidOnLeave) && badBrowser()) return showBrowserBlock();
   const mine = await DB.get(`${R}/students/${uid}`);
   if (mine) return enter(true);
   if (m.state !== 'open') return toast('ห้องสอบนี้ปิดแล้ว');
   $('#infoTitle').textContent = '📝 ' + m.title;
   try { const s = JSON.parse(localStorage.getItem('gc_exam_me') || '{}'); $('#sidIn').value = s.sid || ''; $('#nameIn').value = s.name || ''; } catch {}
-  show('info'); $('#sidIn').focus();
+  show('info'); $('#sidIn').focus(); lookupWho();
 };
+/* ── พิมพ์เลขประจำตัวแล้วขึ้นชื่อเอง (ครูส่งรายชื่อจากสมุดคะแนนมาตอนเปิดห้อง · อ่านได้ทีละคน) ── */
+let found = null, whoT = null, whoSeq = 0;
+function whoUi(name, hint) {
+  found = name || null;
+  $('#whoBox').hidden = !found; $('#whoName').textContent = found || '';
+  $('#nameField').hidden = !!found; $('#whoHint').textContent = hint || '';
+}
+async function lookupWho() {
+  const sid = $('#sidIn').value.replace(/\s/g, ''), my = ++whoSeq;
+  if (!meta?.roster) return whoUi(null, '');
+  if (!/^\d{4,10}$/.test(sid)) return whoUi(null, '');
+  $('#whoHint').textContent = 'กำลังค้นหาชื่อ…';
+  let r = null, err = false; try { r = await DB.get(`${R}/roster/${sid}`); } catch { err = true; }
+  if (my !== whoSeq) return;
+  if (err) return whoUi(null, '');   // อ่านรายชื่อไม่ได้ (เช่น ยังไม่อัปเดตกฎฐานข้อมูล) → ให้พิมพ์ชื่อเองตามเดิม
+  const n = typeof r === 'string' ? r : r?.name;
+  if (n) whoUi(n, ''); else whoUi(null, 'ไม่พบเลขนี้ในรายชื่อห้อง — ตรวจเลขอีกครั้ง หรือพิมพ์ชื่อ-สกุลเอง');
+}
+$('#sidIn').addEventListener('input', () => { clearTimeout(whoT); found = null; $('#whoBox').hidden = true; $('#nameField').hidden = false; whoT = setTimeout(lookupWho, 350); });
+$('#notMe').onclick = () => { $('#sidIn').value = ''; whoUi(null, 'พิมพ์เลขประจำตัวของตัวเองอีกครั้ง'); $('#sidIn').focus(); };
 $('#infoForm').onsubmit = async (e) => {
   e.preventDefault();
-  const sid = $('#sidIn').value.replace(/\s/g, ''), name = $('#nameIn').value.trim().replace(/\s+/g, ' ');
+  const sid = $('#sidIn').value.replace(/\s/g, '');
   if (!/^\d{1,10}$/.test(sid)) return toast('ใส่เลขประจำตัวเป็นตัวเลขเท่านั้น');
-  if (!name) return toast('พิมพ์ชื่อ-สกุลก่อน');
+  if (meta.roster && !found) await lookupWho();
+  const name = (found || $('#nameIn').value).trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!name) { $('#nameField').hidden = false; $('#nameIn').focus(); return toast('พิมพ์ชื่อ-สกุลก่อน'); }
   if (meta.retakeOf && !(myKind = await DB.get(`${R}/allow/${sid}`))) return toast('เลขประจำตัวนี้ไม่อยู่ในรายชื่อสอบแก้ตัว — ตรวจเลขอีกครั้ง หรือแจ้งครู', 4500);
   const all = (await DB.get(`${R}/students`)) || {};
   if (Object.entries(all).some(([u, s]) => u !== uid && String(s.sid) === sid)) return toast('เลขประจำตัวนี้เข้าห้องสอบแล้ว — แจ้งครูคุมสอบ', 4000);
@@ -109,8 +131,9 @@ function route() {
         `${meta.shuffleQ || meta.shuffleC ? 'ข้อสอบของแต่ละคน<b>สลับลำดับไม่เหมือนกัน</b>' : 'ตอบทุกข้อให้ครบ'}`,
         `ระหว่างสอบ <b>ห้ามสลับแอป เปิดแท็บอื่น ออกจากเต็มจอ หรือรีเฟรช</b>`,
         ...(document.fullscreenEnabled && !IOS ? ['ข้อสอบ<b>แสดงเฉพาะในโหมดเต็มจอ</b> — ออกจากเต็มจอ (เช่น จะเปิดเมนู/ปุ่ม Gemini หรือ Google Lens ของเบราว์เซอร์) ข้อสอบจะถูกซ่อนและนับว่าออกนอกจอ'] : []),
-        `ออกนอกหน้าจอได้ไม่เกิน <b>${meta.maxLeave} ครั้ง</b> — ครั้งถัดไป<b>ข้อสอบจะถูกล็อก</b>และแจ้งครูคุมสอบทันที`,
-        ...(meta.voidOnLeave ? ['ต้องทำในเบราว์เซอร์ <b>Safari (iPhone) หรือ Chrome (Android)</b> เท่านั้น — ห้ามใช้แอป Google, LINE, Facebook', '<b>ใช้ AI / Google Lens / วงกลมเพื่อค้นหา / แคปจอ / สลับแอป</b> ระหว่างเปิดข้อไหน <b>ข้อนั้นถูกตัดสิทธิ์ทันที (ได้ 0 คะแนน แก้คำตอบไม่ได้)</b>'] : []),
+        `ออกนอกหน้าจอ ระบบจะ<b>เตือนและแจ้งครูคุมสอบ</b> (ยังทำข้อสอบต่อได้ คำตอบไม่หาย) — ออกได้ไม่เกิน <b>${meta.maxLeave} ครั้ง</b> ถ้าเกิน<b>จะถูกตัดสิทธิ์สอบ</b>`,
+        ...(meta.strictBrowser ? ['ต้องทำในเบราว์เซอร์ <b>Safari (iPhone) หรือ Chrome (Android)</b> เท่านั้น — ห้ามใช้แอป Google, LINE, Facebook'] : []),
+        ...(!meta.strictBrowser && meta.voidOnLeave ? ['ต้องทำในเบราว์เซอร์ <b>Safari (iPhone) หรือ Chrome (Android)</b> เท่านั้น — ห้ามใช้แอป Google, LINE, Facebook', '<b>ใช้ AI / Google Lens / วงกลมเพื่อค้นหา / แคปจอ / สลับแอป</b> ระหว่างเปิดข้อไหน <b>ข้อนั้นถูกตัดสิทธิ์ทันที (ได้ 0 คะแนน แก้คำตอบไม่ได้)</b>'] : []),
         'คำตอบบันทึกอัตโนมัติทุกครั้งที่เลือก <b>หมดเวลาระบบส่งให้อัตโนมัติ</b>',
         `เกณฑ์ผ่าน <b>${passScore()} คะแนน</b> จาก ${meta.n}${!meta.round ? ' · ไม่ผ่านสอบแก้ตัวได้' : myKind === 'makeup' ? ' · <b>สอบซ่อม: ได้คะแนนตามที่ทำได้จริง</b>' : ' · <b>สอบแก้ตัว: ทำได้เกินเกณฑ์จะได้คะแนนเท่าเกณฑ์ผ่าน</b>'}`,
       ].map((t) => `<li>${t}</li>`).join('');
@@ -128,7 +151,7 @@ function route() {
     // รีเฟรช/เปิดหน้าใหม่ = นับ 1 ครั้ง — ถ้าเพิ่งบันทึกออกนอกจอตอนหน้าปิด (ภายใน 15 วิ) ไม่นับซ้ำ
     if (resumed && st === 'doing') { resumed = false; setTimeout(() => { if (!(me?.lastLeaveAt && DB.now() - me.lastLeaveAt < 15000)) violation('reload'); }, 300); }
   }
-  if (st === 'doing' && lockedBefore) { lockedBefore = false; $('#warnTxt').innerHTML = '🔓 ครูคุมสอบปลดล็อกแล้ว<br><b>ถ้าออกนอกหน้าจออีกครั้ง ข้อสอบจะถูกล็อกทันที</b>'; $('#warnOv').hidden = false; }
+  if (st === 'doing' && lockedBefore) { lockedBefore = false; $('#warnTxt').innerHTML = '🔓 ครูคุมสอบให้สอบต่อแล้ว<br><b>ถ้าออกนอกหน้าจออีกครั้ง จะถูกตัดสิทธิ์สอบทันที</b>'; $('#warnOv').hidden = false; }
   if (st === 'locked') { lockedBefore = true; $('#warnOv').hidden = true; $('#lockTxt').textContent = `ออกนอกจอ ${me.leaves} ครั้ง (อนุญาต ${limit()} ครั้ง)`; }
   renderLeave();
 }
@@ -266,14 +289,14 @@ function violation(kind) {
   const t = Date.now(); if (t - lastV < 2500) return; lastV = t;
   const leaves = (me.leaves || 0) + 1, over = leaves > limit();
   // ตัดสิทธิ์ข้อที่เปิดอยู่ตอนออกนอกจอ (กันแคปจอ/วงกลมค้นหา/ถาม AI) — ยกเว้นรีเฟรช เพราะไม่รู้ว่าเปิดข้อไหนอยู่
-  const qi = meta.voidOnLeave && kind !== 'reload' && paper.length ? qIndex(cur) : null, vNew = qi != null && !isVoid(qi);
+  const qi = null, vNew = false;   // ไม่ตัดคะแนนรายข้อแล้ว — ออกนอกจอแค่เตือน + แจ้งครู ถ้าเกินจำนวนจึงตัดสิทธิ์
   me = { ...me, leaves, ...(vNew ? { voids: { ...(me.voids || {}), ['q' + qi]: true } } : {}) };
   DB.update(`${R}/students/${uid}`, { leaves, away: true, lastKind: kind, lastLeaveAt: TS, ...(vNew ? { ['voids/q' + qi]: true, lastVoid: cur + 1 } : {}), ...(over ? { status: 'locked' } : {}) }).catch(() => {});
   if (vNew) { ans = { ...ans, [`q${qi}`]: null }; Promise.resolve(DB.set(`${R}/ans/${uid}/q${qi}`, null)).catch(() => {}); }
   renderQ(); renderGrid();
   if (!over) {
     const left = limit() - leaves;
-    $('#warnTxt').innerHTML = `ระบบบันทึกว่าออกนอกหน้าจอ <b>ครั้งที่ ${leaves}/${limit()}</b> และแจ้งครูคุมสอบแล้ว${vNew ? `<br>🚫 <b>ข้อ ${cur + 1} ถูกตัดสิทธิ์</b> (ได้ 0 คะแนน)` : ''}<br>${left > 0 ? `ออกได้อีก ${left} ครั้ง` : '<b>ถ้าออกอีกครั้ง ข้อสอบจะถูกล็อก</b>'}`;
+    $('#warnTxt').innerHTML = `ระบบบันทึกว่าออกนอกหน้าจอ <b>ครั้งที่ ${leaves}/${limit()}</b> และแจ้งครูคุมสอบแล้ว${vNew ? `<br>🚫 <b>ข้อ ${cur + 1} ถูกตัดสิทธิ์</b> (ได้ 0 คะแนน)` : ''}<br>${left > 0 ? `ออกได้อีก ${left} ครั้ง — <b>ทำข้อสอบต่อได้ คำตอบเดิมยังอยู่</b>` : '<b>ถ้าออกอีกครั้ง จะถูกตัดสิทธิ์สอบ</b>'}`;
     $('#warnOv').hidden = false;
   }
   renderLeave();

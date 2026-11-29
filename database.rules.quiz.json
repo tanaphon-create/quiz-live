@@ -93,6 +93,11 @@
             "$uid": {
               ".read": "auth != null && auth.uid === $uid"
             }
+          },
+          "roster": {
+            "$sid": {
+              ".read": "auth != null"
+            }
           }
         }
       },
