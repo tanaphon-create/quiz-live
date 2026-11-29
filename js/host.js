@@ -1,5 +1,5 @@
 import { connect, TS, isTeacher } from './db.js';
-import { renderAvatar } from './avatar.js?v=20261126a';
+import { renderAvatar } from './avatar.js?v=20261129a';
 import { ghost } from './ghost.js?v=20261126a';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261126e';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
@@ -8,7 +8,7 @@ import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261126a';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261129a';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {

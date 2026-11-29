@@ -1,5 +1,5 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261126a';
+import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261129a';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261126e';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
@@ -207,7 +207,7 @@ function renderCloset() {
   $('#lkAv').innerHTML = renderAvatar(avatar, { bg: false });
   $('#tabs').innerHTML = Object.entries(OPTS).map(([k, o]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${o.label}</button>`).join('');
   $('#optGrid').innerHTML = OPTS[tab].items.map((v) => {
-    const isColor = tab === 'body' || tab === 'bg';
+    const isColor = tab === 'body' || tab === 'bg' || tab === 'iris';
     const preview = isColor
       ? `<span class="swatch" style="background:${bgCSS(v)}"></span>`
       : renderAvatar({ ...avatar, [tab]: v }, { bg: false });

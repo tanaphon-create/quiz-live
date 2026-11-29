@@ -1,4 +1,4 @@
-// ตัวละคร SVG น่ารัก ๆ ที่นักเรียนแต่งตัวได้
+// ตัวละครสไตล์ 3D การ์ตูน (แสง-เงา ตาใส ขอบมน) ที่นักเรียนแต่งตัวได้ — วาดด้วย SVG เบาเครื่อง
 const INK = '#3A2E5C';
 
 export const OPTS = {
@@ -6,6 +6,7 @@ export const OPTS = {
   body: { label: 'สีตัว', items: ['#FFB4C2', '#FFC89B', '#FFE38A', '#B8F0C8', '#A8E1FF', '#B9B8FF', '#E0B8FF', '#FFFFFF', '#D9C3A5', '#9EE6DF', '#FF8FA3', '#8FB3FF', '#FFD6E7', '#C9F2A6', '#FFAA80', '#C4B5A0', '#7C7398'] },
   pat: { label: 'ลาย', items: ['none', 'belly', 'spots', 'stripes', 'hearts', 'stars', 'rainbow', 'sparkle', 'freckles'] },
   eyes: { label: 'ตา', items: ['dot', 'sparkle', 'happy', 'wink', 'heart', 'star', 'sleepy', 'dizzy', 'shades'] },
+  iris: { label: 'สีตา', items: ['#7A4B2A', '#3E7BD6', '#2E9E6B', '#8A5BD6', '#D9468A', '#E0901E', '#2B3550', '#C23B3B', '#18A3A3'] },
   mouth: { label: 'ปาก', items: ['smile', 'cat', 'open', 'grin', 'tongue', 'o', 'kiss', 'fang', 'smirk'] },
   hat: { label: 'หมวก', items: ['none', 'bow', 'crown', 'frog', 'party', 'sprout', 'beanie', 'headphones', 'flower', 'chef', 'halo', 'cap', 'wizard', 'catears', 'strawberry', 'tiara', 'mushroom'] },
   acc: { label: 'ของแต่ง', items: ['none', 'balloon', 'heart', 'bowtie', 'scarf', 'glasses', 'bandaid', 'medal', 'mustache', 'boba', 'wand', 'lei'] },
@@ -18,6 +19,7 @@ export function randomAvatar() {
     shape: pick(OPTS.shape.items),
     body: pick(OPTS.body.items),
     eyes: pick(['dot', 'dot', 'sparkle', 'sparkle', 'happy', 'wink', 'heart', 'star']),
+    iris: pick(OPTS.iris.items),
     mouth: pick(['smile', 'cat', 'open', 'grin', 'tongue', 'o']),
     pat: Math.random() < 0.55 ? 'none' : pick(OPTS.pat.items),
     hat: Math.random() < 0.35 ? 'none' : pick(OPTS.hat.items),
@@ -50,7 +52,7 @@ let UID = 0;
 
 function body(shape, c, pat, id) {
   const dk = shade(c, -0.28), lt = shade(c, 0.5), inner = shade(c, 0.55);
-  const o = `stroke="${dk}" stroke-width="4" stroke-linejoin="round"`;
+  const o = `stroke="${shade(c, -0.2)}" stroke-width="1.4" stroke-opacity=".55" stroke-linejoin="round"`;
   const fillB = `url(#b${id})`;
   let back = '', deco = '', front = '', limb = c, feetC = c;
   // รูปทรงตัว (ใช้ทั้งวาดและตัดขอบลาย)
@@ -113,15 +115,25 @@ function body(shape, c, pat, id) {
       front = [[78, 72], [100, 66], [122, 72]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="14" fill="${w}" ${ws}/>`).join(''); break;
     }
   }
-  const lo = `stroke="${shade(limb, -0.28)}" stroke-width="4" stroke-linejoin="round"`, fo = `stroke="${shade(feetC, -0.28)}" stroke-width="4" stroke-linejoin="round"`;
-  const arms = `<ellipse cx="44" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(25 44 142)"/><ellipse cx="156" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(-25 156 142)"/>`;
-  const feet = `<ellipse cx="78" cy="180" rx="16" ry="10" fill="${feetC}" ${fo}/><ellipse cx="122" cy="180" rx="16" ry="10" fill="${feetC}" ${fo}/>`;
+  const lo = `stroke="${shade(limb, -0.2)}" stroke-width="1.4" stroke-opacity=".55"`, fo = `stroke="${shade(feetC, -0.2)}" stroke-width="1.4" stroke-opacity=".55"`;
+  // แสงเงาแบบปั้นดิน: ไฮไลต์บนซ้าย → สีจริง → เงาล่างขวา (ใช้กับทุกชิ้น)
+  const grads = new Map(), G = (col) => { if (!grads.has(col)) grads.set(col, `${id}_${grads.size}`); return `url(#s${grads.get(col)})`; };
+  const arms = `<ellipse cx="44" cy="142" rx="11" ry="15" fill="${G(limb)}" ${lo} transform="rotate(25 44 142)"/><ellipse cx="156" cy="142" rx="11" ry="15" fill="${G(limb)}" ${lo} transform="rotate(-25 156 142)"/>`;
+  const feet = `<ellipse cx="78" cy="181" rx="17" ry="10" fill="${G(feetC)}" ${fo}/><ellipse cx="122" cy="181" rx="17" ry="10" fill="${G(feetC)}" ${fo}/>`;
+  back = back.split(`fill="${c}"`).join(`fill="${G(c)}"`); front = front.split(`fill="${c}"`).join(`fill="${G(c)}"`);
   const main = sil.replace(/\/>$/, ` fill="${fillB}" ${o}/>`);
   const clip = deco + pattern(pat, c, dk, lt);
-  const defs = `<defs><radialGradient id="b${id}" cx="36%" cy="28%" r="85%"><stop offset="0" stop-color="${shade(c, 0.5)}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.12)}"/></radialGradient>` +
-    (clip ? `<clipPath id="k${id}">${sil}</clipPath>` : '') + `</defs>`;
-  return defs + back + (shape !== 'ghost' ? feet + arms : '') + main + (clip ? `<g clip-path="url(#k${id})">${clip}</g>` : '') + front +
-    `<ellipse cx="72" cy="${TOP[shape] + 24}" rx="14" ry="7" fill="#fff" opacity=".6" transform="rotate(-28 72 ${TOP[shape] + 24})"/><circle cx="92" cy="${TOP[shape] + 14}" r="3.5" fill="#fff" opacity=".55"/>`;
+  const sg = (gid, col) => `<radialGradient id="s${gid}" cx="38%" cy="30%" r="80%" fx="30%" fy="22%"><stop offset="0" stop-color="${shade(col, 0.5)}"/><stop offset=".3" stop-color="${shade(col, 0.1)}"/><stop offset=".65" stop-color="${col}"/><stop offset="1" stop-color="${shade(col, -0.3)}"/></radialGradient>`;
+  const body3d = `<radialGradient id="b${id}" cx="40%" cy="34%" r="78%" fx="32%" fy="24%"><stop offset="0" stop-color="${shade(c, 0.5)}"/><stop offset=".22" stop-color="${shade(c, 0.12)}"/><stop offset=".55" stop-color="${c}"/><stop offset=".86" stop-color="${shade(c, -0.12)}"/><stop offset="1" stop-color="${shade(c, -0.34)}"/></radialGradient>` +
+    // แสงสะท้อนขอบล่างขวา (rim light) + เงาบังแสงที่คอ
+    `<radialGradient id="rim${id}" cx="72%" cy="86%" r="60%"><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".95" stop-color="${shade(c, 0.75)}" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="hl${id}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+  const rim = sil.replace(/\/>$/, ` fill="url(#rim${id})"/>`);
+  const T0 = TOP[shape];
+  const parts = back + (shape !== 'ghost' ? feet + arms : '') + main + (clip ? `<g clip-path="url(#k${id})">${clip}</g>` : '') + `<g clip-path="url(#k${id})">${rim}</g>` + front +
+    `<ellipse cx="74" cy="${T0 + 26}" rx="22" ry="12" fill="url(#hl${id})" opacity=".8" transform="rotate(-28 74 ${T0 + 26})"/><circle cx="96" cy="${T0 + 13}" r="4" fill="#fff" opacity=".75"/>`;
+  const defs = `<defs>${body3d}${[...grads].map(([col, gid]) => sg(gid, col)).join('')}<clipPath id="k${id}">${sil}</clipPath></defs>`;
+  return defs + parts;
 }
 
 // ลายบนตัว (ถูกตัดให้อยู่ในรูปทรงตัวเสมอ)
@@ -139,31 +151,40 @@ function pattern(t, c, dk, lt) {
   }
 }
 
-function eyes(t) {
-  const L = 76, R = 124, Y = 112;
-  const dot = (x) => `<ellipse cx="${x}" cy="${Y}" rx="8.5" ry="10.5" fill="${INK}"/><circle cx="${x + 3}" cy="${Y - 4}" r="3.6" fill="#fff"/><circle cx="${x - 2.5}" cy="${Y + 4}" r="1.6" fill="#fff"/>`;
+function eyes(t, iris, id, c) {
+  const L = 76, R = 124, Y = 112, ir = iris || '#7A4B2A';
+  const defs = `<defs><radialGradient id="sc${id}" cx="50%" cy="58%" r="60%"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#D9D4EC"/></radialGradient>` +
+    `<radialGradient id="ir${id}" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="${shade(ir, 0.55)}"/><stop offset=".55" stop-color="${ir}"/><stop offset="1" stop-color="${shade(ir, -0.45)}"/></radialGradient></defs>`;
+  // ตาขาว + ม่านตา + รูม่านตา + เงาเปลือกตาบน + ประกายแสง 2 จุด
+  const pe = (x, big = 1) => `<ellipse cx="${x}" cy="${Y}" rx="${14.5 * big}" ry="${17 * big}" fill="url(#sc${id})"/>` +
+    `<circle cx="${x + 1}" cy="${Y + 2.5}" r="${10.6 * big}" fill="url(#ir${id})"/><circle cx="${x + 1}" cy="${Y + 2.5}" r="${5.2 * big}" fill="#140F22"/>` +
+    `<path d="M${x - 14.5 * big} ${Y - 1} Q${x} ${Y - 24 * big} ${x + 14.5 * big} ${Y - 1} Q${x} ${Y - 13 * big} ${x - 14.5 * big} ${Y - 1} Z" fill="#2A1E3F" opacity=".16"/>` +
+    `<path d="M${x - 14 * big} ${Y - 5} Q${x} ${Y - 20 * big} ${x + 14 * big} ${Y - 5}" stroke="#2A1E3F" stroke-width="2.4" fill="none" stroke-linecap="round"/>` +
+    `<ellipse cx="${x + 4.5 * big}" cy="${Y - 3 * big}" rx="${4.2 * big}" ry="${3.8 * big}" fill="#fff"/><circle cx="${x - 3 * big}" cy="${Y + 6 * big}" r="${1.6 * big}" fill="#fff" opacity=".9"/>`;
+  const dot = (x) => pe(x);
+  const lid = (x) => `<path d="M${x - 16} ${Y + 1} Q${x} ${Y - 23} ${x + 16} ${Y + 1} Z" fill="${c ? `url(#b${id})` : '#EEE'}"/><path d="M${x - 15} ${Y + 1} Q${x} ${Y + 4} ${x + 15} ${Y + 1}" stroke="#2A1E3F" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
   const arc = (x) => `<path d="M${x - 9} ${Y + 3} Q${x} ${Y - 9} ${x + 9} ${Y + 3}" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
   let s;
   switch (t) {
-    case 'sparkle': s = [L, R].map((x) => `<ellipse cx="${x}" cy="${Y}" rx="12" ry="14" fill="${INK}"/><ellipse cx="${x}" cy="${Y + 5}" rx="8" ry="6" fill="#7C6CFF" opacity=".8"/><circle cx="${x + 4}" cy="${Y - 5}" r="4.6" fill="#fff"/><circle cx="${x - 4}" cy="${Y + 5}" r="2.2" fill="#fff"/><circle cx="${x + 5}" cy="${Y + 6}" r="1.2" fill="#fff"/>`).join(''); break;
+    case 'sparkle': s = [L, R].map((x) => pe(x, 1.12) + star(x - 3, Y + 4, 3.2, '#fff')).join(''); break;
     case 'happy': s = arc(L) + arc(R); break;
     case 'wink': s = dot(L) + arc(R); break;
-    case 'heart': s = heart(L, Y, 1.25, '#FF4D7A', INK, 2) + heart(R, Y, 1.25, '#FF4D7A', INK, 2); break;
-    case 'star': s = star(L, Y, 11, '#FFD23F', INK, 2.5) + star(R, Y, 11, '#FFD23F', INK, 2.5); break;
-    case 'sleepy': s = [L, R].map((x) => `<path d="M${x - 9} ${Y} Q${x} ${Y + 8} ${x + 9} ${Y}" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('') + `<text x="146" y="80" font-size="18" font-weight="800" fill="${INK}" font-family="sans-serif">z</text><text x="158" y="66" font-size="13" font-weight="800" fill="${INK}" font-family="sans-serif">z</text>`; break;
+    case 'heart': s = [L, R].map((x) => heart(x, Y, 1.35, '#FF3D6E') + `<ellipse cx="${x - 4}" cy="${Y - 6}" rx="3" ry="2" fill="#fff" opacity=".85"/>`).join(''); break;
+    case 'star': s = [L, R].map((x) => star(x, Y, 12, '#FFC21A', '#E09000', 1.5) + `<circle cx="${x - 3}" cy="${Y - 4}" r="2.2" fill="#fff" opacity=".9"/>`).join(''); break;
+    case 'sleepy': s = [L, R].map((x) => pe(x) + lid(x)).join('') + `<text x="146" y="80" font-size="18" font-weight="800" fill="${INK}" font-family="sans-serif">z</text><text x="158" y="66" font-size="13" font-weight="800" fill="${INK}" font-family="sans-serif">z</text>`; break;
     case 'dizzy': s = [L, R].map((x) => `<path d="M${x} ${Y} m-2 0 a2 2 0 1 1 4 0 a4 4 0 1 1 -8 0 a6 6 0 1 1 12 0 a8 8 0 1 1 -16 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`).join(''); break;
     case 'shades': s = `<path d="M56 102 H96 Q96 124 78 124 Q58 124 56 102 Z M104 102 H144 Q142 124 122 124 Q104 124 104 102 Z" fill="${INK}"/><path d="M94 104 H106" stroke="${INK}" stroke-width="5"/><path d="M63 107 L72 107 M111 107 L120 107" stroke="#fff" stroke-width="3" opacity=".6" stroke-linecap="round"/>`; break;
     default: s = dot(L) + dot(R);
   }
-  return `<g class="eyes">${s}</g>`;
+  return `${defs}<g class="eyes">${s}</g>`;
 }
 
 function mouth(t) {
-  const s = `stroke="${INK}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+  const s = `stroke="#4A2338" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
   switch (t) {
     case 'cat': return `<path d="M88 132 Q94 140 100 133 Q106 140 112 132" ${s}/>`;
-    case 'open': return `<path d="M88 131 Q100 131 112 131 Q110 150 100 150 Q90 150 88 131 Z" fill="${INK}"/><ellipse cx="100" cy="145" rx="6" ry="4" fill="#FF7A9C"/>`;
-    case 'grin': return `<path d="M84 130 L116 130 Q100 154 84 130 Z" fill="${INK}"/><path d="M89 130 H111 L109 135 H91 Z" fill="#fff"/>`;
+    case 'open': return `<path d="M87 130 Q100 128 113 130 Q111 152 100 152 Q89 152 87 130 Z" fill="#5A1C33"/><ellipse cx="100" cy="146" rx="7.5" ry="4.6" fill="#FF7A9C"/><path d="M90 131 H110 L108.5 135 H91.5 Z" fill="#fff"/>`;
+    case 'grin': return `<path d="M83 129 L117 129 Q100 156 83 129 Z" fill="#5A1C33"/><path d="M88 129.5 H112 L110 135 H90 Z" fill="#fff"/><ellipse cx="100" cy="146" rx="7" ry="3.6" fill="#FF7A9C"/>`;
     case 'tongue': return `<path d="M96 136 Q96 149 102 149 Q108 149 108 136 Z" fill="#FF7A9C" stroke="${INK}" stroke-width="2.5"/><path d="M88 132 Q100 142 112 132" ${s}/>`;
     case 'o': return `<ellipse cx="100" cy="137" rx="6" ry="7" fill="${INK}"/>`;
     case 'kiss': return `<path d="M98 128 Q107 131 101 135 Q107 139 98 142" ${s}/>${heart(118, 128, 0.8, '#FF4D7A')}`;
@@ -174,7 +195,7 @@ function mouth(t) {
 }
 
 function hat(t) {
-  const o = (c) => `stroke="${c}" stroke-width="3" stroke-linejoin="round"`;
+  const o = (c) => `stroke="${c}" stroke-width="1.6" stroke-linejoin="round"`;
   switch (t) {
     case 'bow': return `<g transform="translate(132 66) rotate(18)"><path d="M0 0 L-24 -14 Q-30 0 -24 14 Z M0 0 L24 -14 Q30 0 24 14 Z" fill="#FF6B9A" ${o('#D9467A')}/><circle r="7" fill="#FF8FB1" ${o('#D9467A')}/></g>`;
     case 'crown': return `<path d="M66 72 L60 30 L82 48 L100 22 L118 48 L140 30 L134 72 Z" fill="#FFD34D" ${o('#D89B00')}/><circle cx="100" cy="56" r="6" fill="#FF5D8F"/><circle cx="79" cy="62" r="4" fill="#5BB8FF"/><circle cx="121" cy="62" r="4" fill="#4FD69C"/>`;
@@ -223,12 +244,20 @@ export function renderAvatar(a = {}, { bg = true } = {}) {
   const id = (++UID).toString(36), g = String(v.bg).startsWith('gr:') && GRAD[v.bg.slice(3)];
   if (!(v.shape in TOP)) v.shape = 'round';
   const dy = TOP[v.shape] - 62;
-  const cheeks = v.eyes === 'shades' ? '' : `<ellipse cx="60" cy="130" rx="10" ry="6" fill="#FF7A9C" opacity=".45"/><ellipse cx="140" cy="130" rx="10" ry="6" fill="#FF7A9C" opacity=".45"/>`;
+  const cheeks = v.eyes === 'shades' ? '' : `<defs><radialGradient id="ck${id}"><stop offset="0" stop-color="#FF6B93" stop-opacity=".55"/><stop offset="1" stop-color="#FF6B93" stop-opacity="0"/></radialGradient></defs><ellipse cx="58" cy="132" rx="15" ry="9" fill="url(#ck${id})"/><ellipse cx="142" cy="132" rx="15" ry="9" fill="url(#ck${id})"/>`;
+  const fx = `<defs><filter id="f${id}" x="-15%" y="-15%" width="130%" height="135%" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="a"/>` +
+    `<feSpecularLighting in="a" surfaceScale="4" specularConstant=".9" specularExponent="30" lighting-color="#ffffff" result="sp"><feDistantLight azimuth="225" elevation="36"/></feSpecularLighting>` +
+    `<feComposite in="sp" in2="SourceAlpha" operator="in" result="sp2"/>` +
+    `<feComposite in="SourceGraphic" in2="sp2" operator="arithmetic" k2="1" k3=".55" result="lit"/>` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="4" result="sb"/><feOffset in="sb" dy="5" result="so"/><feFlood flood-color="#2A1E5C" flood-opacity=".22"/><feComposite in2="so" operator="in" result="sh"/>` +
+    `<feMerge><feMergeNode in="sh"/><feMergeNode in="lit"/></feMerge></filter>` +
+    `<radialGradient id="gs${id}"><stop offset="0" stop-color="#1E1440" stop-opacity=".28"/><stop offset="1" stop-color="#1E1440" stop-opacity="0"/></radialGradient></defs>`;
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="av">` +
     (bg ? (g ? `<defs><linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset="1" stop-color="${g[1]}"/></linearGradient></defs>` : '') +
       `<rect width="200" height="200" rx="48" fill="${g ? `url(#g${id})` : v.bg}"/><circle cx="40" cy="36" r="5" fill="#fff" opacity=".35"/><circle cx="168" cy="164" r="7" fill="#fff" opacity=".25"/>` +
       (v.bg === 'gr:night' ? star(160, 40, 6, '#FFE38A') + star(34, 150, 4, '#FFE38A') + `<circle cx="150" cy="70" r="2" fill="#fff"/><circle cx="56" cy="60" r="1.6" fill="#fff"/>` : '') : '') +
-    `<ellipse cx="100" cy="190" rx="54" ry="7" fill="#000" opacity=".12"/>` +
-    body(v.shape, v.body, v.pat, id) + accBelow(v.acc) + cheeks + eyes(v.eyes) + mouth(v.mouth) + accFace(v.acc) +
-    `<g transform="translate(0 ${dy})">${hat(v.hat)}</g></svg>`;
+    fx + `<ellipse cx="100" cy="190" rx="62" ry="9" fill="url(#gs${id})"/>` +
+    `<g filter="url(#f${id})">` + body(v.shape, v.body, v.pat, id) + accBelow(v.acc) + cheeks + eyes(v.eyes, v.iris, id, v.body) + mouth(v.mouth) + accFace(v.acc) +
+    `<g transform="translate(0 ${dy})">${hat(v.hat)}</g></g></svg>`;
 }
