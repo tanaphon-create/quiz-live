@@ -346,3 +346,15 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .sy-num.pop { animation: syPop .5s cubic-bezier(.3,1.6,.5,1); } @keyframes syPop { from { transform: scale(1.6); opacity: .3; } }
 .ex-go { animation: u3Breathe 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sy-ghost img, .sy-dots i, .sy-num.pop, .ex-go { animation: none; } }
+
+/* กระดาษคำตอบอย่างเดียว */
+.pp-mode { margin: 0 0 8px; } .pp-mode button { padding: 8px 14px; }
+.pp-tag { display: inline-block; padding: 1px 9px; border-radius: 99px; background: #EEF2FF; color: #3730A3; font-size: .75rem; font-weight: 700; vertical-align: middle; } .pp-tag.warn { background: #FFF1D6; color: #8A5A00; }
+.pp-ktxt { font: 600 1.1rem/1.4 'IBM Plex Sans Thai Looped', monospace; letter-spacing: 3px; }
+.pp-kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; max-height: 340px; overflow: auto; padding: 6px; margin: 4px 0 10px; border-radius: 14px; background: #fff; border: 2px solid #EEE9FB; }
+.pp-kgrid .kq { display: flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 10px; background: #F7F5FF; } .pp-kgrid .kq.miss { background: #FFF7E0; }
+.pp-kgrid i { font-style: normal; width: 22px; font-size: .78rem; font-weight: 700; color: #8A84A8; }
+.pp-kgrid button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #D6CCFF; background: #fff; color: #5B3FD9; font: 700 .85rem inherit; font-family: inherit; cursor: pointer; padding: 0; }
+.pp-kgrid button.on { background: #5B3FD9; border-color: #5B3FD9; color: #fff; }
+.pp-key span.nokey { background: #FFF7E0; } .pp-key span.nokey b { color: #B45309; }
+.pp-kdlg { width: min(720px, calc(100% - 24px)); }

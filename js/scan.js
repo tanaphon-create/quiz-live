@@ -26,6 +26,7 @@ async function start() {
   if (!paper) { $('#scTitle').textContent = 'ไม่พบชุดข้อสอบนี้'; $('#scSub').textContent = 'เปิดจากหน้า สอบนอกตาราง → ข้อสอบกระดาษ'; return; }
   $('#scTitle').textContent = paper.title; $('#scSub').textContent = `${paper.className} · ${paper.n} ข้อ`;
   DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = v || {}; count(); });
+  DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) { cur.score = grade(cur.ans); drawResult(); } } });
   idle(); startCam();
 }
 function count() { $('#scCount').textContent = `✅ ${Object.keys(results).length}/${Object.keys(paper.roster || {}).length}`; }
@@ -81,7 +82,8 @@ function hint(h) { $('#scHint').innerHTML = h; }
 function guide(s) { $('#scGuide').className = 'sc-guide ' + s; }
 
 /* ───────── ผลตรวจ ───────── */
-function grade(ans) { return paper.key.reduce((a, k, i) => a + (ans[i] === k ? 1 : 0), 0); }
+function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i] === k ? 1 : 0), 0); }
+const keyed = () => paper.key.filter((k) => k >= 0).length;
 function showResult(sid, ans, still) {
   const name = paper.roster?.[sid];
   cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name };
@@ -96,14 +98,15 @@ function showResult(sid, ans, still) {
 const confirmReplace = (prev) => prev && prev.ans && prev.ans.join(',') === cur.ans.join(',');   // ผลเหมือนเดิม = ไม่ต้องถาม
 function drawResult() {
   if (!cur) return idle();
-  const c = cur, pct = Math.round((c.score / paper.n) * 100), prev = results[c.sid];
+  const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / kn) * 100) : 0, prev = results[c.sid];
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
       <div class="sr-who"><b>${esc(c.name || 'ไม่พบชื่อในห้องนี้')}</b><small>เลขประจำตัว ${esc(c.sid)} · ${esc(paper.className)}</small></div>
-      <div class="sr-score"><b>${c.score}</b><small>/ ${paper.n} · ${pct}%</small></div></div>
+      <div class="sr-score"><b>${c.score}</b><small>/ ${kn < paper.n ? kn + ' (มีเฉลย)' : paper.n} · ${pct}%</small></div></div>
+    ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
     <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → ค → ง → ว่าง)</p>
-    <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = a === k;
-      return `<button class="sr-q ${ok ? 'ok' : a === -1 ? 'blank' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
+    <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
+      return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
     <div class="sr-acts">${c.unknown ? '' : `<button class="btn ${c.saved ? 'light' : 'gold'} big" id="srSave">${c.saved ? '💾 บันทึกอีกครั้ง' : prev ? '💾 บันทึกทับ' : '💾 บันทึก'}</button>`}<button class="btn light big" id="srNext">ถัดไป ›</button></div>`;
   $('#srSave') && ($('#srSave').onclick = save);
   $('#srNext').onclick = () => { cur = null; lastSig = ''; same = 0; lockUntil = 0; idle(); };   // แผ่นที่เพิ่งบันทึกยังค้างในกล้องได้ ไม่บันทึกซ้ำ

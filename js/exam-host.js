@@ -6,7 +6,7 @@ import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
 import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130e';
-import { initPaper, renderPaper } from './paper-exam.js?v=20261130a';
+import { initPaper, renderPaper } from './paper-exam.js?v=20261130b';
 import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130e';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};

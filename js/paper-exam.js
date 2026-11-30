@@ -4,7 +4,13 @@ import { $, esc, toast } from './ui.js';
 import { TH, MAXQ, sheetHtml, SHEET_CSS } from './omr.js?v=20261130a';
 
 const CATS = { quiz: 'สอบย่อย', mid: 'สอบกลางภาค', final: 'สอบปลายภาค', work: 'งาน/การบ้าน', ex: 'แบบฝึกหัด', att: 'จิตพิสัย' };
-let X = null, papers = {}, classes = null, view = { open: '' };
+let X = null, papers = {}, classes = null, view = { open: '' }, mode = 'sheet', draft = { n: 20, nc: 4, key: Array(20).fill(-1) }, keyEdit = null;
+// เฉลยแบบพิมพ์เร็ว: ก ข ค ง / a b c d / 1 2 3 4 · ขีด/? = ยังไม่ใส่
+const parseKey = (txt, n, nch) => { const out = []; for (const ch of String(txt).replace(/[\s,.|/]/g, '')) { const k = 'กขคง'.indexOf(ch) >= 0 ? 'กขคง'.indexOf(ch) : 'abcd'.indexOf(ch.toLowerCase()) >= 0 ? 'abcd'.indexOf(ch.toLowerCase()) : '1234'.indexOf(ch) >= 0 ? '1234'.indexOf(ch) : ch === '-' || ch === '?' ? -1 : null; if (k !== null) out.push(k); } return Array.from({ length: n }, (_, i) => (out[i] != null && out[i] < (nch[i] || 4) ? out[i] : -1)); };
+const keyTxt = (key) => key.map((k) => (k >= 0 ? TH[k] : '-')).join('');
+function keyGrid(key, nch, id) {
+  return `<div class="pp-kgrid" data-kgrid="${id}">${key.map((k, i) => `<div class="kq${k < 0 ? ' miss' : ''}"><i>${i + 1}</i>${Array.from({ length: nch[i] || 4 }, (_, c) => `<button type="button" class="${k === c ? 'on' : ''}" data-kq="${i}" data-kc="${c}">${TH[c]}</button>`).join('')}</div>`).join('')}</div>`;
+}
 const subjOf = (s) => String(s?.subject || '').trim() || 'ไม่ระบุวิชา';
 const usableQ = (q) => q && String(q.text || '').trim() && (q.choices || []).filter((c) => String(c ?? '').trim()).length >= 2;
 
@@ -22,24 +28,85 @@ function draw() {
   X.box.innerHTML = `<div class="bk-head"><div><h2>🖨 ข้อสอบกระดาษ · สแกนตรวจด้วยกล้อง</h2><p class="muted">พิมพ์ข้อสอบ + กระดาษคำตอบรายคน (มี QR ชื่อ/เลขประจำตัว/ห้อง) → นักเรียนระบายคำตอบ → ครูสแกนด้วยมือถือ ตรวจและบันทึกคะแนนทันที</p></div></div>
     <form class="pp-new" id="ppNew">
       <h3>＋ สร้างชุดข้อสอบกระดาษ</h3>
+      <div class="seg pp-mode" role="group" aria-label="แบบการสร้าง">
+        <button type="button" data-ppmode="sheet" class="${mode === 'sheet' ? 'on' : ''}">📄 กระดาษคำตอบอย่างเดียว (ใส่เฉลยเอง)</button>
+        <button type="button" data-ppmode="bank" class="${mode === 'bank' ? 'on' : ''}">📚 ใช้ชุดข้อสอบจากคลัง</button>
+      </div>
+      ${mode === 'sheet' ? `<p class="hint">ใช้กับข้อสอบที่ครูมีอยู่แล้ว (ข้อสอบกระดาษ/สไลด์) — ระบบทำแค่กระดาษคำตอบรายคน + สแกนตรวจ · เฉลยใส่ตอนนี้หรือใส่ภายหลังก็ได้</p>
+      <div class="ex-grid2">
+        <label class="field"><span>ชื่อการสอบ</span><input class="input" id="ppTitle" maxlength="80" placeholder="เช่น สอบย่อยครั้งที่ 1"></label>
+        <label class="field"><span>รายวิชา (ไม่บังคับ)</span><input class="input" id="ppSubj" maxlength="60" list="subjList" placeholder="เช่น ส32104 ประวัติศาสตร์สากล"></label>
+        <label class="field"><span>จำนวนข้อ (1–${MAXQ})</span><input class="input" type="number" id="ppN" min="1" max="${MAXQ}" value="${draft.n}"></label>
+        <label class="field"><span>จำนวนตัวเลือกต่อข้อ</span><select class="input" id="ppNC">${[4, 3, 2].map((v) => `<option value="${v}" ${draft.nc === v ? 'selected' : ''}>${v} ตัวเลือก (${TH.slice(0, v).join(' ')})</option>`).join('')}</select></label>
+      </div>
+      <label class="field"><span>🔑 เฉลย — พิมพ์เร็ว (ก ข ค ง หรือ 1 2 3 4 · ขีด - = ยังไม่ใส่) หรือกดเลือกด้านล่าง</span><input class="input pp-ktxt" id="ppKeyTxt" value="${esc(keyTxt(draft.key))}" autocomplete="off" spellcheck="false"></label>
+      ${keyGrid(draft.key, Array(draft.n).fill(draft.nc), 'new')}
+      <div class="ex-grid2"><label class="field"><span>ห้องเรียน (รายชื่อจากสมุดคะแนน)</span><select class="input" id="ppCls" required>${classOpts()}</select></label></div>
+      <div class="row end"><button class="btn gold" id="ppCreate" ${classes?.length ? '' : 'disabled'}>＋ สร้างกระดาษคำตอบ</button></div>` : `
       <div class="ex-grid2">
         <label class="field"><span>ชุดข้อสอบ (จากคลังข้อสอบ)</span><select class="input" id="ppSet" required>${subs.map((g) => `<optgroup label="📘 ${esc(g)}">${sets.filter((s) => subjOf(s) === g).map((s) => `<option value="${esc(s.id)}">${esc(s.title)} (${s.questions.filter(usableQ).length} ข้อ)</option>`).join('')}</optgroup>`).join('') || '<option value="">— ยังไม่มีชุดข้อสอบ —</option>'}</select></label>
-        <label class="field"><span>ห้องเรียน (รายชื่อจากสมุดคะแนน)</span><select class="input" id="ppCls" required>${classes === null ? '<option value="">กำลังโหลด…</option>' : classes.length ? classes.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${(c.students || []).length} คน)</option>`).join('') : '<option value="">— โหลดสมุดคะแนนไม่ได้ —</option>'}</select></label>
+        <label class="field"><span>ห้องเรียน (รายชื่อจากสมุดคะแนน)</span><select class="input" id="ppCls" required>${classOpts()}</select></label>
       </div>
       <p class="hint">ข้อสอบไม่เกิน ${MAXQ} ข้อ · ข้อละ 1 คะแนน · กระดาษคำตอบ 1 แผ่นต่อนักเรียน 1 คน (A4)</p>
-      <div class="row end"><button class="btn gold" id="ppCreate" ${sets.length && classes?.length ? '' : 'disabled'}>＋ สร้าง</button></div>
+      <div class="row end"><button class="btn gold" id="ppCreate" ${sets.length && classes?.length ? '' : 'disabled'}>＋ สร้าง</button></div>`}
     </form>
     ${list.length ? `<div class="pp-list">${list.map(([pid, p]) => card(pid, p)).join('')}</div>` : '<p class="bk-empty">ยังไม่มีชุดข้อสอบกระดาษ</p>'}`;
+  if (saved.title != null && $('#ppTitle')) $('#ppTitle').value = saved.title;
+  if (saved.subj != null && $('#ppSubj')) $('#ppSubj').value = saved.subj;
+  if (saved.cls && $('#ppCls')) $('#ppCls').value = saved.cls;
+  if (view.open) drawQr(view.open);
 }
+/* ── สร้างแบบกระดาษคำตอบอย่างเดียว ── */
+async function createSheet() {
+  readDraft();
+  const cls = classes?.find((c) => c.id === $('#ppCls').value); if (!cls) return toast('เลือกห้องเรียนก่อน');
+  const title = ($('#ppTitle').value || '').trim() || `สอบ ${draft.n} ข้อ`, miss = draft.key.filter((k) => k < 0).length;
+  if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ\nสร้างไปก่อนได้ — พิมพ์กระดาษคำตอบได้เลย แล้วกด “🔑 แก้เฉลย” ภายหลัง (ข้อที่ยังไม่มีเฉลยจะยังไม่นับคะแนน)`)) return;
+  const roster = {}; for (const s of cls.students || []) { const k = String(s.code || '').replace(/\D/g, ''); if (k) roster[k] = String(s.name || '').slice(0, 60); }
+  const pid = 'p' + Date.now().toString(36);
+  const rec = { title, subject: ($('#ppSubj').value || '').trim(), sheetOnly: true, classId: cls.id, className: cls.name, roster, n: draft.n, key: draft.key.slice(), nch: Array(draft.n).fill(draft.nc), createdAt: Date.now() };
+  $('#ppCreate').disabled = true;
+  try { await X.DB.set(`quiz/banks/${X.me()}/papers/${pid}`, rec); papers[pid] = rec; view.open = pid; saved = {}; draft = { n: 20, nc: 4, key: Array(20).fill(-1) }; draw(); toast(`สร้างแล้ว — พิมพ์กระดาษคำตอบ ${Object.keys(roster).length} แผ่นได้เลย`, 4000); }
+  catch (err) { console.error(err); toast('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง'); $('#ppCreate').disabled = false; }
+}
+/* ── แก้เฉลยภายหลัง + ตรวจใหม่ทุกแผ่นที่สแกนไปแล้ว ── */
+function openKeyDlg(pid, p) {
+  keyEdit = { pid, p, key: p.key.slice() };
+  let dlg = document.getElementById('ppKeyDlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'ppKeyDlg'; dlg.className = 'ex-dlg pp-kdlg'; document.body.append(dlg); dlg.addEventListener('click', onClick); dlg.addEventListener('change', onChange); }
+  drawKeyDlg(); dlg.showModal();
+}
+function drawKeyDlg() {
+  const { p, key } = keyEdit, n = Object.keys(p.results || {}).length;
+  document.getElementById('ppKeyDlg').innerHTML = `<h3>🔑 แก้เฉลย · ${esc(p.title)}</h3>
+    <p class="muted">${n ? `บันทึกแล้วระบบจะ <b>ตรวจใหม่ทั้ง ${n} แผ่น</b> ที่สแกนไปแล้วให้เอง` : 'ยังไม่มีแผ่นที่สแกน'} · ข้อที่ยังไม่มีเฉลยไม่นับคะแนน</p>
+    <label class="field"><span>พิมพ์เร็ว (ก ข ค ง หรือ 1 2 3 4 · - = ยังไม่ใส่)</span><input class="input pp-ktxt" id="kdTxt" value="${esc(keyTxt(key))}" autocomplete="off" spellcheck="false"></label>
+    ${keyGrid(key, p.nch, 'dlg')}
+    <div class="row end"><button type="button" class="btn light" id="kdX">ยกเลิก</button><button type="button" class="btn gold" id="kdSave">💾 บันทึกเฉลย${n ? ' และตรวจใหม่' : ''}</button></div>`;
+  document.getElementById('kdX').onclick = () => { document.getElementById('ppKeyDlg').close(); keyEdit = null; };
+  document.getElementById('kdSave').onclick = saveKey;
+}
+async function saveKey() {
+  const { pid, p, key } = keyEdit, up = { key };
+  for (const [sid, r] of Object.entries(p.results || {})) up[`results/${sid}/score`] = key.reduce((a, k, i) => a + (k >= 0 && r.ans?.[i] === k ? 1 : 0), 0);
+  try {
+    await X.DB.update(`quiz/banks/${X.me()}/papers/${pid}`, up);
+    p.key = key; for (const [sid, r] of Object.entries(p.results || {})) r.score = up[`results/${sid}/score`];
+    document.getElementById('ppKeyDlg').close(); keyEdit = null; draw(); toast('💾 บันทึกเฉลยแล้ว' + (Object.keys(p.results || {}).length ? ' — ตรวจใหม่ทุกแผ่นเรียบร้อย' : ''), 3500);
+  } catch (err) { console.error(err); toast('บันทึกไม่สำเร็จ ลองใหม่'); }
+}
+const classOpts = () => (classes === null ? '<option value="">กำลังโหลด…</option>' : classes.length ? classes.map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${(c.students || []).length} คน)</option>`).join('') : '<option value="">— โหลดสมุดคะแนนไม่ได้ —</option>');
+const keyMissing = (p) => (p.key || []).filter((k) => k < 0).length;
 function card(pid, p) {
   const res = p.results || {}, done = Object.keys(res).length, total = Object.keys(p.roster || {}).length;
   const avg = done ? Object.values(res).reduce((a, r) => a + (r.score || 0), 0) / done : 0;
   const open = view.open === pid;
   return `<article class="pp-card${open ? ' open' : ''}">
-    <div class="pp-top"><div><b>📄 ${esc(p.title)}</b><small>📘 ${esc(subjOf(p))} · 🏫 ${esc(p.className)} · ${p.n} ข้อ · ${new Date(p.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
+    <div class="pp-top"><div><b>📄 ${esc(p.title)}${p.sheetOnly ? ' <span class="pp-tag">กระดาษคำตอบอย่างเดียว</span>' : ''}${keyMissing(p) ? ` <span class="pp-tag warn">🔑 ยังไม่ใส่เฉลย ${keyMissing(p)} ข้อ</span>` : ''}</b><small>📘 ${esc(subjOf(p))} · 🏫 ${esc(p.className)} · ${p.n} ข้อ · ${new Date(p.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
       <div class="pp-stat"><b>${done}</b>/${total} ตรวจแล้ว${done ? ` · เฉลี่ย ${avg.toFixed(1)}/${p.n}` : ''}<div class="rm-bar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div></div></div>
     <div class="pp-acts">
-      <button class="btn light sm" data-pp="paper" data-id="${pid}">🖨 พิมพ์ข้อสอบ</button>
+      ${p.questions ? `<button class="btn light sm" data-pp="paper" data-id="${pid}">🖨 พิมพ์ข้อสอบ</button>` : ''}
+      <button class="btn light sm" data-pp="key" data-id="${pid}">🔑 แก้เฉลย</button>
       <button class="btn light sm" data-pp="sheets" data-id="${pid}">🖨 พิมพ์กระดาษคำตอบ (${total} แผ่น)</button>
       <a class="btn gold sm" href="${scanUrl(pid)}" target="_blank" rel="noopener">📷 สแกนตรวจ</a>
       <button class="btn light sm" data-pp="toggle" data-id="${pid}">${open ? '▲ ซ่อนผล' : '📊 ผลคะแนน / เช็คชื่อ'}</button>
@@ -51,25 +118,41 @@ function card(pid, p) {
 const scanUrl = (pid) => { const u = new URL('scan.html', location.href); u.search = ''; u.searchParams.set('p', pid); if (X.DB.mode === 'local' && new URLSearchParams(location.search).has('local')) u.searchParams.set('local', '1'); return u.href; };
 function detail(pid, p) {
   const res = p.results || {}, roster = Object.entries(p.roster || {});
-  const right = p.key.map((k, i) => Object.values(res).filter((r) => r.ans?.[i] === k).length), done = Object.keys(res).length || 1;
+  const right = p.key.map((k, i) => Object.values(res).filter((r) => k >= 0 && r.ans?.[i] === k).length), done = Object.keys(res).length || 1;
   return `<div class="pp-detail">
     <div class="pp-scanqr"><div id="ppQr-${pid}" class="pp-qr"></div><div><b>📱 เปิดหน้าสแกนบนมือถือครู</b><small>สแกน QR นี้ด้วยกล้องมือถือ (ต้องล็อกอินบัญชีครู) แล้วส่องกระดาษคำตอบทีละแผ่น — ระบบอ่านชื่อจาก QR ตรวจ และบันทึกให้ทันที</small><code>${esc(scanUrl(pid))}</code></div></div>
     <h4>🔑 เฉลย และร้อยละที่ตอบถูกรายข้อ</h4>
-    <div class="pp-key">${p.key.map((k, i) => `<span class="${right[i] / done < 0.5 && Object.keys(res).length ? 'hard' : ''}"><i>${i + 1}</i><b>${TH[k]}</b><small>${Object.keys(res).length ? Math.round((right[i] / done) * 100) + '%' : ''}</small></span>`).join('')}</div>
+    <div class="pp-key">${p.key.map((k, i) => `<span class="${k < 0 ? 'nokey' : right[i] / done < 0.5 && Object.keys(res).length ? 'hard' : ''}"><i>${i + 1}</i><b>${k >= 0 ? TH[k] : '–'}</b><small>${Object.keys(res).length ? Math.round((right[i] / done) * 100) + '%' : ''}</small></span>`).join('')}</div>
     <h4>✅ เช็คชื่อ / คะแนนรายคน <small class="muted">${Object.keys(res).length}/${roster.length} คน</small></h4>
     <div class="ex-tbl-wrap"><table class="ex-tbl"><thead><tr><th>เลขประจำตัว</th><th>ชื่อ</th><th>สถานะ</th><th>คะแนน (เต็ม ${p.n})</th><th>เวลา</th></tr></thead><tbody>
     ${roster.map(([sid, name]) => { const r = res[sid]; return `<tr class="${r ? '' : 'r-miss'}"><td>${esc(sid)}</td><td>${esc(name)}</td><td>${r ? '✅ ตรวจแล้ว' : '⬜ ยังไม่ส่ง'}</td><td>${r ? `<b>${r.score}</b>` : '–'}</td><td>${r ? new Date(r.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="row end"><button class="btn light sm" data-pp="csv" data-id="${pid}">⤓ ดาวน์โหลด CSV</button><button class="btn light sm" data-pp="reload" data-id="${pid}">🔄 โหลดผลล่าสุด</button></div></div>`;
 }
-async function onChange() {}
+function onChange(e) {
+  const t = e.target;
+  if (t.id === 'ppN' || t.id === 'ppNC') { readDraft(); draft.n = Math.max(1, Math.min(MAXQ, +$('#ppN').value || 1)); draft.nc = +$('#ppNC').value || 4; draft.key = Array.from({ length: draft.n }, (_, i) => (draft.key[i] != null && draft.key[i] < draft.nc ? draft.key[i] : -1)); draw(); }
+  if (t.id === 'ppKeyTxt') { draft.key = parseKey(t.value, draft.n, Array(draft.n).fill(draft.nc)); readDraft(); draw(); }
+  if (t.id === 'kdTxt' && keyEdit) { keyEdit.key = parseKey(t.value, keyEdit.p.n, keyEdit.p.nch); drawKeyDlg(); }
+}
+let saved = {};
+function readDraft() { saved = { title: $('#ppTitle')?.value, subj: $('#ppSubj')?.value, cls: $('#ppCls')?.value }; }
 async function onClick(e) {
+  const md = e.target.closest('[data-ppmode]'); if (md) { mode = md.dataset.ppmode; draw(); return; }
+  const kq = e.target.closest('[data-kq]');
+  if (kq) {
+    const grid = kq.closest('[data-kgrid]').dataset.kgrid, i = +kq.dataset.kq, c = +kq.dataset.kc;
+    if (grid === 'new') { readDraft(); draft.key[i] = draft.key[i] === c ? -1 : c; draw(); const nx = X.box.querySelectorAll('.pp-kgrid .kq')[i + 1]; nx?.scrollIntoView({ block: 'nearest' }); }
+    else if (keyEdit) { keyEdit.key[i] = keyEdit.key[i] === c ? -1 : c; drawKeyDlg(); }
+    return;
+  }
   const b = e.target.closest('[data-pp], #ppCreate'); if (!b) return;
-  if (b.id === 'ppCreate') { e.preventDefault(); return create(); }
+  if (b.id === 'ppCreate') { e.preventDefault(); return mode === 'sheet' ? createSheet() : create(); }
   const pid = b.dataset.id, p = papers[pid], a = b.dataset.pp;
   if (a === 'toggle') { view.open = view.open === pid ? '' : pid; draw(); if (view.open) drawQr(pid); return; }
   if (a === 'reload') { await renderPaper(true); view.open = pid; draw(); drawQr(pid); return; }
   if (a === 'paper') return printPaper(p);
+  if (a === 'key') return openKeyDlg(pid, p);
   if (a === 'sheets') return printSheets(pid, p);
   if (a === 'csv') return csv(p);
   if (a === 'book') return saveBook(pid, p);
@@ -102,7 +185,7 @@ function printPaper(p) {
 }
 function printSheets(pid, p) {
   if (!window.QRCode) return toast('กำลังโหลดตัวสร้าง QR — ลองอีกครั้งใน 2–3 วินาที');
-  const sheets = Object.entries(p.roster || {}).map(([sid, name]) => sheetHtml({ title: p.title, subject: subjOf(p), className: p.className, sid, name, code: `GCP1:${pid}:${sid}`, nch: p.nch }));
+  const sheets = Object.entries(p.roster || {}).map(([sid, name]) => sheetHtml({ title: p.title, subject: p.subject || '', className: p.className, sid, name, code: `GCP1:${pid}:${sid}`, nch: p.nch }));
   printWin(`กระดาษคำตอบ ${p.title} · ${p.className} (${sheets.length} แผ่น)`, sheets.join(''));
 }
 function csv(p) {
@@ -113,12 +196,13 @@ function csv(p) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = `ผลสอบ-${p.title}-${p.className}.csv`; a.click();
 }
 async function saveBook(pid, p) {
-  const res = Object.values(p.results || {});
+  const res = Object.values(p.results || {}), miss = keyMissing(p), max = p.n - miss;
+  if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ — บันทึกคะแนนเต็ม ${max} ไปก่อนไหม? (ใส่เฉลยครบแล้วบันทึกซ้ำได้ ช่องเดิมจะอัปเดต)`)) return;
   const name = prompt(`ชื่อช่องคะแนนในสมุดคะแนน “${p.className}”\n(บันทึกซ้ำจะอัปเดตช่องเดิม · ${res.length} คน · เต็ม ${p.n})`, `สอบ ${p.title}`);
   if (name == null) return;
   const cat = 'quiz';
   try {
-    const j = await X.bookApi({ action: 'setexam', classId: p.classId, ext: 'paper-' + pid, name: name.trim() || 'สอบ ' + p.title, max: p.n, cat, entries: res.map((r) => ({ code: r.sid, score: r.score })) });
+    const j = await X.bookApi({ action: 'setexam', classId: p.classId, ext: 'paper-' + pid, name: name.trim() || 'สอบ ' + p.title, max, cat, entries: res.map((r) => ({ code: r.sid, score: r.score })) });
     toast(`💾 บันทึกช่อง “${j.task}” ลง “${j.cls}” แล้ว ${j.set.length} คน${j.missing.length ? ` · ไม่พบเลข ${j.missing.join(', ')}` : ''}`, 5000);
   } catch (e) { console.error(e); toast(e?.error === 'auth' ? 'ต้องล็อกอินด้วยอีเมลครูก่อน' : 'บันทึกลงสมุดคะแนนไม่สำเร็จ ลองใหม่', 4000); }
 }
