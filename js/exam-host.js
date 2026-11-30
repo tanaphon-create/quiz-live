@@ -118,7 +118,7 @@ async function openRetakeRoom(root, allow, duration) {
   const round = Object.values(exams).filter((x) => x.retakeOf === root).reduce((m, x) => Math.max(m, x.round || 0), 0) + 1;
   const p = await newPin();
   const m = { ...rootMeta, hostUid: me, state: 'open', revealed: false, retakeOf: root, round, duration: Math.max(1, +duration || rootMeta.duration || 30), createdAt: Date.now() };
-  delete m.closedAt; delete m.revealedAt; delete m.autoRevealed; delete m.roster;
+  delete m.closedAt; delete m.revealedAt; delete m.autoRevealed; delete m.roster; delete m.startedAt;
   await DB.set(`quiz/exams/${p}`, { meta: m, paper, allow });
   const rec = { title: rootRec?.title || rootMeta.title, subject: rootRec?.subject || rootMeta.subject || '', setId: rootRec?.setId || '', key: rootRec?.key || [], retakeOf: root, round, createdAt: m.createdAt };
   await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
@@ -210,7 +210,7 @@ $('#setupForm').onsubmit = async (e) => {
   try {
     const p = await newPin();
     const m = { hostUid: me, title: q.title, subject: String(q.subject || '').trim(), state: 'open', n: qs.length, duration: Math.max(1, +$('#dur').value || 30), maxLeave: Math.max(1, +$('#maxLeave').value || 1),
-      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, showScore: $('#showScore').checked, createdAt: Date.now() };
+      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, sync: $('#syncStart').checked, showScore: $('#showScore').checked, createdAt: Date.now() };
     const paper = qs.map((x) => ({ type: x.type, text: x.text, image: x.image || '', choices: (x.choices || []).slice(0, x.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')) }));
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
     const rec = { title: q.title, subject: m.subject, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
@@ -276,7 +276,8 @@ const rootOf = (p, m) => (m?.retakeOf || p);
 function renderHead() {
   $('#pTitle').innerHTML = esc(meta.title) + (meta.round ? ` <small class="ex-round">${meta.round ? 'สอบแก้ตัว/ซ่อม รอบ ' + meta.round : ''}</small>` : '');
   const pass = passOf(meta, meta.n);
-  $('#pState').textContent = meta.state === 'open' ? `🟢 เปิดสอบ · ${meta.duration} นาที` : meta.revealed ? '📢 เฉลยแล้ว' : '⚪ ปิดห้องสอบแล้ว';
+  $('#pState').textContent = meta.state !== 'open' ? (meta.revealed ? '📢 เฉลยแล้ว' : '⚪ ปิดห้องสอบแล้ว')
+    : meta.sync && !meta.startedAt ? `⏳ รอครูกดเริ่ม · ${meta.duration} นาที` : meta.sync ? (meta.startedAt > DB.now() ? `🚦 กำลังนับถอยหลัง…` : `⏱ เหลือ ${mmss(syncLeft())} (เวลาร่วม)`) : `🟢 เปิดสอบ · ${meta.duration} นาที`;
   $('#pRule').innerHTML = `${meta.n} ข้อ · ${meta.duration} นาที · ผ่าน ${pass} คะแนน (${meta.passPct ?? 50}%)<br>ออกนอกจอได้ ${meta.maxLeave} ครั้ง · ${meta.shuffleQ ? 'สุ่มข้อ' : 'ไม่สุ่มข้อ'} · ${meta.shuffleC ? 'สุ่มตัวเลือก' : 'ไม่สุ่มตัวเลือก'}${meta.voidOnLeave ? ' · 🛡️ ออกนอกจอ = ตัดสิทธิ์ข้อนั้น' : ''}`
     + (meta.round ? '<br><b>เข้าได้เฉพาะคนในรายชื่อ · แก้ตัว: ได้ไม่เกินเกณฑ์ผ่าน · ซ่อม: ได้คะแนนตามจริง</b>' : '');
   $('#closeBtn').hidden = $('#addTime').hidden = meta.state !== 'open';
@@ -284,7 +285,11 @@ function renderHead() {
 
 const answered = (u) => Object.values(ans[u] || {}).filter((v) => v != null).length;
 const limitOf = (s) => (meta?.maxLeave || 0) + (s.extra || 0);
-const deadlineOf = (s) => (s.startAt ? s.startAt + (meta?.duration || 0) * 60000 : null);
+// เริ่มพร้อมกัน: ทุกคนหมดเวลาพร้อมกัน (นับจากเวลาที่ครูกดเริ่ม) · แบบเดิม: นับจากตอนที่แต่ละคนกดเริ่ม
+const baseOf = (s) => (meta?.sync && meta?.startedAt ? meta.startedAt : s.startAt);
+const deadlineOf = (s) => (s.startAt && baseOf(s) ? baseOf(s) + (meta?.duration || 0) * 60000 : null);
+const syncLeft = () => (meta?.sync && meta?.startedAt ? meta.startedAt + (meta.duration || 0) * 60000 - DB.now() : null);
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const nameOf = (s) => `${esc(s.name || '-')} <small>(${esc(s.sid || '-')})</small>`;
 const KIND = { hidden: 'สลับแอป/แท็บ', blur: 'คลิกออกนอกหน้าต่าง/เปิดแอปทับ', focus: 'มีแอปเปิดทับหน้าจอ', fullscreen: 'ออกจากเต็มจอ', reload: 'รีเฟรช/ปิดหน้า' };
 // ข้อที่ถูกตัดสิทธิ์: เก็บสำเนาไว้ฝั่งครูด้วย (นักเรียนแก้ไม่ได้)
@@ -354,6 +359,17 @@ function render() {
   // แถบเฉลย / สอบแก้ตัว / บันทึก
   const left = list.length - cnt.submitted;
   const fails = family ? familyFails().length : 0;
+  if (meta.state === 'open') renderHead();   // อัปเดตเวลาที่เหลือ (เริ่มพร้อมกัน) ทุกวินาที
+  const waiting = meta.sync && !meta.startedAt && meta.state === 'open';
+  if (waiting) {
+    $('#pActions').innerHTML = `<span class="ex-act-note">⏳ นักเรียนรอในหน้ารอ <b>${cnt.ready || 0}</b> คน${cnt.doing ? ` · กำลังทำ ${cnt.doing}` : ''} — กดเริ่มเมื่อทุกคนพร้อม</span><span class="sp"></span>
+      <button class="btn gold big ex-go" id="syncGo">▶ เริ่มสอบพร้อมกัน</button>`;
+    $('#syncGo').onclick = async () => {
+      if (!confirm(`เริ่มสอบพร้อมกัน?\nนักเรียนที่รออยู่ ${cnt.ready || 0} คนจะเริ่มทำหลังนับถอยหลัง 5 วินาที · เวลา ${meta.duration} นาที\n(คนที่เข้ามาทีหลังจะได้เวลาเท่าที่เหลือ)`)) return;
+      await DB.update(`quiz/exams/${pin}/meta`, { startedAt: DB.now() + 5000 });
+      log(`▶ ครูกดเริ่มสอบพร้อมกัน — เวลา ${meta.duration} นาที`, 'ok'); sfx.go?.();
+    };
+  } else
   $('#pActions').innerHTML = meta.revealed
     ? `<span class="ex-act-note">📢 เฉลยและแจ้งคะแนนแล้ว</span><span class="sp"></span>
        ${family && !fails ? '<span class="ex-act-note ok">🎉 คนที่สอบผ่านเกณฑ์ทุกคน</span>' : ''}<button class="btn gold" id="retakeBtn">🔁 สอบแก้ตัว / สอบซ่อม${fails ? ` (ไม่ผ่าน ${fails} คน)` : ''}</button>

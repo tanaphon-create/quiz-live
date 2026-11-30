@@ -127,7 +127,7 @@ function route() {
       routed = 'rules';
       $('#rTitle').textContent = '📝 ' + meta.title; $('#rWho').textContent = `${me.name} · เลขประจำตัว ${me.sid}`;
       $('#rList').innerHTML = [
-        `ข้อสอบ <b>${meta.n} ข้อ</b> เวลา <b>${meta.duration} นาที</b> (เริ่มนับเมื่อกดเริ่ม)`,
+        `ข้อสอบ <b>${meta.n} ข้อ</b> เวลา <b>${meta.duration} นาที</b> ${meta.sync ? '(<b>เริ่มพร้อมกันทุกคน</b> เมื่อครูกดเริ่ม)' : '(เริ่มนับเมื่อกดเริ่ม)'}`,
         `${meta.shuffleQ || meta.shuffleC ? 'ข้อสอบของแต่ละคน<b>สลับลำดับไม่เหมือนกัน</b>' : 'ตอบทุกข้อให้ครบ'}`,
         `ระหว่างสอบ <b>ห้ามสลับแอป เปิดแท็บอื่น ออกจากเต็มจอ หรือรีเฟรช</b>`,
         ...(document.fullscreenEnabled && !IOS ? ['ข้อสอบ<b>แสดงเฉพาะในโหมดเต็มจอ</b> — ออกจากเต็มจอ (เช่น จะเปิดเมนู/ปุ่ม Gemini หรือ Google Lens ของเบราว์เซอร์) ข้อสอบจะถูกซ่อนและนับว่าออกนอกจอ'] : []),
@@ -140,6 +140,7 @@ function route() {
       $('#rWait').textContent = meta.state === 'open' ? '' : 'ห้องสอบปิดแล้ว';
       show('rules');
     }
+    syncWait();
     return;
   }
   // doing / locked
@@ -197,9 +198,36 @@ $('#eGrid').onclick = (e) => { const b = e.target.closest('[data-go]'); if (b) {
 $('#prevBtn').onclick = () => { if (cur > 0) { cur--; renderQ(); renderGrid(); } };
 $('#nextBtn').onclick = () => { if (cur < paper.length - 1) { cur++; renderQ(); renderGrid(); } };
 
+/* ── เริ่มพร้อมกัน: หน้ารอ → นับถอยหลัง → เริ่มเอง ── */
+let syncH = null, syncDone = false;
+function syncWait() {
+  const box = $('#rSync');
+  if (!meta.sync || meta.state !== 'open') { box.hidden = true; $('#startBtn').hidden = false; clearInterval(syncH); return; }
+  box.hidden = false; $('#startBtn').hidden = true;
+  clearInterval(syncH);
+  if (!meta.startedAt) { box.className = 'ex-sync wait'; $('#rSyncT').textContent = 'รอครูกดเริ่มสอบ'; $('#rSyncS').textContent = 'ทุกคนจะเริ่มทำพร้อมกัน · เปิดหน้านี้ค้างไว้ ไม่ต้องกดอะไร'; $('#rSyncN').hidden = true; return; }
+  const step = () => {
+    const t = meta.startedAt - DB.now();
+    if (t > 0) { box.className = 'ex-sync count'; $('#rSyncT').textContent = 'ครูกดเริ่มแล้ว! เตรียมตัว'; $('#rSyncS').textContent = 'ข้อสอบจะขึ้นเองเมื่อนับถึง 0'; const n = Math.ceil(t / 1000); if ($('#rSyncN').textContent !== String(n)) { $('#rSyncN').textContent = n; $('#rSyncN').hidden = false; $('#rSyncN').classList.remove('pop'); void $('#rSyncN').offsetWidth; $('#rSyncN').classList.add('pop'); try { sfx.count(n); } catch {} } return; }
+    clearInterval(syncH); syncStart();
+  };
+  syncH = setInterval(() => { try { step(); } catch (e) { console.warn(e); } }, 200);
+  try { step(); } catch (e) { console.warn(e); }
+}
+async function syncStart() {
+  if (syncDone || me?.status !== 'ready' || meta.state !== 'open') return;
+  syncDone = true; $('#rSyncT').textContent = 'เริ่มสอบ!'; $('#rSyncN').hidden = true;
+  try { fullscreen(); } catch {}
+  try { await DB.update(`${R}/students/${uid}`, { status: 'doing', startAt: DB.now() - 1000 }); }
+  catch (err) { console.warn(err); }
+  // กันเน็ตสะดุด: ถ้า 2.5 วิแล้วยังไม่เริ่ม ลองใหม่เอง (ถ้ายังไม่ได้ ให้กดปุ่มเอง)
+  setTimeout(() => { if (me?.status === 'ready' && meta?.state === 'open') { syncDone = false; syncTries++; if (syncTries < 4) syncStart(); else { $('#startBtn').hidden = false; toast('เริ่มสอบอัตโนมัติไม่สำเร็จ — กดปุ่ม “เริ่มทำข้อสอบ”'); } } }, 2500);
+}
+let syncTries = 0;
+const timeBase = () => (meta?.sync && meta?.startedAt ? meta.startedAt : me?.startAt);
 function tick() {
   if (!me?.startAt || !meta) return;
-  const left = me.startAt + meta.duration * 60000 - DB.now();
+  const left = timeBase() + meta.duration * 60000 - DB.now();
   const s = Math.max(0, Math.ceil(left / 1000));
   $('#eTimer').textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('#eTimer').classList.toggle('low', s <= 60);

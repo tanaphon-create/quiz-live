@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261125b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261130e">
+<link rel="stylesheet" href="css/exam.css?v=20261130g">
 <link rel="stylesheet" href="css/ui3d.css?v=20261130b">
 </head>
 <body class="sky ex-student">
@@ -67,6 +67,13 @@
     <div class="card ex-card ex-rules">
       <h2 id="rTitle"></h2>
       <p class="ex-who" id="rWho"></p>
+      <div class="ex-sync" id="rSync" hidden>
+        <div class="sy-ghost" aria-hidden="true"><img src="img/ghost.svg" alt=""></div>
+        <b id="rSyncT">รอครูกดเริ่มสอบ</b>
+        <small id="rSyncS">ทุกคนจะเริ่มทำพร้อมกัน · เปิดหน้านี้ค้างไว้ ไม่ต้องกดอะไร</small>
+        <div class="sy-num" id="rSyncN" hidden></div>
+        <div class="sy-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
       <ul class="ex-rlist" id="rList"></ul>
       <button class="btn gold big" id="startBtn">เริ่มทำข้อสอบ ▶</button>
       <p class="hint" id="rWait"></p>
@@ -147,7 +154,7 @@
   </div>
 </dialog>
 
-<script type="module" src="js/exam-take.js?v=20261130c"></script>
+<script type="module" src="js/exam-take.js?v=20261130g"></script>
 <script src="js/ui3d.js?v=20261130b" defer></script>
 </body>
 </html>
