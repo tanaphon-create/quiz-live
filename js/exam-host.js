@@ -6,6 +6,7 @@ import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
 import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130e';
+import { initPaper, renderPaper } from './paper-exam.js?v=20261130a';
 import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130e';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
@@ -54,12 +55,13 @@ async function loadSetup() {
   setTab(exTab || (Object.keys(exams).length ? 'ov' : 'bank'));
 }
 /* ── แท็บ: ภาพรวมห้องเรียน · ห้องสอบ · คลังข้อสอบ · เปิดห้องสอบ ── */
-let exTab = sessionStorage.getItem('gc_exam_tab') || '';
+let exTab = sessionStorage.getItem('gc_exam_tab') || '', paperInit = false;
 function setTab(t) {
   exTab = t; try { sessionStorage.setItem('gc_exam_tab', t); } catch {}
   document.querySelectorAll('#exTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
   if (t === 'ov') renderOverview();
+  if (t === 'paper') { if (!paperInit) { initPaper({ DB, me: () => me, sets: () => sets, bookApi, box: $('#paperPane') }); paperInit = true; } renderPaper(); }
   if (t === 'rooms' && !roomsData) renderOpenList();
 }
 $('#exTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };

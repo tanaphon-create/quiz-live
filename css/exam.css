@@ -240,7 +240,7 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 /* ═════ หน้าครู: แท็บ · ห้องสอบแยกวิชา · ภาพรวมห้องเรียน ═════ */
 .ex-wrap.wide { max-width: 1120px; width: 100%; box-sizing: border-box; }
 [data-pane][hidden] { display: none !important; }
-.ex-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; position: sticky; top: 8px; z-index: 5; padding: 6px; border-radius: 22px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); box-shadow: 0 8px 22px -12px rgba(60,40,150,.35); }
+.ex-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; position: sticky; top: 8px; z-index: 5; padding: 6px; border-radius: 22px; background: rgba(255,255,255,.85); backdrop-filter: blur(8px); box-shadow: 0 8px 22px -12px rgba(60,40,150,.35); }
 .ex-tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; border: 0; border-radius: 16px; background: #F4F1FF; color: #4A4170; font: inherit; font-weight: 700; cursor: pointer;
   box-shadow: inset 0 2px 0 #fff, 0 3px 0 rgba(120,100,210,.18); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
 .ex-tabs button b { font-size: 1.25rem; font-weight: 400; }
@@ -297,7 +297,7 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .ov-g li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; font-size: .9rem; } .ov-g li span { color: #8A84A8; font-variant-numeric: tabular-nums; } .ov-g li em { font-style: normal; font-weight: 700; color: #4A4170; }
 .ed-subj { max-width: 280px; }
 @media (max-width: 720px) {
-  .ex-tabs { grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; }
+  .ex-tabs { grid-template-columns: repeat(5, 1fr); gap: 3px; padding: 4px; }
   .ex-tabs button { flex-direction: column; gap: 0; padding: 7px 2px; font-size: .74rem; } .ex-tabs button b { font-size: 1.2rem; }
   .rm-card { grid-template-columns: auto 1fr; } .rm-card .ex-row-act { grid-column: 1 / -1; justify-content: flex-start; }
   .rm-card.sub { margin-left: 12px; }
@@ -316,3 +316,20 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .ov-dur { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #4A4170; } .ov-dur .input { width: 76px; padding: 6px 8px; }
 .ov-done { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: #F0FCF6; color: #166534; font-weight: 600; }
 #openList.loading { opacity: .55; pointer-events: none; transition: opacity .2s; }
+
+/* ข้อสอบกระดาษ */
+.pp-new { padding: 12px 14px; border-radius: 18px; background: #F7F5FF; border: 2px dashed #E4DDFB; margin-bottom: 14px; } .pp-new h3 { margin: 0 0 8px; }
+.pp-list { display: grid; gap: 10px; }
+.pp-card { padding: 12px 14px; border-radius: 18px; background: #fff; border: 2px solid #EEE9FB; box-shadow: inset 0 2px 0 #fff, 0 4px 0 rgba(120,100,210,.1); }
+.pp-card.open { border-color: #C9BCFF; }
+.pp-top { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; } .pp-top > div:first-child { display: grid; } .pp-top small { color: #8A84A8; }
+.pp-stat { min-width: 180px; color: #4A4170; } .pp-stat b { font-size: 1.3rem; color: #2B2350; }
+.pp-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .pp-acts a.btn { text-decoration: none; }
+.pp-detail { margin-top: 12px; border-top: 2px dashed #ECE7FB; padding-top: 10px; } .pp-detail h4 { margin: 12px 0 6px; }
+.pp-scanqr { display: flex; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 16px; background: #F0FCF6; border: 2px solid #BDEBD4; }
+.pp-scanqr > div:last-child { display: grid; gap: 2px; min-width: 0; } .pp-scanqr small { color: #3E7A5E; } .pp-scanqr code { font-size: .75rem; color: #6B6291; overflow-wrap: anywhere; }
+.pp-qr { flex: none; width: 132px; height: 132px; background: #fff; padding: 4px; border-radius: 10px; } .pp-qr img, .pp-qr canvas { width: 100% !important; height: auto !important; }
+.pp-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
+.pp-key span { display: grid; justify-items: center; padding: 4px; border-radius: 10px; background: #F4F1FF; } .pp-key i { font-style: normal; font-size: .72rem; color: #8A84A8; } .pp-key b { color: #5B3FD9; } .pp-key small { font-size: .7rem; color: #166534; }
+.pp-key span.hard { background: #FFF1F3; } .pp-key span.hard small { color: #9F1239; }
+.r-miss td { color: #8A84A8; }

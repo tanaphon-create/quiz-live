@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/cute.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261125b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261130e">
+<link rel="stylesheet" href="css/exam.css?v=20261130f">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
@@ -55,10 +55,12 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
       <button role="tab" data-tab="rooms"><b aria-hidden="true">🗂</b><span>ห้องสอบ</span><i class="tab-n" id="liveN" hidden></i></button>
       <button role="tab" data-tab="bank"><b aria-hidden="true">📚</b><span>คลังข้อสอบ</span></button>
       <button role="tab" data-tab="open"><b aria-hidden="true">📝</b><span>เปิดห้องสอบ</span></button>
+      <button role="tab" data-tab="paper"><b aria-hidden="true">🖨</b><span>ข้อสอบกระดาษ</span></button>
     </nav>
     <section class="card ex-ov" id="overview" data-pane="ov"><div class="bk-head"><div><h2>🏫 สถานะการสอบของแต่ละห้องเรียน</h2><p class="muted">เลือกวิชา แล้วดูว่าแต่ละห้องสอบชุดไหนไปแล้วกี่คน ผ่าน/ไม่ผ่าน/ยังไม่สอบ · กดช่องเพื่อดูรายชื่อ</p></div><button class="btn light sm" id="ovReload">🔄 โหลดใหม่</button></div><div id="ovBody"><p class="muted">กำลังโหลด…</p></div></section>
     <div class="ex-open card" id="openList" data-pane="rooms"></div>
     <section class="card bk" id="bank" data-pane="bank"></section>
+    <section class="card pp" id="paperPane" data-pane="paper"></section>
     <form class="card ex-form" id="setupForm" data-pane="open">
       <h1>📝 เปิดห้องสอบนอกตาราง</h1>
       <p class="muted">นักเรียนแต่ละคนได้ลำดับข้อและลำดับตัวเลือกไม่เหมือนกัน · เฉลยอยู่ที่เครื่องครูเท่านั้น</p>
@@ -135,7 +137,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 </section>
 
 <dialog class="ex-dlg wide" id="exDlg"><div id="exDlgBody"></div></dialog>
-<script type="module" src="js/exam-host.js?v=20261130e"></script>
+<script type="module" src="js/exam-host.js?v=20261130f"></script>
 <script src="js/festival.js?v=20261130a" defer></script>
 
 <!-- ═══ QR ขยายเต็มจอ ═══ -->

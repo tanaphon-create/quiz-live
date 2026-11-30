@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F1A3D">
+<title>สแกนตรวจข้อสอบ · Ghost Class</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261130a">
+<link rel="stylesheet" href="css/bright.css">
+<link rel="stylesheet" href="css/readable.css">
+<link rel="stylesheet" href="css/scan.css?v=20261130a">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
+</head>
+<body class="scan-body">
+
+<section class="screen on" id="scr-login">
+  <div class="sc-center">
+    <div class="logo big"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small>สแกนตรวจข้อสอบ</small><span>Ghost <b>Class</b></span></span></div>
+    <div class="card sc-card">
+      <h2>เข้าสู่ระบบสำหรับครู</h2>
+      <p class="muted">ใช้บัญชี Google ของครูเท่านั้น</p>
+      <button class="btn big g-btn" id="loginBtn">เข้าสู่ระบบด้วย Google</button>
+      <button class="btn light" id="switchBtn" hidden>สลับบัญชี</button>
+      <p class="login-msg" id="loginMsg">กำลังตรวจสอบการเข้าสู่ระบบ…</p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="scr-scan">
+  <header class="sc-top">
+    <a class="sc-back" href="exam.html" aria-label="กลับหน้าสอบนอกตาราง">‹</a>
+    <div class="sc-title"><b id="scTitle">กำลังโหลด…</b><small id="scSub"></small></div>
+    <button class="sc-count" id="scCount" title="รายชื่อ / เช็คชื่อ">0/0</button>
+  </header>
+  <div class="sc-cam" id="scCam">
+    <video id="scVideo" playsinline muted autoplay></video>
+    <div class="sc-guide" id="scGuide"><i></i><i></i><i></i><i></i></div>
+    <div class="sc-hint" id="scHint">ส่องกระดาษคำตอบให้เห็น <b>สี่เหลี่ยมดำครบ 4 มุม</b></div>
+    <div class="sc-off" id="scOff" hidden><p>เปิดกล้องไม่ได้</p><small>อนุญาตให้ใช้กล้อง หรือกด “ถ่ายรูป/เลือกรูป” ด้านล่าง</small></div>
+  </div>
+  <div class="sc-tools">
+    <label class="btn light sm">📸 ถ่ายรูป/เลือกรูป<input type="file" accept="image/*" capture="environment" id="scFile" hidden></label>
+    <button class="btn light sm" id="scTorch" hidden>🔦 ไฟฉาย</button>
+    <span class="sp"></span>
+    <label class="sc-auto"><input type="checkbox" id="scAuto" checked> บันทึกอัตโนมัติ</label>
+  </div>
+  <section class="sc-result" id="scResult"></section>
+</section>
+
+<dialog class="sc-dlg" id="rosterDlg"><div id="rosterBody"></div></dialog>
+
+<script type="module" src="js/scan.js?v=20261130a"></script>
+</body>
+</html>
