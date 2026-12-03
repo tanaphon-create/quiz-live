@@ -616,3 +616,12 @@
 /* 5 ตัวเลือก: ตัวที่ 5 เต็มแถว */
 .ans-grid.n5 .ans:nth-child(5), .choices-ed .ch-ed:nth-child(5) { grid-column: 1 / -1; }
 .ans-grid.n5 .ans { min-height: 80px; }
+
+/* 🎰 เดิมพัน: รอบวางเดิมพัน (ยังไม่เห็นคำถาม) */
+.wbet .wb-ico { font-size: clamp(4rem, 9vw, 7rem); animation: wbShake 1.2s ease-in-out infinite; }
+.wbet .wb-sub { font-size: clamp(1.1rem, 1.8vw, 1.5rem); margin: 0; opacity: .85; }
+.wbet .wb-count { display: flex; align-items: baseline; gap: 10px; font-size: clamp(1.2rem, 2vw, 1.6rem); font-weight: 600; }
+.wbet .wb-count b { font-size: clamp(3rem, 6vw, 4.6rem); color: #E8731A; }
+.wbet #wbGo { margin-top: 6px; }
+@keyframes wbShake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-10deg) scale(1.05); } 40% { transform: rotate(8deg); } 60% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .wbet .wb-ico { animation: none; } }

@@ -1,7 +1,7 @@
 import { connect, TS, isTeacher } from './db.js';
 import { renderAvatar } from './avatar.js?v=20261129a';
 import { ghost } from './ghost.js?v=20261126a';
-import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261126e';
+import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
 import { $, $$, esc, wait, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';
 import { SAMPLE } from './sample.js';
@@ -288,7 +288,7 @@ function applyDisp() {
 const fxConfetti = (...a) => disp.fx && confetti(...a);
 // สุ่มตัวคูณคะแนน (น้ำหนัก: ×1 กับ ×2 บ่อยสุด ×5 นาน ๆ ที)
 const ROLL = [[0.5, 10], [1, 32], [2, 32], [3, 18], [5, 8]];
-const rollMult = () => { let x = Math.random() * ROLL.reduce((s, [, w]) => s + w, 0); for (const [m, w] of ROLL) if ((x -= w) < 0) return m; return 1; };
+const rollMult = (T = ROLL) => { let x = Math.random() * T.reduce((s, [, w]) => s + w, 0); for (const [m, w] of T) if ((x -= w) < 0) return m; return 1; };
 const MULT_TXT = { 0.5: '🐢 ครึ่งเดียว', 1: '🙂 คะแนนปกติ', 2: '✨ คูณ 2!', 3: '🔥 คูณ 3!', 5: '💎 แจ็กพอต คูณ 5!' };
 let ptsNow = 1000, multNow = null;
 // ผีน้อยเชียร์ (แถวล่างหน้าคำถาม)
@@ -369,7 +369,7 @@ function renderModes() {
          <span class="mo-br"></span><span>ความยาก</span>${Object.entries(BOSS_LV).map(([k, l]) => `<button class="chip ${opts.bossLv === k ? 'on' : ''}" data-bl="${k}">${l.label}</button>`).join('')}
          <small class="mo-dim">เลือดบอส ≈ ${bossHP(active().length, quiz?.questions?.length || 1, opts.bossLv).toLocaleString('th-TH')} · ตอบผิด บอสฟื้น +${BOSS_HEAL} · โจทย์ขึ้นบนมือถือ · เดินเกมอัตโนมัติ ครูไม่ต้องกด</small>`
     : opts.mode === 'wager'
-      ? `<small class="mo-dim">🎰 เดิมพันได้ ${WAGER_BETS.map((b) => b.toLocaleString('th-TH')).join(' / ')} · ข้อคะแนน x2 ได้-เสียคูณ 2 · ไม่มีโบนัสตอบติดกัน</small>`
+      ? `<small class="mo-dim">🎰 ทุกข้อ: นักเรียนวางเดิมพัน (${WAGER_BETS.map((b) => b.toLocaleString('th-TH')).join(' / ')} หรือทุ่มหมดตัว) ก่อนเห็นคำถาม 15 วิ → สุ่มตัวคูณ ×1 ×2 ×3 ×5 → ถูกได้เดิมพัน×ตัวคูณ ผิดหรือไม่ตอบเสียเดิมพัน · ไม่มีโบนัสตอบติดกัน</small>`
     : opts.mode === 'rocket'
       ? `<small class="mo-dim">🌙 ระยะถึงดวงจันทร์ ${rocketGoal((quiz?.questions || []).reduce((s, q) => s + (+q.points || 0), 0), disp.randPts).toLocaleString('th-TH')} คะแนน · แข่งครบทุกข้อ ใครไกลสุดชนะ</small>`
       : '';
@@ -527,11 +527,44 @@ $('#startBtn').onclick = async () => {
 const Q = () => quiz.questions[order[qi]];
 const stage = () => $('#stage');
 
+// 🎰 รอบวางเดิมพัน (ยังไม่เห็นคำถาม) — ครบทุกคนหรือหมดเวลา ไปต่ออัตโนมัติ
+async function betPhase(i) {
+  qi = i; phase = 'bet';
+  const end = DB.now() + WAGER_BET_MS, total = active().length;
+  $('#qCounter').textContent = `ข้อ ${i + 1} / ${order.length}`;
+  await DB.update(R, { current: { idx: i, betting: true }, 'meta/state': 'bet', 'meta/qIndex': i, 'meta/qStartAt': null, 'meta/betEnd': end });
+  stage().innerHTML = `
+    <div class="ready wbet">
+      <div class="ready-num">ข้อ ${i + 1}</div>
+      <div class="wb-ico" aria-hidden="true">🎰</div>
+      <h1 class="ready-q">วางเดิมพันก่อนเห็นคำถาม!</h1>
+      <p class="wb-sub">มั่นใจแค่ไหน? เลือกเดิมพันบนมือถือ แล้วมาลุ้นตัวคูณ ×1 ×2 ×3 ×5</p>
+      <div class="wb-count"><b id="wbN">0</b><span>/ ${total} คน วางแล้ว</span></div>
+      <div class="ready-bar"><i style="animation-duration:${WAGER_BET_MS / 1000}s"></i></div>
+      <button class="btn light sm" id="wbGo">เปิดคำถามเลย ⏭</button>
+    </div>`;
+  sfx.whoosh();
+  return new Promise((done) => {
+    let full = 0;
+    const stop = (go) => { clearInterval(h); done(go); };
+    const h = setInterval(() => {
+      if (phase !== 'bet' || qi !== i) return stop(false);
+      const n = active().filter(([, p]) => p.bet?.q === i).length, el = $('#wbN');
+      if (el && +el.textContent !== n) { el.textContent = n; sfx.pop(); }
+      full = total && n >= total ? full + 1 : 0;
+      if (DB.now() >= end || full >= 4) stop(true);
+    }, 250);
+    $('#wbGo').onclick = () => stop(true);
+  });
+}
+
 async function goQuestion(i) {
+  const q0 = quiz.questions[order[i]], wagerQ = opts.mode === 'wager' && q0.points > 0;
+  if (wagerQ && !(await betPhase(i))) return;
   qi = i; phase = 'ready';
   const q = Q();
-  const spin = !!opts.randPts && q.points > 0;
-  multNow = spin ? rollMult() : null; ptsNow = Math.round(q.points * (multNow ?? 1));
+  const spin = (wagerQ || !!opts.randPts) && q.points > 0;
+  multNow = spin ? rollMult(wagerQ ? WAGER_ROLL : ROLL) : null; ptsNow = Math.round(q.points * (multNow ?? 1));
   $('#qCounter').textContent = `ข้อ ${i + 1} / ${order.length}`;
   await DB.update(R, {
     current: { idx: i, text: q.text, image: q.image || '', type: q.type, choices: q.choices.slice(0, nCh(q)), time: q.time, points: ptsNow, mult: multNow },
@@ -544,7 +577,7 @@ async function goQuestion(i) {
   else stage().innerHTML = `
     <div class="ready ${spin ? 'spin' : ''}">
       <div class="ready-num">ข้อ ${i + 1}</div>
-      ${spin ? `<div class="slot"><span class="sl-l">🎲 สุ่มคะแนน</span><div class="sl-win"><div class="reel" style="--k:${reel.length - 1}">${reel.map((m) => `<b class="m${String(m).replace('.', '')}">×${m}</b>`).join('')}</div></div><span class="sl-res" id="slRes">${MULT_TXT[multNow]}</span></div>`
+      ${spin ? `<div class="slot"><span class="sl-l">${wagerQ ? '🎰 ตัวคูณเดิมพัน' : '🎲 สุ่มคะแนน'}</span><div class="sl-win"><div class="reel" style="--k:${reel.length - 1}">${reel.map((m) => `<b class="m${String(m).replace('.', '')}">×${m}</b>`).join('')}</div></div><span class="sl-res" id="slRes">${MULT_TXT[multNow]}</span></div>`
         : q.points >= 2000 ? `<div class="bonus-badge">⭐ คะแนน x${q.points / 1000}</div>` : q.points === 0 ? '<div class="bonus-badge muted-badge">ข้อนี้ไม่คิดคะแนน</div>' : ''}
       <h1 class="ready-q">${esc(q.text)}</h1>
       <div class="ready-bar"><i style="animation-duration:${dur / 1000}s"></i></div>
@@ -658,10 +691,11 @@ async function endQuestion() {
     if (surv) res[uid].hearts = p.hearts ?? opts.hearts;
     if (p.team != null) res[uid].team = p.team;
     if (opts.mode === 'wager') {
-      // ถูกได้ 2 เท่าของเดิมพัน · ผิดเสียเดิมพัน (ไม่ติดลบ) · ไม่ตอบไม่เสีย
-      const mult = q.points / 1000, bet = answered ? wagerOf(a.bet) : 0;
-      const win = correct ? Math.round(bet * 2 * mult) : 0, lose = answered && !correct ? Math.min(p.score || 0, Math.round(bet * mult)) : 0;
-      Object.assign(res[uid], { bet, gained: win, bonus: 0, lose, score: (p.score || 0) + win - lose });
+      // วางไว้ก่อนเห็นคำถาม: ถูกได้ เดิมพัน×ตัวคูณ · ผิดหรือไม่ตอบเสียเดิมพัน · ไม่ได้วางแต่ตอบ = 100 · ไม่วางไม่ตอบ = ไม่ได้ไม่เสีย
+      const placed = p.bet?.q === qi, pts = q.points > 0;
+      const bet = !pts || (!placed && !answered) ? 0 : wagerOf(placed ? p.bet.v : 100, p.score);
+      const win = correct ? Math.round(bet * q.points / 1000) : 0, lose = bet && !correct ? Math.min(p.score || 0, bet) : 0;
+      Object.assign(res[uid], { bet, auto: !placed && !!bet, mult: multNow, gained: win, bonus: 0, lose, score: (p.score || 0) + win - lose });
     }
   }
   let bossRes = null;

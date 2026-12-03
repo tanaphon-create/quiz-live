@@ -300,3 +300,17 @@ body.flash-bad { background: linear-gradient(160deg, #C83A50, #7A1C2E); }
 .pans.n5 .ans:nth-child(5) { grid-column: 1 / -1; flex-direction: row; }
 .pans.n5 .ans .shape { width: 52px; height: 52px; border-radius: 16px; }
 .pans.n5 .ans .shape svg { width: 34px; height: 34px; }
+
+/* 🎰 เดิมพัน: วางก่อนเห็นคำถาม */
+.bet-lock.sm { margin: 0 auto 8px; padding: 4px 12px; font-size: .95rem; }
+.wbet-p h2 { margin: 6px 0 2px; }
+.wb-have { margin: 8px auto 2px; padding: 6px 16px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #E6E1F7; font-weight: 600; }
+.wb-have b { color: #E8731A; font-size: 1.25rem; }
+.wb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 360px); margin: 12px auto 6px; }
+.wb { font: inherit; font-size: 1.35rem; font-weight: 700; padding: 16px 8px; border: 0; border-radius: 18px; cursor: pointer;
+  background: linear-gradient(180deg, #FFB45C, #FF8A3D); color: #fff; box-shadow: 0 5px 0 #D2611B; transition: transform .1s; }
+.wb:active { transform: translateY(3px); box-shadow: 0 2px 0 #D2611B; }
+.wb.all { grid-column: 1 / -1; background: linear-gradient(180deg, #FF6B8A, #E8365D); box-shadow: 0 5px 0 #B71E43; font-size: 1.15rem; }
+.wb.on { outline: 4px solid #2B2350; outline-offset: 2px; transform: scale(1.03); }
+.wb-st { min-height: 1.4em; font-size: .98rem; }
+.wbet-p .tbar { width: min(100%, 360px); margin: 8px auto 0; }

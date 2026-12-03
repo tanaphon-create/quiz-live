@@ -1,6 +1,6 @@
 import { connect, TS } from './db.js';
 import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261129a';
-import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261126e';
+import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
 import { applyTheme, savedTheme } from './themes.js';
@@ -181,7 +181,7 @@ function badges() {
   if (mode === 'land') lk += tm ? ` — คุณอยู่ฝั่ง <b style="background:${tm.c}">${tm.e} ${tm.name}</b>` : ' — รอครูสุ่มฝั่ง…';
   if (mode === 'vote') lk += tm ? ` — คุณอยู่ <b style="background:${tm.c}">${tm.name}</b> <button class="chg" id="chgTeam">เปลี่ยน</button>` : ' — ยังไม่ได้เลือกทีม';
   if (mode === 'boss') lk += meta.boss ? ` — ช่วยกันปราบ <b style="background:#3FA35A">${BOSSES[meta.boss.kind]?.e || '🐉'} ${esc(meta.boss.name)}</b>` : ' — ทั้งห้องช่วยกันสู้บอส!';
-  if (mode === 'wager') lk += ` — เริ่มที่ ${WAGER_START.toLocaleString('th-TH')} คะแนน เลือกเดิมพันก่อนตอบ`;
+  if (mode === 'wager') lk += ` — เริ่มที่ ${WAGER_START.toLocaleString('th-TH')} แต้ม วางเดิมพันก่อนเห็นคำถาม แล้วลุ้นตัวคูณ`;
   if (mode === 'rocket') lk += ' — บินไปให้ถึงดวงจันทร์ 🌙';
   $('#lkMode').innerHTML = lk;
   $('#lkMode').style.setProperty('--mc', MODE_COLOR[mode] || '#9B7BFF');
@@ -256,17 +256,19 @@ async function route() {
   if (st === 'land') return landPlay(lctx);
   if (st === 'landover') return landOver(lctx);
 
+  if (st === 'bet') return betScreen();
   if (st === 'ready') {
     stage().innerHTML = `<div class="msg"><div class="big-num">${qi + 1}</div>
       ${meta.showQ && cur ? `<h2 class="q-mini">${esc(cur.text)}</h2>` : '<h2>เตรียมตัว!</h2>'}
       ${cur?.mult != null ? `<div class="roll-box"><span class="rb-dice">🎲</span><span class="rb-res m${String(cur.mult).replace('.', '')}">ข้อนี้ได้ ×${cur.mult}${cur.mult >= 3 ? ' 🔥' : cur.mult < 1 ? ' 🐢' : ''}</span></div>`
         : cur?.points >= 2000 ? `<div class="bonus">⭐ คะแนน x${cur.points / 1000}</div>` : ''}
-      ${betRow()}
+      ${betInfo()}
       <div class="ready-bar"><i></i></div></div>`;
-    wireBet(); sfx.whoosh();
+    sfx.whoosh();
   } else if (st === 'question') {
     if (!meta.qStartAt || !cur) { lastState = ''; return; }
     const mine = await DB.get(`${R}/answers/${qi}/${DB.uid}`);
+    if (lastState !== key) return;
     if (mine) { answeredQ = qi; return waitScreen(mine.choice); }
     answerScreen();
   } else if (st === 'reveal') {
@@ -278,6 +280,7 @@ async function route() {
     const solo = meta.mode !== 'team' && meta.mode !== 'vote';
     const allR = solo ? (await DB.get(`${R}/results/${qi}`)) || {} : null;
     const r = allR ? allR[DB.uid] : await DB.get(`${R}/results/${qi}/${DB.uid}`);
+    if (lastState !== key) return; // ครูไปหน้าถัดไปแล้วระหว่างโหลด — อย่าวาดทับ
     const g = r ? r.gained + r.bonus - (r.lose || 0) : 0;
     const mv = r && myLastRank != null ? myLastRank - r.rank : 0; if (r) myLastRank = r.rank;
     const top3 = allR ? Object.entries(allR).sort((a, b) => a[1].rank - b[1].rank).slice(0, 3) : [];
@@ -386,7 +389,7 @@ function answerScreen() {
     ${meta.mode === 'vote' ? '<div class="team-tally" id="tally"></div>' : ''}
     ${meta.mode === 'boss' ? '<div class="boss-hint">⚔️ ตอบถูก = โจมตีบอส · ตอบผิด บอสฟื้นเลือด!</div>' : ''}
     ${cur.mult != null && cur.mult !== 1 ? `<div class="mult-tag m${String(cur.mult).replace('.', '')}">🎲 ข้อนี้ ×${cur.mult}</div>` : ''}
-    ${betRow()}
+    ${betInfo(true)}
     <div class="pans n${n}">${cur.choices.map((c, k) => `
       <button class="ans a${k}" data-k="${k}"><span class="shape">${SHAPES[k]}</span>${meta.showQ ? `<span class="lbl">${esc(c)}</span>` : ''}</button>`).join('')}</div>`;
   const T = cur.time * 1000;
@@ -397,7 +400,7 @@ function answerScreen() {
   };
   tick(); timerH = setInterval(tick, 100);
   $$('.pans .ans').forEach((b) => (b.onclick = () => submit(+b.dataset.k)));
-  wireBet(); watchTally(); renderTally();
+  watchTally(); renderTally();
 }
 
 async function submit(k) {
@@ -407,7 +410,7 @@ async function submit(k) {
   sfx.tap();
   if (navigator.vibrate) navigator.vibrate(30);
   $$('.pans .ans').forEach((b) => { b.disabled = true; b.classList.toggle('picked', +b.dataset.k === k); });
-  try { await DB.set(`${R}/answers/${qi}/${DB.uid}`, { choice: k, at: TS, ...(meta.mode === 'wager' ? { bet: betNow() } : {}) }); }
+  try { await DB.set(`${R}/answers/${qi}/${DB.uid}`, { choice: k, at: TS, ...(meta.mode === 'wager' ? { bet: myBet() } : {}) }); }
   catch (e) { console.error(e); }
   setTimeout(() => waitScreen(k), 350);
 }
@@ -418,7 +421,7 @@ function waitScreen(k) {
   const fast = ['ไวมาก! ⚡', 'ส่งแล้ว! 🚀', 'เยี่ยม! ✨', 'ล็อกคำตอบ! 🔒'][Math.floor(Math.random() * 4)];
   const vote = meta.mode === 'vote';
   stage().innerHTML = `<div class="msg"><div class="picked-shape a${k}">${SHAPES[k]}</div><h2>${vote ? 'โหวตแล้ว! 🗳️' : fast}</h2>
-    ${meta.mode === 'wager' ? `<div class="bet-lock">🎰 เดิมพัน <b>${betNow().toLocaleString('th-TH')}</b> ลุ้น ๆ!</div>` : ''}
+    ${meta.mode === 'wager' ? `<div class="bet-lock">🎰 เดิมพัน <b>${myBet().toLocaleString('th-TH')}</b>${cur?.mult ? ` ×${cur.mult}` : ''} ลุ้น ๆ!</div>` : ''}
     ${vote ? '<div class="team-tally" id="tally"></div><p class="soft">ตัวเลือกที่ได้เสียงมากสุดในทีมจะเป็นคำตอบของทีม</p>' : '<p class="soft">รอเพื่อนๆ ตอบ…</p>'}<span class="dots"><i></i><i></i><i></i></span></div>`;
   if (vote) { if (!resUnsub) watchTally(); renderTally(); }
 }
@@ -450,21 +453,38 @@ function rocketMini(score, goal) {
   const p = pctOf(score, goal);
   return `<div class="rocket-mini"><div class="rm-track"><span class="rm-moon">🌙</span><span class="rm-r" style="left:calc(${p} * (100% - 34px) / 100)">🚀</span></div><small>${p >= 100 ? '🌙 ถึงดวงจันทร์แล้ว!' : `บินมาแล้ว ${p}% ของทางไปดวงจันทร์`}</small></div>`;
 }
-let bet = wagerOf(localStorage.getItem('gc_bet') || 300);
-const betMax = () => Math.max(100, me?.score || 0);
-const betNow = () => (bet <= betMax() ? bet : [...WAGER_BETS].reverse().find((b) => b <= betMax()) || 100);
-function betRow() {
-  if (meta?.mode !== 'wager') return '';
-  const now = betNow();
-  return `<div class="bet-row" id="betRow"><span>🎰 เดิมพัน</span>${WAGER_BETS.map((b) => `<button type="button" class="bet ${now === b ? 'on' : ''}" data-bet="${b}" ${b > betMax() ? 'disabled' : ''}>${b === 1000 ? '🔥' : ''}${b.toLocaleString('th-TH')}</button>`).join('')}</div>`;
+/* ───────── 🎰 เดิมพัน: วางก่อนเห็นคำถาม ───────── */
+const placedBet = () => (me?.bet?.q === meta?.qIndex ? wagerOf(me.bet.v, me.score) : null);
+const myBet = () => placedBet() ?? wagerOf(100, me?.score);
+function betInfo(small = false) {
+  if (meta?.mode !== 'wager' || !(cur?.points > 0)) return '';
+  const b = placedBet(), v = b ?? 100, m = cur?.mult || 1;
+  return `<div class="bet-lock${small ? ' sm' : ''}">🎰 เดิมพัน <b>${v.toLocaleString('th-TH')}</b>${b == null ? ' (อัตโนมัติ)' : ''}${small ? '' : ` · ถ้าถูกได้ <b>+${Math.round(v * cur.points / 1000).toLocaleString('th-TH')}</b>`}</div>`;
 }
-function wireBet() {
-  const r = $('#betRow'); if (!r) return;
-  r.onclick = (e) => {
-    const b = e.target.closest('[data-bet]'); if (!b || b.disabled) return;
-    bet = +b.dataset.bet; try { localStorage.setItem('gc_bet', bet); } catch {}
-    sfx.tap(); $$('#betRow .bet').forEach((x) => x.classList.toggle('on', x === b));
+function betScreen() {
+  const qi = meta.qIndex, score = me?.score || 0, max = Math.max(100, score);
+  const opts = WAGER_BETS.filter((b) => b <= max);
+  const allIn = max > (opts[opts.length - 1] || 0) ? max : null;
+  const draw = () => {
+    const sel = placedBet();
+    stage().innerHTML = `<div class="msg wbet-p">
+      <div class="big-num">${qi + 1}</div>
+      <h2>🎰 วางเดิมพันก่อน!</h2>
+      <p class="soft">ยังไม่เห็นคำถามนะ มั่นใจแค่ไหน? แล้วลุ้นตัวคูณ ×1 ×2 ×3 ×5</p>
+      <div class="wb-have">แต้มของฉัน <b>${score.toLocaleString('th-TH')}</b></div>
+      <div class="wb-grid">${opts.map((b) => `<button type="button" class="wb ${sel === b ? 'on' : ''}" data-bet="${b}">${b.toLocaleString('th-TH')}</button>`).join('')}
+        ${allIn ? `<button type="button" class="wb all ${sel === allIn ? 'on' : ''}" data-bet="${allIn}">💰 ทุ่มหมดตัว ${allIn.toLocaleString('th-TH')}</button>` : ''}</div>
+      <p class="wb-st">${sel != null ? `✓ วางเดิมพัน <b>${sel.toLocaleString('th-TH')}</b> แล้ว — เปลี่ยนได้จนหมดเวลา` : 'ถ้าไม่เลือก จะเดิมพัน 100 ให้อัตโนมัติ (เมื่อตอบ)'}</p>
+      <div class="tbar"><i id="tFill"></i></div></div>`;
+    $$('.wb-grid .wb').forEach((b) => (b.onclick = async () => {
+      const v = +b.dataset.bet; sfx.tap(); if (navigator.vibrate) navigator.vibrate(20);
+      me = { ...me, bet: { q: qi, v } }; draw();
+      try { await DB.update(`${R}/players/${DB.uid}`, { bet: { q: qi, v } }); } catch (e) { console.error(e); toast('วางเดิมพันไม่สำเร็จ ลองใหม่'); }
+    }));
+    tick();
   };
+  const tick = () => { const f = $('#tFill'); if (!f || !meta.betEnd) return; const left = Math.max(0, meta.betEnd - DB.now()); f.style.width = (left / WAGER_BET_MS) * 100 + '%'; f.classList.toggle('hurry', left < 5000); };
+  draw(); sfx.whoosh(); timerH = setInterval(tick, 200);
 }
 
 function voteResult(r) {
@@ -504,7 +524,7 @@ function resultScreen(r) {
     <div class="res-ico">${ok ? '✓' : r.answered ? '✗' : '⏰'}</div>
     <h1>${ok ? 'ถูกต้อง!' : r.answered ? 'ยังไม่ถูกนะ' : 'ไม่ทันเวลา'}</h1>
     ${!ok && r.lose ? `<div class="minus">−${r.lose.toLocaleString('th-TH')}</div>` : ''}
-    ${meta.mode === 'wager' && r.bet ? `<div class="bet-lock">🎰 เดิมพัน ${r.bet.toLocaleString('th-TH')} → ${ok ? `ได้ <b>+${r.gained.toLocaleString('th-TH')}</b>` : `เสีย <b>−${(r.lose || 0).toLocaleString('th-TH')}</b>`}</div>` : ''}
+    ${meta.mode === 'wager' && r.bet ? `<div class="bet-lock">🎰 เดิมพัน ${r.bet.toLocaleString('th-TH')}${r.auto ? ' (อัตโนมัติ)' : ''}${ok && r.mult ? ` ×${r.mult}` : ''} → ${ok ? `ได้ <b>+${r.gained.toLocaleString('th-TH')}</b>` : `เสีย <b>−${(r.lose || 0).toLocaleString('th-TH')}</b>`}</div>` : ''}
     ${ok ? `<div class="plus">+<b id="plusN">0</b></div>` : `<p class="soft">คำตอบที่ถูก: <b>${esc(cur?.choices?.[cur.correct] ?? '')}</b></p>`}
     ${ok && r.ms != null ? `<p class="soft">ตอบใน ${(r.ms / 1000).toFixed(1)} วินาที</p>` : ''}
     ${r.bonus ? `<div class="streak">🔥 ถูกติดกัน ${r.streak} ข้อ · โบนัส +${r.bonus}</div>` : r.streak >= 2 ? `<div class="streak">🔥 ถูกติดกัน ${r.streak} ข้อ</div>` : ''}
