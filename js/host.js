@@ -3,12 +3,12 @@ import { renderAvatar } from './avatar.js?v=20261129a';
 import { ghost } from './ghost.js?v=20261126a';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261126e';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
-import { $, $$, esc, wait, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261124a';
+import { $, $$, esc, wait, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';
 import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261129a';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261203a';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {
@@ -23,7 +23,7 @@ const uid8 = () => Math.random().toString(36).slice(2, 10);
 let quizzes = [], bankPath = '', saveH = null;
 const arr = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map((k) => v[k]) : []);
 function normQuiz(q) {
-  q.questions = arr(q.questions).map((x) => ({ ...x, choices: [...arr(x.choices), '', '', '', ''].slice(0, 4).map((c) => c ?? ''), image: x.image || '', text: x.text || '' }));
+  q.questions = arr(q.questions).map((x) => ({ ...x, choices: [...arr(x.choices), '', '', '', '', ''].slice(0, 5).map((c) => c ?? ''), image: x.image || '', text: x.text || '' }));
   return q;
 }
 async function loadBank(uid) {
@@ -46,7 +46,7 @@ const save = () => {
     catch (e) { console.error(e); m.textContent = '⚠ บันทึกไม่สำเร็จ'; toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); }
   }, 600);
 };
-const blankQ = () => ({ type: 'mc', text: '', image: '', choices: ['', '', '', ''], correct: 0, time: 20, points: 1000 });
+const blankQ = () => ({ type: 'mc', text: '', image: '', choices: ['', '', '', '', ''], correct: 0, time: 20, points: 1000 });
 const TIMES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 const POINT_CHIPS = [[0, 'ไม่คิดคะแนน'], [500, '500'], [1000, '1000 ปกติ'], [2000, '2000 (x2)'], [3000, '3000 (x3)']];
 
@@ -124,12 +124,12 @@ $('#qList').onclick = (e) => {
   const b = e.target.closest('.qthumb'); if (!b) return;
   cq = +b.dataset.i; renderQList(); renderQForm();
 };
-const nCh = (q) => (q.type === 'tf' ? 2 : 4);
+const nCh = (q) => (q.type === 'tf' ? 2 : q.type === 'mc5' ? 5 : 4);
 function qProblem(q) {
   if (!q.text.trim()) return 'ยังไม่ได้พิมพ์คำถาม';
   const filled = q.choices.slice(0, nCh(q)).filter((c) => c.trim()).length;
   if (filled < 2) return 'ต้องมีตัวเลือกอย่างน้อย 2 ข้อ';
-  if (!q.choices[q.correct]?.trim()) return 'ยังไม่ได้เลือกคำตอบที่ถูก';
+  if (q.correct >= nCh(q) || !q.choices[q.correct]?.trim()) return 'ยังไม่ได้เลือกคำตอบที่ถูก';
   return '';
 }
 
@@ -141,6 +141,7 @@ function renderQForm() {
     <div class="qf-head">
       <div class="seg" id="qType">
         <button data-v="mc" class="${q.type === 'mc' ? 'on' : ''}">4 ตัวเลือก</button>
+        <button data-v="mc5" class="${q.type === 'mc5' ? 'on' : ''}">5 ตัวเลือก</button>
         <button data-v="tf" class="${q.type === 'tf' ? 'on' : ''}">ถูก / ผิด</button>
       </div>
       <span class="sp"></span>
@@ -181,9 +182,11 @@ function renderQForm() {
   $('#qPts').oninput = (e) => { q.points = Math.max(0, +e.target.value || 0); upd(); $$('.chip', f).forEach((c) => c.classList.toggle('on', +c.dataset.v === q.points)); };
   $$('#qType button').forEach((b) => (b.onclick = () => {
     if (q.type === b.dataset.v) return;
-    q.type = b.dataset.v;
-    if (q.type === 'tf') { q._mc = q.choices; q.choices = ['ถูก', 'ผิด', '', '']; q.correct = Math.min(q.correct, 1); }
-    else { q.choices = q._mc || ['', '', '', '']; delete q._mc; }
+    const from = q.type; q.type = b.dataset.v;
+    if (q.type === 'tf') { q._mc = q.choices; q.choices = ['ถูก', 'ผิด', '', '', '']; q.correct = Math.min(q.correct, 1); }
+    else if (from === 'tf') { q.choices = q._mc || ['', '', '', '', '']; delete q._mc; }
+    q.choices = [...q.choices, '', '', '', '', ''].slice(0, 5);
+    if (q.correct >= nCh(q)) q.correct = 0;
     upd(); renderQForm();
   }));
   const move = (d) => {
@@ -211,11 +214,12 @@ $('#bulkOk').onclick = () => {
     const tag = head.match(/\s*\[\s*(\d+)\s*(?:คะแนน)?\s*(?:\/\s*(\d+)\s*(?:วิ(?:นาที)?|s)?)?\s*\]\s*$/);
     if (tag) { text = head.slice(0, tag.index).trim(); points = Math.min(100000, +tag[1]); if (tag[2]) time = TIMES.reduce((a, t) => (Math.abs(t - tag[2]) < Math.abs(a - tag[2]) ? t : a), 20); }
     let correct = Math.max(0, opts.findIndex((o) => o.startsWith('*')));
-    const choices = opts.slice(0, 4).map((o) => o.replace(/^\*+\s*/, ''));
-    if (correct > 3) correct = 0;
+    const choices = opts.slice(0, 5).map((o) => o.replace(/^\*+\s*/, ''));
+    if (correct > 4) correct = 0;
+    const five = choices.length === 5;
     const tf = choices.length === 2 && /^(ถูก|จริง|true)$/i.test(choices[0]) && /^(ผิด|เท็จ|false)$/i.test(choices[1]);
-    while (choices.length < 4) choices.push('');
-    return { ...blankQ(), type: tf ? 'tf' : 'mc', text, choices, correct, points, time };
+    while (choices.length < 5) choices.push('');
+    return { ...blankQ(), type: tf ? 'tf' : five ? 'mc5' : 'mc', text, choices, correct, points, time };
   });
   if (!out.length) return toast('ไม่พบคำถาม — ตรวจรูปแบบอีกครั้ง');
   if (ed.questions.length === 1 && !ed.questions[0].text.trim()) ed.questions = [];

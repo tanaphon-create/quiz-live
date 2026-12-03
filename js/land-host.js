@@ -1,13 +1,13 @@
 // โหมดยึดพื้นที่ (จอครู): สุ่มฝั่ง → นักเรียนตอบคำถามบนมือถือตัวเอง → ถูก 1 ข้อ ยึด 1 ช่อง
 // ครูเป็นคนตรวจคำตอบและยึดช่อง (เฉลยไม่ถูกส่งไปที่มือถือก่อนตอบ) · จบเมื่อพื้นที่ว่างหมดหรือหมดเวลา ฝั่งที่มีพื้นที่มากกว่าชนะ
-import { $, esc, wait, TEAMS, confetti, landQ, LAND_LOCK, LAND_STEAL } from './ui.js?v=20261124a';
+import { $, esc, wait, TEAMS, confetti, landQ, LAND_LOCK, LAND_STEAL } from './ui.js?v=20261203a';
 import { renderAvatar } from './avatar.js?v=20261129a';
 import { sfx, music, hurry } from './sound.js';
 import { TS } from './db.js';
 
 export const LAND_TIMES = [2, 3, 5, 7, 10];
 export const LAND_SIZES = { S: ['เล็ก', 2.5], M: ['กลาง', 4], L: ['ใหญ่', 6] };
-const nCh = (q) => (q.type === 'tf' ? 2 : 4);
+const nCh = (q) => (q.type === 'tf' ? 2 : q.type === 'mc5' ? 5 : 4);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // ขนาดสนามตามจำนวนคนและเวลา (คนมาก/เวลานาน → สนามใหญ่ขึ้น จะได้ไม่เต็มเร็วเกินไป)

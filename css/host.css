@@ -612,3 +612,7 @@
 .rocket-race .rk.rl.r1 .rk-n, .rocket-race .rk.rl:first-child .rk-n { font-size: 1.5rem; background: transparent; }
 .rl-track { height: 46px; } .rl-av { width: 40px; height: 40px; }
 .rk.rl .rk-s { font-size: 1.35rem; min-width: 0; }
+
+/* 5 ตัวเลือก: ตัวที่ 5 เต็มแถว */
+.ans-grid.n5 .ans:nth-child(5), .choices-ed .ch-ed:nth-child(5) { grid-column: 1 / -1; }
+.ans-grid.n5 .ans { min-height: 80px; }

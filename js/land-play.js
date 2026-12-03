@@ -1,5 +1,5 @@
 // โหมดยึดพื้นที่ (มือถือนักเรียน): คำถามขึ้นบนจอตัวเอง ตอบเร็ว ตอบถูก ยึดพื้นที่ให้ฝั่งตัวเอง
-import { $, $$, esc, SHAPES, TEAMS, landQ, landPerm, LAND_STEAL } from './ui.js?v=20261124a';
+import { $, $$, esc, SHAPES, TEAMS, landQ, landPerm, LAND_STEAL } from './ui.js?v=20261203a';
 import { sfx } from './sound.js';
 import { TS } from './db.js';
 

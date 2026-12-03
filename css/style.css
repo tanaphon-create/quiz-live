@@ -12,6 +12,7 @@
   --c1: #3BA3FF; --c1d: #1F7FD6;
   --c2: #F5A524; --c2d: #CC8106;
   --c3: #22C58B; --c3d: #119868;
+  --c4: #A35BFF; --c4d: #7A35D6;
   --ok: #22C58B;
   --bad: #FF5D73;
   --r: 22px;
@@ -109,6 +110,7 @@ img { max-width: 100%; }
 .ans .shape svg { width: 30px; height: 30px; fill: #fff; }
 .a0 { --c: var(--c0); --d: var(--c0d); } .a1 { --c: var(--c1); --d: var(--c1d); }
 .a2 { --c: var(--c2); --d: var(--c2d); } .a3 { --c: var(--c3); --d: var(--c3d); }
+.a4 { --c: var(--c4); --d: var(--c4d); }
 
 .avatar-box svg.av { display: block; width: 100%; height: auto; }
 

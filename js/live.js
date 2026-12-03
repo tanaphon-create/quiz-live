@@ -254,7 +254,7 @@ async function loadAbBank() {
   const [qz, ex] = await Promise.all([DB.get(`quiz/banks/${DB.uid}/quizzes`).catch(() => null), DB.get(`quiz/banks/${DB.uid}/examSets`).catch(() => null)]);
   abBank = {};
   const add = (kind, s) => {
-    const q = (s?.questions || []).filter((x) => String(x?.text || '').trim() && (x.choices || []).filter((c) => String(c ?? '').trim()).length >= 2);
+    const q = (s?.questions || []).filter((x) => x?.type !== 'mc5' && String(x?.text || '').trim() && (x.choices || []).filter((c) => String(c ?? '').trim()).length >= 2);
     if (q.length) abBank[kind + ':' + s.id] = { title: s.title || 'ชุดคำถาม', questions: q.map((x) => ({ text: String(x.text), choices: (x.choices || []).slice(0, 4).map((c) => String(c ?? '')), correct: +x.correct || 0 })) };
   };
   Object.values(qz || {}).forEach((s) => add('game', s)); Object.values(ex || {}).forEach((s) => add('exam', s));

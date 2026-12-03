@@ -295,3 +295,8 @@ body.flash-bad { background: linear-gradient(160deg, #C83A50, #7A1C2E); }
 .mult-tag.m3, .mult-tag.m5 { background: linear-gradient(90deg, #FFB067, #FF6B3D); color: #fff; } .mult-tag.m05 { background: #EEEAF8; color: #6B6291; }
 @media (prefers-reduced-motion: reduce) { .rb-dice { animation: none; } .rb-res { animation: none; } }
 .boss-hint { display: inline-block; margin: 0 auto 6px; padding: 4px 14px; border-radius: 99px; background: linear-gradient(90deg, #5FCB6E, #3FA35A); color: #fff; font-weight: 700; font-size: .85rem; }
+
+/* 5 ตัวเลือก: ตัวที่ 5 เต็มแถว ปุ่มเตี้ยลงนิดให้พอดีจอ */
+.pans.n5 .ans:nth-child(5) { grid-column: 1 / -1; flex-direction: row; }
+.pans.n5 .ans .shape { width: 52px; height: 52px; border-radius: 16px; }
+.pans.n5 .ans .shape svg { width: 34px; height: 34px; }

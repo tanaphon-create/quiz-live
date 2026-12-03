@@ -4,9 +4,9 @@ import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, pctOf, MODE_C
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
 import { applyTheme, savedTheme } from './themes.js';
-import { landPlay, landOver, landStop } from './land-play.js?v=20261124a';
+import { landPlay, landOver, landStop } from './land-play.js?v=20261203a';
 applyTheme(savedTheme());
-import { $, $$, esc, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261124a';
+import { $, $$, esc, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';
 
 const ME_KEY = 'quizlive:me';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch { return {}; } })();
