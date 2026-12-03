@@ -167,6 +167,26 @@
             }
           }
         }
+      },
+      "wheel": {
+        "$pin": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && auth.token.email === 'tanaphon@wangchan.ac.th' && auth.token.email_verified === true) || (data.exists() && data.child('meta/hostUid').val() === auth.uid))",
+          "players": {
+            "$uid": {
+              "name": {
+                ".write": "auth != null && auth.uid === $uid",
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+              },
+              "at": {
+                ".write": "auth != null && auth.uid === $uid"
+              },
+              "online": {
+                ".write": "auth != null && auth.uid === $uid"
+              }
+            }
+          }
+        }
       }
     }
   }
