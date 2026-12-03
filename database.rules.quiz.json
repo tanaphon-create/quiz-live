@@ -148,6 +148,25 @@
             }
           }
         }
+      },
+      "learn": {
+        "$pin": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && auth.token.email === 'tanaphon@wangchan.ac.th' && auth.token.email_verified === true) || (data.exists() && data.child('meta/hostUid').val() === auth.uid))",
+          "players": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
+          "ans": {
+            "$q": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('quiz/learn/' + $pin + '/meta/open').val() === true && root.child('quiz/learn/' + $pin + '/meta/cur').val() + '' === $q",
+                ".validate": "newData.hasChildren(['v', 'at']) && (newData.child('v').isNumber() || (newData.child('v').isString() && newData.child('v').val().length <= 200)) && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 20))"
+              }
+            }
+          }
+        }
       }
     }
   }
