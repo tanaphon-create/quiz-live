@@ -212,3 +212,13 @@ dialog:not([open]) { display: none !important; }
   .tiles:has(> .gtile:nth-child(4):last-child) > .gtile.wide .gt-ghost { width: 72px; height: 72px; }
   .tiles:has(> .gtile:nth-child(4):last-child) > .gtile.wide .gt-go { position: absolute; top: 12px; right: 12px; }
 }
+
+/* ธีมทั้งเว็บ: พับเก็บไว้ กดเปิดเมื่อจะเปลี่ยน */
+.fest-box > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; list-style: none; font: 600 20px var(--font-read); padding: 6px 0; }
+.fest-box > summary::-webkit-details-marker { display: none; }
+.fest-box > summary::after { content: '▾'; margin-left: auto; font-size: 16px; color: #8A7DB0; transition: transform .2s; }
+.fest-box[open] > summary::after { transform: rotate(180deg); }
+.fest-box > summary small { font: 400 13px 'Prompt', sans-serif; color: #8A7DB0; }
+.fest-box > summary #festNow { font-weight: 600; color: #6C4DFF; }
+.fest-box[open] > summary { margin-bottom: 12px; }
+@media (max-width: 640px) { .fest-box .fest-tip { display: none; } }
