@@ -61,15 +61,15 @@ export function renderBank(box, sets, h) {
   if (bankSubj !== 'all' && !subjects.includes(bankSubj)) bankSubj = 'all';
   const list = all.filter((s) => bankSubj === 'all' || subjOfSet(s) === bankSubj);
   const row = (s) => { const ok = s.questions.filter(usable).length; return `<li>
-      <div><b>${esc(s.title)}</b><small>${ok} ข้อ${ok < s.questions.length ? ` · ยังไม่สมบูรณ์ ${s.questions.length - ok} ข้อ` : ''} · แก้ล่าสุด ${new Date(s.updatedAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
-      <span class="sp"></span>
-      <button type="button" class="btn light sm" data-subj="${s.id}" title="ย้ายไปวิชาอื่น">🏷 วิชา</button>
+      <div class="bk-info"><b title="${esc(s.title)}">${esc(s.title)}</b><small>${ok} ข้อ${ok < s.questions.length ? ` · ยังไม่สมบูรณ์ ${s.questions.length - ok} ข้อ` : ''} · แก้ล่าสุด ${new Date(s.updatedAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
+      <div class="bk-act">
       <button type="button" class="btn light sm" data-edit="${s.id}">✏️ แก้ไข</button>
-      <button type="button" class="btn light sm" data-dl="${s.id}" title="ดาวน์โหลดไฟล์ข้อสอบ">⤓</button>
-      <button type="button" class="btn light sm ex-danger" data-del="${s.id}" title="ลบชุดข้อสอบ">🗑</button></li>`; };
+      <button type="button" class="btn light sm" data-subj="${s.id}" title="ย้ายไปวิชาอื่น">🏷 วิชา</button>
+      <button type="button" class="btn light sm" data-dl="${s.id}" title="ดาวน์โหลดไฟล์ข้อสอบ" aria-label="ดาวน์โหลด">⤓</button>
+      <button type="button" class="btn light sm ex-danger" data-del="${s.id}" title="ลบชุดข้อสอบ" aria-label="ลบชุดข้อสอบ">🗑</button></div></li>`; };
   const grouped = subjects.filter((g) => bankSubj === 'all' || g === bankSubj).map((g) => {
     const items = list.filter((s) => subjOfSet(s) === g);
-    return items.length ? `<section class="bk-subj"><h3>📘 ${esc(g)} <small>${items.length} ชุด</small></h3><ul class="bk-list">${items.map(row).join('')}</ul></section>` : '';
+    return items.length ? `<section class="bk-subj"><h3><span>📘 ${esc(g)}</span><small>${items.length} ชุด</small></h3><ul class="bk-list">${items.map(row).join('')}</ul></section>` : '';
   }).join('');
   box.innerHTML = `<div class="bk-head"><div><h2>📚 คลังข้อสอบ</h2><p class="muted">แยกเป็นชุดตามรายวิชา · กด “🏷 วิชา” เพื่อย้ายชุดไปวิชาอื่น · แก้ที่นี่ไม่กระทบเกม</p></div>
     <div class="row"><label class="btn light">⤒ นำเข้าไฟล์ (.xlsx / .json)<input type="file" id="bkImport" accept=".json,.xlsx,.xls,application/json" hidden multiple></label>

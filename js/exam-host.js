@@ -5,9 +5,9 @@ import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
-import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130e';
+import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261204d';
 import { initPaper, renderPaper } from './paper-exam.js?v=20261130b';
-import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204a';
+import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204d';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;

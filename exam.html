@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/cute.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261125b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261204a">
+<link rel="stylesheet" href="css/exam.css?v=20261204f">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
@@ -24,7 +24,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 .gc-wait #loginMsg{font-size:0!important}.gc-wait #loginMsg::before{content:'🔐 กำลังเข้าสู่ระบบอัตโนมัติ…';display:block;font-size:1.05rem;font-weight:600}</style>
 <link rel="stylesheet" href="css/ui3d.css?v=20261130b">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/brand.css?v=20261204c">
+<link rel="stylesheet" href="css/brand.css?v=20261204d">
 </head>
 <body class="sky ex-teacher">
 
@@ -53,7 +53,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   </header>
   <main class="ex-wrap wide">
     <nav class="ex-tabs" id="exTabs" role="tablist" aria-label="ส่วนของหน้าสอบนอกตาราง">
-      <button role="tab" data-tab="ov"><b aria-hidden="true">🏫</b><span>ภาพรวมห้องเรียน</span></button>
+      <button role="tab" data-tab="ov"><b aria-hidden="true">🏫</b><span>ภาพรวม</span></button>
       <button role="tab" data-tab="rooms"><b aria-hidden="true">🗂</b><span>ห้องสอบ</span><i class="tab-n" id="liveN" hidden></i></button>
       <button role="tab" data-tab="bank"><b aria-hidden="true">📚</b><span>คลังข้อสอบ</span></button>
       <button role="tab" data-tab="open"><b aria-hidden="true">📝</b><span>เปิดห้องสอบ</span></button>
@@ -140,7 +140,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 </section>
 
 <dialog class="ex-dlg wide" id="exDlg"><div id="exDlgBody"></div></dialog>
-<script type="module" src="js/exam-host.js?v=20261204b"></script>
+<script type="module" src="js/exam-host.js?v=20261204d"></script>
 <script src="js/festival.js?v=20261130a" defer></script>
 
 <!-- ═══ QR ขยายเต็มจอ ═══ -->

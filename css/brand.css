@@ -265,6 +265,7 @@ body:not(.gc-body) .card, body:not(.gc-body) .login-card, body:not(.gc-body) .se
 body:not(.gc-body) .btn { --b: var(--gc-violet); --bd: #5236D9; font-family: var(--gc-f-body); }
 body:not(.gc-body) .btn.gold { --b: var(--gc-glow); --bd: #E0AE1F; color: var(--gc-glow-ink); }
 body:not(.gc-body) .btn.light { --b: #fff; --bd: #DCD7F0; color: var(--gc-text); }
+body:not(.gc-body) .btn.ex-danger { --b: #fff; --bd: #F3B3BE; color: #C0304A; }
 body:not(.gc-body) .btn:focus-visible, body:not(.gc-body) .input:focus-visible { outline: 3px solid var(--gc-glow); outline-offset: 2px; }
 body:not(.gc-body) .input { border-radius: var(--r-md); }
 body:not(.gc-body) .input:focus { border-color: var(--gc-violet); box-shadow: 0 0 0 4px #7C5CFF22; }
