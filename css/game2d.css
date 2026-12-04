@@ -38,3 +38,35 @@ html.gc-lite dialog[open] { animation: none; }
 
 /* ชื่อเกมหน้าแรก: ตัวอักษรสติกเกอร์แบน (เอาเงานูนหลายชั้นออก ทุกธีม) */
 #intro .intro-title span { text-shadow: 0 3px 10px rgba(30, 20, 80, .22) !important; }
+
+/* ── ห้องแต่งตัว (มือถือนักเรียน): เวทีพาสเทล 2D แทนตู้ล็อกเกอร์ 3 มิติ — เตี้ยลง ช่องเลือกชุดกว้างขึ้น ── */
+#scr-locker { height: 100dvh; min-height: 0; }
+.locker-scene { flex: 0 0 auto; min-height: 0; padding: 14px 0 34px; overflow: visible; }
+.locker-scene .lockers, .locker-door { display: none; }
+.my-locker { width: min(56vw, 210px); height: auto; aspect-ratio: 1; perspective: none; }
+.locker-inside { inset: 0; border-radius: 50%; padding: 0; overflow: visible; place-items: center;
+  background:
+    radial-gradient(circle at 22% 24%, #fff 0 3px, transparent 4px),
+    radial-gradient(circle at 80% 18%, #fff 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 86% 64%, #FFE38A 0 3.5px, transparent 4.5px),
+    radial-gradient(circle at 14% 70%, #FFB4C8 0 3px, transparent 4px),
+    radial-gradient(circle at 50% 42%, #FFF4FA 0 38%, #F3E6FF 60%, #E2D6FF 100%);
+  box-shadow: 0 0 0 6px #ffffff55, 0 0 0 12px #ffffff22; }
+.locker-inside::before { content: ''; top: auto; bottom: 8%; left: 18%; right: 18%; height: 12%; border-radius: 50%; background: #C9B8F5; opacity: .55; }
+.locker-inside::after { content: '✦'; position: absolute; top: 6%; right: 12%; color: #FF9EC0; font-size: 1.1rem; }
+.me-av { width: 86%; margin: 0 0 6% 0; filter: none; }
+.name-plate { top: auto; bottom: -18px; padding: 3px 18px; border-radius: 999px; background: #fff; color: #2A2560; border: 2.5px solid #2A2560;
+  font: 500 1rem/1.5 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; box-shadow: none; max-width: 80vw; }
+.locker-scene .mode-badge { z-index: 2; }
+.wait-msg { bottom: -2px; font-size: .9rem; }
+.locker-scene + .closet { margin-top: 18px; }
+.closet { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.opt-grid { max-height: none; min-height: 150px; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); align-content: start; }
+.opt { border-radius: 16px; }
+.swatch { box-shadow: inset 0 0 0 2px #0000001a; }
+@media (min-height: 760px) { .my-locker { width: min(60vw, 240px); } }
+.locker-scene { display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 12px 12px 4px; }
+.locker-scene .mode-badge { position: static; transform: none; order: -1; margin-bottom: -14px; }
+.wait-msg { position: static; order: 2; padding: 0; }
+.me-av { width: 80%; margin-bottom: 8%; }
+@media (max-height: 700px) { .my-locker { width: min(44vw, 170px); } .locker-scene { gap: 22px; padding-top: 8px; } .wait-msg { font-size: .82rem; } }
