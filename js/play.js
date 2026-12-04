@@ -1,5 +1,5 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261129a';
+import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261204a';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
@@ -11,7 +11,7 @@ import { $, $$, esc, SHAPES, show, toast, countUp, confetti, rankScores, MODES, 
 const ME_KEY = 'quizlive:me';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || {}; } catch { return {}; } })();
 let avatar = saved.avatar || randomAvatar();
-let DB, pin = '', R = '', meta = null, cur = null, me = null, joined = false, sid = saved.sid || '';
+let DB, pin = '', R = '', meta = null, cur = null, me = null, joined = false, sid = saved.sid || '', presenceOn = false;
 let allPlayers = {}, tallyAns = null;
 let resUnsub = null, timerH = null, answeredQ = -1, lastState = '', prevScore = 0, plUnsub = null;
 const remember = () => localStorage.setItem(ME_KEY, JSON.stringify({ pin, sid, name: me?.name || saved.name || '', avatar }));
@@ -142,8 +142,20 @@ $('#nameForm').onsubmit = async (e) => {
 function enterRoom() {
   joined = true;
   remember();
-  DB.onDisconnect(`${R}/players/${DB.uid}/online`, false);
-  DB.connected((c) => c && joined && DB.update(`${R}/players/${DB.uid}`, { online: true }));
+  // คำสั่ง "หลุดแล้วให้ online=false" ใช้ได้ครั้งเดียว → ตั้งใหม่ทุกครั้งที่ต่อเน็ตกลับมา (ไม่งั้นหลุดรอบสองครูจะยังเห็นว่าออนไลน์)
+  if (!presenceOn) {
+    presenceOn = true;
+    DB.connected((c) => {
+      if (!c || !joined) return;
+      const P = `${R}/players/${DB.uid}`;
+      // ครูอาจนำออกจากห้องระหว่างเน็ตหลุด → เช็กก่อน ไม่สร้างผู้เล่นค้างขึ้นมาใหม่
+      Promise.resolve(DB.get(`${P}/name`)).then((n) => {
+        if (n == null || !joined) return;
+        DB.onDisconnect(`${P}/online`, false);
+        return DB.update(P, { online: true });
+      }).catch(() => {});
+    });
+  }
   $('#lkPin').textContent = pin;
   DB.on(`${R}/players/${DB.uid}`, (p) => {
     if (!p) { if (joined) kicked(); return; }

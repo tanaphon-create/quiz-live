@@ -1,5 +1,5 @@
 import { connect, TS, isTeacher } from './db.js';
-import { renderAvatar } from './avatar.js?v=20261129a';
+import { renderAvatar } from './avatar.js?v=20261204a';
 import { ghost } from './ghost.js?v=20261204c';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
@@ -8,7 +8,7 @@ import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261203a';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261204a';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {
@@ -431,6 +431,8 @@ function onPlayers() {
 function renderCrowd(list) {
   const crowd = $('#crowd');
   const seen = new Set();
+  // เรียงตามชื่อ (ก-ฮ, A-Z) · โหมดทีมเรียงตามทีมก่อน — ใช้ CSS order ไม่ย้ายโหนด ตัวการ์ตูนจะไม่เด้งเข้าใหม่
+  const rank = new Map([...list].sort((a, b) => String(a[1].name || '').localeCompare(String(b[1].name || ''), 'th', { numeric: true, sensitivity: 'base' })).map(([u], i) => [u, i]));
   for (const [uid, p] of list) {
     seen.add(uid);
     let n = crowd.querySelector(`[data-uid="${uid}"]`);
@@ -450,10 +452,50 @@ function renderCrowd(list) {
     const tm = tk != null ? teamInfo(opts.mode, tk) : null;
     tag.style.background = tm ? tm.c : ''; tag.style.color = tm ? '#fff' : '';
     tag.textContent = opts.mode === 'vote' ? `${tm ? tm.e + ' ' : '❔ '}${p.name}` : p.name;
-    n.style.order = tm ? tk : 99;
+    n.style.order = (tm ? tk : 99) * 1000 + (rank.get(uid) || 0);
     n.classList.toggle('off', p.online === false);
   }
   $$('.buddy', crowd).forEach((n) => !seen.has(n.dataset.uid) && n.remove());
+  if (!chatT && list.length > 1) chatT = setInterval(chatTick, 2300);
+}
+
+/* ── ห้องรอ: ตัวการ์ตูนที่ยืนข้างกันเดินมาหากัน คุยกันสั้น ๆ แล้วเดินกลับที่ (แค่หน้าตา ไม่แตะข้อมูลเกม) ── */
+const CHAT = ['สวัสดี!', 'หวัดดี 👋', 'พร้อมยัง?', 'ตื่นเต้นจัง', 'สู้ ๆ นะ!', 'ทำได้แน่', 'ฮ่า ๆ 😆', 'เล่นด้วยกันนะ', 'ใจเต้นตึกตัก', 'ไปลุยกัน!', 'ข้อแรกง่ายมั้ย?', 'อ่านมาแล้ว!', 'ขอให้โชคดี', 'เย้ ✨', '💖', '🙌', '😊', '🤭', '🍀', '🎉'];
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let chatT = null;
+function chatTick() {
+  const crowd = $('#crowd');
+  if (phase !== 'lobby' || !crowd) { clearInterval(chatT); chatT = null; $$('#crowd .say-b').forEach((b) => b.remove()); return; }
+  if (document.hidden || calmMotion.matches || document.documentElement.classList.contains('gc-lite')) return;
+  // เรียงตามตำแหน่งบนจอจริง: แถวบนลงล่าง ซ้ายไปขวา
+  const bs = $$('.buddy', crowd).map((el) => ({ el, r: el.getBoundingClientRect() }))
+    .filter((x) => x.r.width && x.r.bottom > 0 && x.r.top < innerHeight)
+    .sort((a, b) => (Math.abs(a.r.top - b.r.top) < 8 ? a.r.left - b.r.left : a.r.top - b.r.top));
+  const busy = bs.filter((x) => x.el.classList.contains('chat')).length;
+  if (busy / 2 >= Math.max(1, Math.min(4, Math.floor(bs.length / 5)))) return;
+  const isBusy = (x) => !!x && x.el.classList.contains('chat');
+  const pairs = [];
+  for (let i = 0; i < bs.length - 1; i++) {
+    const a = bs[i], b = bs[i + 1];
+    if (isBusy(a) || isBusy(b) || isBusy(bs[i - 1]) || isBusy(bs[i + 2])) continue;
+    if (a.el.classList.contains('off') || b.el.classList.contains('off') || Math.abs(a.r.top - b.r.top) >= 8) continue;
+    pairs.push([a, b]);
+  }
+  if (!pairs.length) return;
+  const [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
+  const step = Math.max(0, (b.r.left - a.r.left - 78) / 2);
+  const say = (el, txt) => { hush(el); const q = document.createElement('span'); q.className = 'say-b'; q.textContent = txt; el.append(q); };
+  const hush = (el) => { const q = el.querySelector('.say-b'); if (q) q.remove(); };
+  const done = (el) => { hush(el); el.classList.remove('chat', 'walk', 'talk', 'lean-r', 'lean-l'); el.style.translate = ''; };
+  const later = (ms, fn) => setTimeout(() => { if (a.el.isConnected && b.el.isConnected && phase === 'lobby') fn(); else { done(a.el); done(b.el); } }, ms);
+  const t1 = CHAT[Math.floor(Math.random() * CHAT.length)];
+  let t2 = CHAT[Math.floor(Math.random() * CHAT.length)]; if (t2 === t1) t2 = CHAT[(CHAT.indexOf(t1) + 3) % CHAT.length];
+  a.el.classList.add('chat', 'walk'); b.el.classList.add('chat', 'walk');
+  a.el.style.translate = `${step}px 0`; b.el.style.translate = `${-step}px 0`;
+  later(1100, () => { a.el.classList.remove('walk'); b.el.classList.remove('walk'); a.el.classList.add('talk', 'lean-r'); b.el.classList.add('talk', 'lean-l'); say(a.el, t1); });
+  later(2500, () => { hush(a.el); say(b.el, t2); });
+  later(3900, () => { hush(b.el); a.el.classList.remove('talk', 'lean-r'); b.el.classList.remove('talk', 'lean-l'); a.el.classList.add('walk'); b.el.classList.add('walk'); a.el.style.translate = ''; b.el.style.translate = ''; });
+  later(5000, () => { done(a.el); done(b.el); });
 }
 $('#crowd').onclick = (e) => {
   const b = e.target.closest('.buddy'); if (!b) return;

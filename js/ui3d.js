@@ -10,6 +10,7 @@
   const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const page = location.pathname.split('/').pop() || 'index.html';
   const exam = /^(take|exam)\.html$/.test(page);   // หน้าสอบ: ไม่เอียง ไม่เด้ง ให้นิ่งที่สุด
+  const flat = /^(host|play)\.html$/.test(page);   // เกมคำถาม: แบบ 2D — ไม่มีเอียง/เด้ง/คลื่น เหลือแค่ตัววัดความลื่น
 
   /* ── 1) เอียงตามเมาส์ ── */
   const TILT = '.gtile, .qcard, .mode-card, [data-tilt]';
@@ -23,7 +24,7 @@
     el.classList.add('u3-on'); cur = el;
   }
   function off(el) { el.classList.remove('u3-on'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); if (cur === el) cur = null; }
-  if (mouse && !exam) {
+  if (mouse && !exam && !flat) {
     document.addEventListener('pointerover', (e) => { const el = e.target.closest?.(TILT); if (el && el !== cur) { if (cur) off(cur); on(el); } });
     document.addEventListener('pointermove', (e) => {
       if (!cur) return;
@@ -53,7 +54,7 @@
     });
   }, { threshold: 0.08 });
   function scan(root) {
-    if (!io || exam) return;
+    if (!io || exam || flat) return;
     (root.matches?.(RISE) ? [root] : []).concat([...(root.querySelectorAll?.(RISE) || [])]).forEach((el) => {
       if (seen.has(el)) return; seen.add(el);
       if (el.closest('.u3-orbs, #gcFest, #intro, .fx-layer')) return;
@@ -68,6 +69,7 @@
 
   /* ── 3) วงคลื่นตอนแตะปุ่ม ── */
   document.addEventListener('pointerdown', (e) => {
+    if (flat) return;
     const b = e.target.closest?.('.btn, .ans, .gtile, .fest-opt, .in-go, .intro-go');
     if (!b || b.disabled) return;
     const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;

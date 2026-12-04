@@ -1,0 +1,39 @@
+/* ═════════ Ghost Class · เกมคำถาม (host/play) แบบ 2D แบนน่ารัก — ใช้แทน ui3d.css ในหน้าเกม ═════════
+   ไม่มีการ์ดเอียง/ตัวหนังสือนูน/ฟิลเตอร์แสงเงา → เบาเครื่อง ภาพนิ่ง อ่านง่ายบนโปรเจกเตอร์ */
+
+/* พื้นห้องรอ: แถบลายแบน ไม่เอียงแบบ 3 มิติ */
+.floor::before { transform: none; }
+
+/* ── ห้องรอ: ตัวการ์ตูนเดินไปหากันแล้วคุยกัน (host.js ใส่คลาส) ── */
+.buddy { translate: 0 0; transition: translate 1.05s cubic-bezier(.45, .05, .4, 1); }
+.buddy.chat { z-index: 3; }
+.buddy.walk .avatar-box { animation: g2Waddle .34s ease-in-out infinite alternate; }
+.buddy.talk .avatar-box { animation: g2Nod .6s ease-in-out infinite; }
+.buddy.lean-r .avatar-box { --lean: 7deg; }
+.buddy.lean-l .avatar-box { --lean: -7deg; }
+@keyframes g2Waddle { from { transform: rotate(-7deg) translateY(0); } to { transform: rotate(7deg) translateY(-7px); } }
+@keyframes g2Nod { 0%, 100% { transform: rotate(var(--lean, 0deg)) translateY(0); } 50% { transform: rotate(var(--lean, 0deg)) translateY(-5px) scale(1.03, .97); } }
+
+.say-b { position: absolute; bottom: calc(100% - 14px); left: 50%; translate: -50% 0; z-index: 4; pointer-events: none;
+  max-width: 150px; padding: 5px 12px; border-radius: 16px; background: #fff; color: #2A2560; border: 2.5px solid #2A2560;
+  font: 600 .95rem/1.5 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: g2Pop .32s cubic-bezier(.3, 1.6, .5, 1) both; }
+.say-b::after { content: ''; position: absolute; top: 100%; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  background: #fff; border: solid #2A2560; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.lean-r .say-b { left: 38%; }
+.lean-l .say-b { left: 62%; }
+@keyframes g2Pop { from { opacity: 0; transform: scale(.4) translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .buddy { transition: none; }
+  .buddy .avatar-box, .buddy.walk .avatar-box, .buddy.talk .avatar-box { animation: none !important; }
+}
+
+/* ── โหมดเบาเครื่อง: เปิดเองเมื่อเครื่องช้า (ui3d.js) — หยุดของตกแต่งที่ขยับ เหลือแต่สิ่งที่บอกสถานะเกม ── */
+html.gc-lite #gcFest *, html.gc-lite #gcFestFront *, html.gc-lite .av .eyes, html.gc-lite .buddy .avatar-box,
+html.gc-lite .rk-stars i { animation-play-state: paused !important; }
+html.gc-lite #gcFestFront, html.gc-lite .gf-snow:nth-child(2n), html.gc-lite .gf-flk { display: none !important; }
+html.gc-lite dialog[open] { animation: none; }
+
+/* ชื่อเกมหน้าแรก: ตัวอักษรสติกเกอร์แบน (เอาเงานูนหลายชั้นออก ทุกธีม) */
+#intro .intro-title span { text-shadow: 0 3px 10px rgba(30, 20, 80, .22) !important; }
