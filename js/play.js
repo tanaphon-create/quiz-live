@@ -1,5 +1,5 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261204b';
+import { renderAvatar, randomAvatar, OPTS, bgCSS, SETS, isSet } from './avatar.js?v=20261204c';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
@@ -209,27 +209,36 @@ function badges() {
 }
 
 /* ───────── ห้องล็อกเกอร์: แต่งตัว ───────── */
-let tab = 'shape';
+let tab = 'set';
 const ITEM_LABEL = {
-  round: 'กลม', bear: 'หมี', bunny: 'กระต่าย', cat: 'แมว', chick: 'ลูกเจี๊ยบ', dino: 'ไดโน', bean: 'ถั่ว', ghost: 'ผี', none: 'ไม่มี',
-  panda: 'แพนด้า', penguin: 'เพนกวิน', fox: 'จิ้งจอก', mouse: 'หนู', pig: 'หมู', unicorn: 'ยูนิคอร์น', axolotl: 'แอกโซลอเติล', sheep: 'แกะ',
-  belly: 'พุงขาว', spots: 'จุด', stripes: 'ลายเสือ', hearts: 'หัวใจ', stars: 'ดาว', rainbow: 'รุ้ง', sparkle: 'วิบวับ', freckles: 'กระ',
+  none: 'ไม่มี', round: 'กลม', bear: 'หมี', bunny: 'กระต่าย', cat: 'แมว', chick: 'ลูกเจี๊ยบ', dino: 'ไดโน', ghost: 'ผี', panda: 'แพนด้า', penguin: 'เพนกวิน', fox: 'จิ้งจอก', mouse: 'หนู', sheep: 'แกะ',
+  belly: 'พุงขาว', spots: 'จุด', hearts: 'หัวใจ', stars: 'ดาว', freckles: 'กระ',
+  school: 'ชุดนักเรียน', thai_m: 'ชุดไทยชาย', thai_f: 'ชุดไทยหญิง', pakama: 'ผ้าขาวม้า', overall: 'เอี๊ยม', hoodie: 'ฮู้ด', songkran: 'เสื้อลายดอก', santa: 'ซานต้า', cny: 'กี่เพ้า', cape: 'ผ้าคลุมแวมไพร์', grad: 'ชุดครุย', sport: 'เสื้อกีฬาสี', love: 'เสื้อหัวใจ',
+  bow: 'โบว์', flower: 'ดอกไม้ทัดหู', thai_bun: 'มวยผมไทย', chada: 'ชฎา', flowercrown: 'มงกุฎดอกไม้', crown: 'มงกุฎ', tiara: 'เทียร่า', party: 'หมวกปาร์ตี้', reindeer: 'เขากวาง', mandarin: 'หมวกจีน', pumpkin: 'หมวกฟักทอง', wizard: 'หมวกแม่มด', gradcap: 'หมวกบัณฑิต', beanie: 'หมวกไหมพรม', cap: 'หมวกแก๊ป', catears: 'หูแมว', frog: 'หมวกกบ', strawberry: 'หมวกสตรอว์เบอร์รี', headphones: 'หูฟัง', chef: 'หมวกเชฟ', halo: 'วงแหวนนางฟ้า',
+  lei: 'พวงมาลัย', krathong: 'กระทง', bowl: 'ขันน้ำ', watergun: 'ปืนฉีดน้ำ', gift: 'ของขวัญ', candycane: 'ไม้เท้าลูกกวาด', balloon: 'ลูกโป่ง', angpao: 'อั่งเปา', lantern: 'โคมจีน', pail: 'ถังขนมฟักทอง', rose: 'ดอกกุหลาบ', heart: 'หัวใจ', diploma: 'ใบปริญญา', medal: 'เหรียญทอง', flag: 'ธงชาติ', boba: 'ชานมไข่มุก', wand: 'ไม้กายสิทธิ์', bowtie: 'หูกระต่าย', scarf: 'ผ้าพันคอ', glasses: 'แว่นตา',
+  dot: 'ตากลม', sparkle: 'ตาวิบวับ', happy: 'ตายิ้ม', wink: 'ขยิบตา', star: 'ตาดาว', sleepy: 'ง่วง', smile: 'ยิ้ม', open: 'อ้าปาก', grin: 'ยิ้มกว้าง', tongue: 'แลบลิ้น', o: 'ปากโอ', kiss: 'จุ๊บ',
 };
 function renderCloset() {
-  $('#lkAv').innerHTML = renderAvatar(avatar, { bg: false });
+  $('#lkAv').innerHTML = renderAvatar(avatar);
   $('#tabs').innerHTML = Object.entries(OPTS).map(([k, o]) => `<button class="${k === tab ? 'on' : ''}" data-k="${k}">${o.label}</button>`).join('');
-  $('#optGrid').innerHTML = OPTS[tab].items.map((v) => {
-    const isColor = tab === 'body' || tab === 'bg' || tab === 'iris';
-    const preview = isColor
-      ? `<span class="swatch" style="background:${bgCSS(v)}"></span>`
-      : renderAvatar({ ...avatar, [tab]: v }, { bg: false });
-    return `<button class="opt ${avatar[tab] === v ? 'on' : ''} ${isColor ? 'color' : ''}" data-v="${v}" aria-label="${ITEM_LABEL[v] || v}">${preview}</button>`;
+  const grid = $('#optGrid');
+  grid.classList.toggle('sets', tab === 'set');
+  grid.innerHTML = OPTS[tab].items.map((v) => {
+    if (tab === 'set') {
+      const t = SETS[v];
+      return `<button class="opt set ${isSet(avatar, v) ? 'on' : ''}" data-v="${v}" aria-label="${t.label}">${renderAvatar({ ...avatar, outfit: t.outfit, hat: t.hat, acc: t.acc })}<small>${t.label}</small></button>`;
+    }
+    const isColor = tab === 'body' || tab === 'iris';
+    const preview = isColor ? `<span class="swatch" style="background:${bgCSS(v)}"></span>` : renderAvatar({ ...avatar, [tab]: v });
+    return `<button class="opt ${(avatar[tab] || 'none') === v ? 'on' : ''} ${isColor ? 'color' : ''}" data-v="${v}" aria-label="${ITEM_LABEL[v] || v}" title="${ITEM_LABEL[v] || ''}">${preview}</button>`;
   }).join('');
 }
-$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; sfx.tap(); renderCloset(); };
+$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.k; sfx.tap(); renderCloset(); $('#optGrid').scrollTop = 0; };
 $('#optGrid').onclick = (e) => {
   const b = e.target.closest('.opt'); if (!b) return;
-  avatar = { ...avatar, [tab]: b.dataset.v }; sfx.pop(); renderCloset(); bounce(); pushAvatar();
+  if (tab === 'set') { const t = SETS[b.dataset.v]; if (!t) return; avatar = { ...avatar, outfit: t.outfit, hat: t.hat, acc: t.acc }; }
+  else avatar = { ...avatar, [tab]: b.dataset.v };
+  sfx.pop(); renderCloset(); bounce(); pushAvatar();
 };
 $('#randBtn').onclick = () => { avatar = randomAvatar(); sfx.whoosh(); renderCloset(); bounce(); pushAvatar(); };
 $('#leaveBtn').onclick = async () => {

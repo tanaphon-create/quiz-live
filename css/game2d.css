@@ -70,3 +70,9 @@ html.gc-lite dialog[open] { animation: none; }
 .wait-msg { position: static; order: 2; padding: 0; }
 .me-av { width: 80%; margin-bottom: 8%; }
 @media (max-height: 700px) { .my-locker { width: min(44vw, 170px); } .locker-scene { gap: 22px; padding-top: 8px; } .wait-msg { font-size: .82rem; } }
+
+/* ตู้เสื้อผ้า: แท็บชุดเทศกาลมีชื่อใต้รูป */
+.opt-grid.sets { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.opt.set { aspect-ratio: auto; display: grid; justify-items: center; gap: 0; padding: 4px 4px 6px; }
+.opt.set svg { width: 100%; height: auto; aspect-ratio: 1; }
+.opt.set small { font: 500 .74rem/1.3 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; color: #2A2560; white-space: nowrap; }
