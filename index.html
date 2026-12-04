@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F3EEFF">
+<meta name="theme-color" content="#1B1840">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ghost Class">
 <meta name="description" content="Ghost Class — ห้องเรียนสนุก ๆ: สมุดคะแนน เกมคำถาม โหมดห้องเรียน และหน้าสำหรับนักเรียน">
@@ -13,12 +13,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=20261203a">
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261204a">
 <link rel="stylesheet" href="css/readable.css">
 <link rel="stylesheet" href="css/ui3d.css?v=20261130b">
+<link rel="stylesheet" href="css/brand.css?v=20261204c">
 </head>
 <body class="sky gc-body">
 
@@ -38,7 +39,7 @@
 </div>
 
 <!-- ═══ เมนูรวม ═══ -->
-<main class="gc-hub" id="hub">
+<div class="gc-sky gc-sky-band" id="sky"><div class="gc-sky-in">
   <header class="gc-head">
     <a class="gc-logo" href="./" aria-label="Ghost Class หน้าแรก"><img src="img/ghost.svg" alt="" width="46" height="46"><span>Ghost <b>Class</b></span></a>
     <div class="acct" id="acct"><span class="pill" id="acctTxt">กำลังตรวจสอบ…</span></div>
@@ -47,39 +48,42 @@
   <section class="gc-hero">
     <div class="hero-txt">
       <span class="hero-tag">👋 ยินดีต้อนรับ</span>
-      <h2 id="hello">วันนี้จะสอนอะไรดีครับ?</h2>
-      <p>สมุดคะแนน เกมคำถาม และโหมดห้องเรียนในที่เดียว — ล็อกอินครั้งเดียวใช้ได้ทุกระบบ</p>
+      <h2 id="hello">วันนี้จะ<em>สอนอะไรดี</em>ครับ?</h2>
+      <p>สมุดคะแนน ข้อสอบ เกมคำถาม และโหมดห้องเรียนในที่เดียว ล็อกอินครั้งเดียวใช้ได้ทุกหน้า</p>
     </div>
-    <div class="hero-ghost" id="heroGhost" aria-hidden="true"></div>
+    <div class="hero-ghost gc-glow" id="heroGhost" aria-hidden="true"></div>
   </section>
 
+</div></div>
+
+<main class="gc-hub" id="hub">
   <section class="sec">
-    <h3><span class="dot" style="--tc:#7C5CFF"></span>📒 งานประจำของครู <small>ต้องเข้าสู่ระบบด้วยอีเมลครู · ล็อกอินครั้งเดียวใช้ได้ทุกหน้า</small></h3>
+    <h3><span class="dot" style="--tc:#7C5CFF"></span>งานประจำของครู <small>ต้องเข้าสู่ระบบด้วยอีเมลครู · ล็อกอินครั้งเดียวใช้ได้ทุกหน้า</small></h3>
     <div class="tiles tiles-2">
-      <a class="gtile" style="--tc:#7C5CFF" href="../score-book/" data-pose="book"><span class="gt-ghost"></span><span class="gt-txt"><b>สมุดคะแนน</b><span>กรอกคะแนน เช็คชื่อ คะแนนเสริม จัดกลุ่ม สุ่มชื่อ ซิงก์ Google Sheet</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#E0457F" href="exam.html" data-pose="search"><span class="gt-ghost"></span><span class="gt-txt"><b>สอบนอกตาราง</b><span>สุ่มข้อและตัวเลือก ล็อกหน้าจอ คุมสอบสด ตรวจคะแนนให้</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#7C5CFF" href="../score-book/" data-pose="score"><span class="gt-ghost"></span><span class="gt-txt"><b>สมุดคะแนน</b><span>กรอกคะแนน เช็คชื่อ คะแนนเสริม จัดกลุ่ม สุ่มชื่อ ซิงก์ Google Sheet</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#E0457F" href="exam.html" data-pose="exam"><span class="gt-ghost"></span><span class="gt-txt"><b>สอบนอกตาราง</b><span>สุ่มข้อและตัวเลือก ล็อกหน้าจอ คุมสอบสด ตรวจคะแนนให้</span></span><span class="gt-go">›</span></a>
     </div>
   </section>
 
   <section class="sec">
-    <h3><span class="dot" style="--tc:#FF5C8A"></span>🎮 สอนในห้องเรียน <small>เปิดบนจอโปรเจกเตอร์ นักเรียนเข้าร่วมด้วยมือถือ</small></h3>
+    <h3><span class="dot" style="--tc:#FF5C8A"></span>สอนในห้องเรียน <small>เปิดบนจอโปรเจกเตอร์ นักเรียนเข้าร่วมด้วยมือถือ</small></h3>
     <div class="tiles">
       <a class="gtile" style="--tc:#FF5C8A" href="host.html" data-pose="game"><span class="gt-ghost"></span><span class="gt-txt"><b>เกมคำถาม</b><span>สร้างชุดคำถาม เปิดห้องแข่งตอบเรียลไทม์</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#1FBF8F" href="live.html" data-pose="board"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดห้องเรียน</b><span>ตอบ ABCD ทั้งกลุ่ม (กลุ่มละ 1 เครื่องได้) คะแนนกลุ่ม กดแข่ง สุ่มตอบ ความคิดเห็นท้ายคาบ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#A66BFF" href="learn.html" data-pose="bell"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดจัดการเรียนรู้</b><span>ถาม–ตอบสดผ่าน QR · เลือกตอบ ความคิดเห็น เมฆคำ ให้คะแนน · ชื่อเล่นหรือไม่ระบุตัวตน</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#FF9F43" href="wheel.html" data-pose="game"><span class="gt-ghost"></span><span class="gt-txt"><b>วงล้อมหาสนุก</b><span>นักเรียนสแกนใส่ชื่อเล่น ชื่อเด้งเข้าวงล้อ · กดหมุนหาผู้โชคดี (รอบต่อไปหมุนกวน ๆ)</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#1FBF8F" href="live.html" data-pose="abcd"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดห้องเรียน</b><span>ตอบ ABCD ทั้งกลุ่ม (กลุ่มละ 1 เครื่องได้) คะแนนกลุ่ม กดแข่ง สุ่มตอบ ความคิดเห็นท้ายคาบ</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#A66BFF" href="learn.html" data-pose="chat"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดจัดการเรียนรู้</b><span>ถาม–ตอบสดผ่าน QR · เลือกตอบ ความคิดเห็น เมฆคำ ให้คะแนน · ชื่อเล่นหรือไม่ระบุตัวตน</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#FF9F43" href="wheel.html" data-pose="wheel"><span class="gt-ghost"></span><span class="gt-txt"><b>วงล้อมหาสนุก</b><span>นักเรียนสแกนใส่ชื่อเล่น ชื่อเด้งเข้าวงล้อ · กดหมุนหาผู้โชคดี (รอบต่อไปหมุนกวน ๆ)</span></span><span class="gt-go">›</span></a>
     </div>
   </section>
 
   <section class="sec">
-    <h3><span class="dot" style="--tc:#FF8A3D"></span>🪷 กิจกรรมพิเศษ <small>ร่วมกิจกรรมได้คะแนนพิเศษ</small></h3>
+    <h3><span class="dot" style="--tc:#FF8A3D"></span>กิจกรรมพิเศษ <small>ร่วมกิจกรรมได้คะแนนพิเศษ</small></h3>
     <div class="tiles tiles-2">
       <a class="gtile" style="--tc:#F27B2E" href="loy-host.html" data-pose="krathong"><span class="gt-ghost"></span><span class="gt-txt"><b>เปิดลอยกระทง (ครู)</b><span>จอแม่น้ำบนโปรเจกเตอร์ · กระทงทุกใบลอยสด · บันทึกคะแนนพิเศษ</span></span><span class="gt-go">›</span></a>
     </div>
   </section>
 
   <section class="sec fest-sec" id="festSec" hidden>
-    <details class="fest-box"><summary><span class="dot" style="--tc:#F27B2E"></span>🎨 ธีมทั้งเว็บ <small id="festNow"></small><small class="fest-tip">เฉพาะครูเปลี่ยนได้ · ทุกหน้าและมือถือนักเรียนเห็นเหมือนกัน</small></summary>
+    <details class="fest-box"><summary><span class="dot" style="--tc:#F27B2E"></span>ธีมทั้งเว็บ <small id="festNow"></small><small class="fest-tip">เฉพาะครูเปลี่ยนได้ · ทุกหน้าและมือถือนักเรียนเห็นเหมือนกัน</small></summary>
     <div class="fest-row" role="radiogroup" aria-label="ธีมทั้งเว็บ">
       <button type="button" class="fest-opt" data-fest="auto" role="radio"><b>📅 อัตโนมัติ</b><span>เปลี่ยนเองตามเทศกาล</span></button>
       <button type="button" class="fest-opt" data-fest="loykrathong" role="radio"><b>🪷 ลอยกระทง</b><span>พระจันทร์ โคมลอย กระทง</span></button>
@@ -96,14 +100,14 @@
     </details>
   </section>
 
-  <section class="sec">
+  <section class="sec stu">
     <h3><span class="dot" style="--tc:#FF9640"></span>สำหรับนักเรียน <small>ไม่ต้องล็อกอิน</small></h3>
     <div class="tiles">
       <a class="gtile" style="--tc:#FF9640" href="play.html" data-pose="target"><span class="gt-ghost"></span><span class="gt-txt"><b>เข้าร่วมเกม</b><span>ใส่ PIN จากจอครู แล้วแต่งตัวรอ</span></span><span class="gt-go">›</span></a>
       <a class="gtile" style="--tc:#3B9BFF" href="buzz.html" data-pose="bell"><span class="gt-ghost"></span><span class="gt-txt"><b>ห้องเรียนสด</b><span>เข้ากลุ่ม กดปุ่มแข่ง ส่งความคิดเห็น</span></span><span class="gt-go">›</span></a>
       <a class="gtile" style="--tc:#A66BFF" href="lq.html" data-pose="love"><span class="gt-ghost"></span><span class="gt-txt"><b>ร่วมตอบ</b><span>ใส่ PIN จากจอครู แล้วตอบทีละข้อ</span></span><span class="gt-go">›</span></a>
       <a class="gtile" style="--tc:#FF9F43" href="wq.html" data-pose="target"><span class="gt-ghost"></span><span class="gt-txt"><b>ลงชื่อในวงล้อ</b><span>ใส่ PIN จากจอครู แล้วใส่ชื่อเล่นเข้าวงล้อ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#E0457F" href="take.html" data-pose="book"><span class="gt-ghost"></span><span class="gt-txt"><b>ทำข้อสอบ</b><span>ใส่ PIN ห้องสอบจากครู</span></span><span class="gt-go">›</span></a>
+      <a class="gtile" style="--tc:#E0457F" href="take.html" data-pose="exam"><span class="gt-ghost"></span><span class="gt-txt"><b>ทำข้อสอบ</b><span>ใส่ PIN ห้องสอบจากครู</span></span><span class="gt-go">›</span></a>
       <a class="gtile" style="--tc:#A66BFF" href="../score-book/student.html" data-pose="search"><span class="gt-ghost"></span><span class="gt-txt"><b>ดูคะแนนของฉัน</b><span>พิมพ์เลขประจำตัว (เมื่อครูเปิดให้ดู)</span></span><span class="gt-go">›</span></a>
       <a class="gtile" style="--tc:#FF6FA0" href="loy.html" data-pose="krathong"><span class="gt-ghost"></span><span class="gt-txt"><b>ทำกระทงของฉัน</b><span>ตกแต่งกระทง อธิษฐาน ใส่เลขประจำตัว</span></span><span class="gt-go">›</span></a>
     </div>
@@ -113,7 +117,7 @@
 </main>
 
 <script type="module">
-import { ghost } from './js/ghost.js?v=20261125a';
+import { ghost } from './js/ghost.js?v=20261204c';
 import { connect, isTeacher } from './js/db.js';
 const $ = (s) => document.querySelector(s);
 
@@ -178,7 +182,7 @@ connect({ host: true }).then((DB) => DB.onUser((u) => {
   $('#inBtn')?.remove(); $('#outBtn')?.remove();
   if (isTeacher(u)) {
     txt.textContent = '✅ ' + u.email;
-    $('#hello').textContent = 'สวัสดีครับคุณครู วันนี้สอนอะไรดี?';
+    $('#hello').innerHTML = 'สวัสดีครับคุณครู<br>วันนี้<em>สอนอะไรดี?</em>';
     setupFest(DB);
     const b = document.createElement('button'); b.id = 'outBtn'; b.className = 'btn ghost sm'; b.textContent = 'ออกจากระบบ'; b.onclick = () => DB.signOut(); acct.append(b);
   } else {

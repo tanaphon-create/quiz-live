@@ -1,6 +1,6 @@
 import { connect, TS, isTeacher } from './db.js';
 import { renderAvatar } from './avatar.js?v=20261129a';
-import { ghost } from './ghost.js?v=20261126a';
+import { ghost } from './ghost.js?v=20261204c';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
 import { $, $$, esc, wait, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';

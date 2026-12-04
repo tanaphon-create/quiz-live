@@ -1,0 +1,271 @@
+/* ═══════════════════════════════════════════════════════════
+   Ghost Class — แบรนด์ "คืนผีเรืองแสง"
+   ท้องฟ้ากลางคืนเป็นหัวเว็บ (ผีน้อยเรืองแสงเป็นพระเอกจุดเดียว)
+   ส่วนทำงานเป็นพื้นสว่าง อ่านง่ายบนโปรเจกเตอร์
+   ทุกค่าสี/ระยะ/มุม/จังหวะ มาจาก token ชุดนี้เท่านั้น
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  /* สี */
+  --gc-night: #1B1840;      /* หัวเว็บ ท้องฟ้ากลางคืน */
+  --gc-night-2: #2A2560;    /* ไล่ลงด้านล่างของท้องฟ้า */
+  --gc-paper: #F6F5FB;      /* พื้นส่วนทำงาน */
+  --gc-card: #FFFFFF;
+  --gc-line: #E6E3F3;
+  --gc-text: #1F1B3D;       /* ตัวอักษรหลัก (13.9:1 บนกระดาษ) */
+  --gc-text-2: #5B5683;     /* ตัวอักษรรอง (6.4:1) */
+  --gc-glow: #FFD45C;       /* สีเน้นเดียว: แสงผี / ปุ่มหลัก */
+  --gc-glow-ink: #2A2000;   /* ตัวอักษรบนปุ่มเรืองแสง */
+  --gc-violet: #7C5CFF;     /* ลิงก์ / แบรนด์บนพื้นสว่าง */
+  --gc-pink: #FF7EB6;       /* สีหมวดรอง (ใช้กับจุด/ไอคอนเท่านั้น) */
+  /* ตัวอักษร */
+  --gc-f-brand: 'Fredoka', 'Mitr', sans-serif;
+  --gc-f-head: 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif;
+  --gc-f-body: 'IBM Plex Sans Thai Looped', 'Noto Sans Thai Looped', 'Noto Sans Thai', system-ui, sans-serif;
+  /* ระยะ (ทวีคูณ 4) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  /* มุม / เงา / จังหวะ */
+  --r-lg: 22px; --r-md: 14px; --r-pill: 999px;
+  --sh-1: 0 1px 2px rgba(31, 27, 61, .06), 0 8px 24px -12px rgba(31, 27, 61, .18);
+  --sh-2: 0 2px 4px rgba(31, 27, 61, .06), 0 18px 36px -16px rgba(31, 27, 61, .30);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --t: 200ms;
+}
+
+/* ───────── ท้องฟ้ากลางคืน (ใช้ซ้ำได้ทุกหน้า: class="gc-sky") ───────── */
+.gc-sky {
+  position: relative; isolation: isolate; color: #fff;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 22%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 28% 68%, #ffffffcc 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 46% 18%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 63% 52%, #ffffffaa 60%, transparent 61%),
+    radial-gradient(1.6px 1.6px at 78% 28%, #FFE9A8 60%, transparent 61%),
+    radial-gradient(1px 1px at 88% 74%, #ffffffcc 60%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 7% 82%, #ffffff99 60%, transparent 61%),
+    radial-gradient(80% 120% at 85% 0%, #3B2F86 0%, transparent 60%),
+    linear-gradient(180deg, var(--gc-night) 0%, var(--gc-night-2) 100%);
+}
+.gc-sky::after { /* ดาวกะพริบชั้นที่สอง — ขยับแค่ opacity */
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(1.4px 1.4px at 36% 40%, #fff 60%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 70% 12%, #fff 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 92% 46%, #FFE9A8 60%, transparent 61%),
+    radial-gradient(1px 1px at 18% 52%, #fff 60%, transparent 61%);
+  animation: gc-twinkle 3.6s ease-in-out infinite alternate;
+}
+@keyframes gc-twinkle { from { opacity: .25 } to { opacity: 1 } }
+
+/* ผีเรืองแสง: แสงนวลรอบตัว (พระเอกของแบรนด์) */
+.gc-glow { position: relative; }
+.gc-glow::before {
+  content: ''; position: absolute; inset: -18%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, #FFD45C66, #FF7EB633 55%, transparent 75%);
+  animation: gc-breathe 4s ease-in-out infinite;
+}
+.gc-glow svg.ghost { filter: drop-shadow(0 0 14px #FFE7A0aa) drop-shadow(0 0 2px #fff); }
+@keyframes gc-breathe { 0%, 100% { transform: scale(.94); opacity: .75 } 50% { transform: scale(1.04); opacity: 1 } }
+
+/* โลโก้ตัวอักษร */
+.gc-word { font: 600 24px/1 var(--gc-f-brand); letter-spacing: .3px; white-space: nowrap; }
+.gc-sky .gc-word { color: #fff; } .gc-sky .gc-word b { color: var(--gc-glow); font-weight: 600; }
+.gc-word b { color: var(--gc-violet); font-weight: 600; }
+
+/* ปุ่ม */
+.gc-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s5); border: 0; border-radius: var(--r-pill);
+  font: 500 15px var(--gc-f-body); cursor: pointer; text-decoration: none; transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease), background var(--t); }
+.gc-btn.glow { background: var(--gc-glow); color: var(--gc-glow-ink); box-shadow: 0 0 0 0 #FFD45C00, 0 6px 18px -6px #FFD45Caa; }
+.gc-btn.glow:hover { transform: translateY(-1px); box-shadow: 0 0 0 6px #FFD45C33, 0 10px 24px -8px #FFD45Ccc; }
+.gc-btn.on-sky { background: #ffffff1a; color: #fff; box-shadow: inset 0 0 0 1px #ffffff33; }
+.gc-btn.on-sky:hover { background: #ffffff2a; }
+.gc-btn:focus-visible, .gtile:focus-visible { outline: 3px solid var(--gc-glow); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-sky::after, .gc-glow::before { animation: none; }
+}
+
+/* ═════════════ หน้าหลัก (index.html) ═════════════ */
+body.gc-body { background: var(--gc-paper); color: var(--gc-text); font-family: var(--gc-f-body); }
+body.gc-body .gc-sky-band { padding: calc(var(--s4) + env(safe-area-inset-top)) var(--s4) var(--s7); border-radius: 0 0 36px 36px; }
+.gc-sky-in { max-width: 1120px; margin: 0 auto; }
+body.gc-body .gc-head { position: relative; z-index: 2; }
+body.gc-body .gc-logo { color: #fff; gap: var(--s2); }
+body.gc-body .gc-logo img { width: 40px; height: 40px; filter: drop-shadow(0 0 8px #FFE7A0aa); }
+body.gc-body .gc-logo span { font: 600 24px var(--gc-f-brand); }
+body.gc-body .gc-logo b { color: var(--gc-glow); }
+body.gc-body .acct .pill { background: #ffffff14; color: #ECE9FF; box-shadow: inset 0 0 0 1px #ffffff26; }
+body.gc-body .acct .btn { background: #ffffff1a; color: #fff; border: 0; box-shadow: inset 0 0 0 1px #ffffff33; border-radius: var(--r-pill); }
+body.gc-body .acct #inBtn { background: var(--gc-glow); color: var(--gc-glow-ink); box-shadow: none; }
+
+body.gc-body .gc-hero { margin: var(--s5) 0 0; padding: var(--s4) 0 0; border-radius: 0; background: none; box-shadow: none; color: #fff; overflow: visible; gap: var(--s6); }
+body.gc-body .gc-hero::before, body.gc-body .gc-hero::after { content: none; }
+body.gc-body .hero-tag { background: #ffffff14; color: #ECE9FF; box-shadow: inset 0 0 0 1px #ffffff22; padding: var(--s1) var(--s3); font-size: 13px; }
+body.gc-body .gc-hero h2 { font: 500 clamp(28px, 4.6vw, 44px)/1.3 var(--gc-f-head); margin: var(--s3) 0 var(--s2); text-shadow: none; }
+body.gc-body .gc-hero h2 em { font-style: normal; color: var(--gc-glow); }
+body.gc-body .gc-hero p { color: #CFCBEF; opacity: 1; font-size: 16px; line-height: 1.7; max-width: 540px; }
+body.gc-body .hero-ghost { width: 168px; height: 168px; filter: none; }
+
+body.gc-body .gc-hub { padding-top: 0; }
+body.gc-body .gc-hub > .sec:first-of-type { margin-top: calc(-1 * var(--s6)); position: relative; z-index: 3; }
+body.gc-body .sec { margin-top: var(--s6); }
+body.gc-body .sec h3, body.gc-body .fest-box > summary { font: 500 19px/1.4 var(--gc-f-head); color: var(--gc-text); margin-bottom: var(--s3); }
+body.gc-body .sec h3 small, body.gc-body .fest-box > summary small { font: 400 13px/1.5 var(--gc-f-body); color: var(--gc-text-2); }
+body.gc-body .dot { width: 10px; height: 10px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 18%, transparent); }
+
+/* การ์ดเครื่องมือ */
+body.gc-body .tiles { gap: var(--s3); }
+body.gc-body .gtile { min-height: 96px; padding: var(--s4); gap: var(--s4); border-radius: var(--r-lg); border: 1px solid var(--gc-line); background: var(--gc-card);
+  box-shadow: var(--sh-1); transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease), border-color var(--t); }
+body.gc-body .gtile::before { content: none; }
+body.gc-body .gtile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--tc) 45%, var(--gc-line)); box-shadow: var(--sh-2), 0 0 0 4px color-mix(in srgb, var(--tc) 12%, transparent); }
+body.gc-body .gtile:active { transform: translateY(0); box-shadow: var(--sh-1); }
+body.gc-body .gt-ghost { width: 64px; height: 64px; border-radius: 18px; padding: 4px; background: color-mix(in srgb, var(--tc) 12%, #fff); }
+body.gc-body .gtile:hover .gt-ghost { transform: translateY(-2px) rotate(-4deg); }
+body.gc-body .gt-txt b { font: 500 18px/1.4 var(--gc-f-head); color: var(--gc-text); }
+body.gc-body .gt-txt span { font: 400 13.5px/1.6 var(--gc-f-body); color: var(--gc-text-2); }
+body.gc-body .gt-go { width: 32px; height: 32px; font-size: 18px; background: color-mix(in srgb, var(--tc) 14%, #fff); color: color-mix(in srgb, var(--tc) 80%, #000); }
+body.gc-body .gtile:hover .gt-go { background: var(--tc); color: #fff; }
+/* การ์ดใหญ่ของงานประจำ */
+body.gc-body .tiles-2 .gtile { min-height: 120px; }
+body.gc-body .tiles-2 .gt-ghost { width: 80px; height: 80px; }
+/* ส่วนนักเรียน: เป็นป้ายกดเล็กลง ไม่แย่งความสนใจจากเครื่องมือครู */
+body.gc-body .sec.stu .tiles { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+body.gc-body .sec.stu .gtile { min-height: 0; padding: var(--s3); box-shadow: none; }
+body.gc-body .sec.stu .gt-ghost { width: 44px; height: 44px; border-radius: 14px; }
+body.gc-body .sec.stu .gt-txt b { font-size: 16px; }
+body.gc-body .sec.stu .gt-txt span { font-size: 12.5px; }
+body.gc-body .sec.stu .gt-go { display: none; }
+
+/* ธีม (พับเก็บ) */
+body.gc-body .fest-box { background: var(--gc-card); border: 1px solid var(--gc-line); border-radius: var(--r-lg); padding: var(--s3) var(--s4); }
+body.gc-body .fest-box > summary { margin: 0; padding: var(--s1) 0; }
+body.gc-body .fest-box[open] > summary { margin-bottom: var(--s3); }
+body.gc-body .fest-box > summary #festNow { color: var(--gc-violet); font-weight: 500; }
+
+body.gc-body .gc-foot { color: var(--gc-text-2); margin-top: var(--s7); }
+
+/* INTRO: เปิดเว็บด้วยท้องฟ้ากลางคืน */
+body.gc-body .gc-intro { background: radial-gradient(90% 70% at 50% 30%, #3B2F86 0%, var(--gc-night-2) 45%, var(--gc-night) 100%); color: #fff; }
+body.gc-body .gc-intro .fog { opacity: .18; }
+body.gc-body .in-title span { color: #fff; text-shadow: 0 0 18px #ffffff55; }
+body.gc-body .in-title span:nth-child(n+7) { color: var(--gc-glow); text-shadow: 0 0 22px #FFD45C88; }
+body.gc-body .in-sub { color: #CFCBEF; }
+body.gc-body .in-go { background: var(--gc-glow); color: var(--gc-glow-ink); box-shadow: 0 0 0 8px #FFD45C22, 0 10px 30px -6px #FFD45Caa; }
+body.gc-body .in-go:active { transform: translateY(2px); box-shadow: 0 0 0 4px #FFD45C22; }
+body.gc-body .in-skip { background: #ffffff1a; color: #ECE9FF; }
+body.gc-body .in-ghost svg.ghost { filter: drop-shadow(0 0 20px #FFE7A0aa); }
+
+@media (max-width: 640px) {
+  body.gc-body .gc-sky-band { padding-bottom: var(--s7); border-radius: 0 0 28px 28px; }
+  body.gc-body .hero-ghost { width: 104px; height: 104px; }
+  body.gc-body .gc-hero { gap: var(--s3); }
+  body.gc-body .gc-hero h2 { font-size: 26px; }
+  body.gc-body .sec.stu .tiles { grid-template-columns: 1fr 1fr; }
+}
+
+.gc-body:not(.hub-in) .gc-sky-band .gc-hero, .gc-body:not(.hub-in) .gc-sky-band .gc-head { opacity: 0; }
+.gc-body.hub-in .gc-sky-band .gc-head, .gc-body.hub-in .gc-sky-band .gc-hero { animation: fade-up .5s var(--ease) both; }
+.gc-body.hub-in .gc-sky-band .gc-hero { animation-delay: .06s; }
+/* หัวข้อกลุ่มแรกอยู่บนท้องฟ้า การ์ดลอยคร่อมขอบฟ้า */
+body.gc-body .gc-sky-band { padding-bottom: 88px; }
+body.gc-body .gc-hub > .sec:first-of-type { margin-top: -76px; }
+body.gc-body .gc-hub > .sec:first-of-type h3 { color: #fff; }
+body.gc-body .gc-hub > .sec:first-of-type h3 small { color: #CFCBEF; }
+@media (max-width: 640px) { body.gc-body .gc-sky-band { padding-bottom: 88px; } }
+/* มือถือ: การ์ดเป็นแถวแนวนอน (ผีซ้าย ข้อความขวา) อ่านเร็วและไม่ยาวเกิน */
+@media (max-width: 640px) {
+  body.gc-body .tiles, body.gc-body .tiles.tiles-2 { grid-template-columns: 1fr; }
+  body.gc-body .gtile, body.gc-body .gtile.wide { flex-direction: row; align-items: center; min-height: 0; padding: var(--s3) var(--s4) var(--s3) var(--s3); }
+  body.gc-body .gt-ghost, body.gc-body .tiles-2 .gt-ghost, body.gc-body .gtile.wide .gt-ghost { width: 56px; height: 56px; }
+  body.gc-body .gt-go, body.gc-body .gtile.wide .gt-go { position: static; }
+  body.gc-body .sec.stu .tiles { grid-template-columns: 1fr 1fr; }
+  body.gc-body .sec.stu .gtile { flex-direction: column; align-items: flex-start; gap: var(--s2); }
+  body.gc-body .acct:has(#inBtn) .pill { display: none; }
+}
+@media (max-width: 640px) {
+  body.gc-body .tiles:has(> .gtile:nth-child(4):last-child) { grid-template-columns: 1fr; }
+  body.gc-body .tiles:has(> .gtile:nth-child(4):last-child) > .gtile.wide { flex-direction: row; align-items: center; }
+}
+@media (max-width: 640px) { body.gc-body .gc-head { flex-wrap: nowrap; } body.gc-body .gc-logo span { font-size: 21px; } }
+
+/* ───────── ไอคอนเครื่องมือ: ผีน้อยโผล่หัวออกจากป้ายสีหวาน ───────── */
+body.gc-body .gt-ghost { padding: 0; overflow: visible; border-radius: 24px;
+  background:
+    radial-gradient(circle at 26% 22%, #ffffffcc 0 9%, transparent 10%),
+    linear-gradient(155deg, color-mix(in srgb, var(--tc) 16%, #fff) 0%, color-mix(in srgb, var(--tc) 34%, #fff) 100%);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--tc) 22%, transparent), 0 6px 14px -8px color-mix(in srgb, var(--tc) 70%, transparent); }
+body.gc-body .gt-ghost svg.ghost { transform: translateY(-9px) scale(1.16); transition: transform 320ms cubic-bezier(.34, 1.6, .5, 1); }
+body.gc-body .gt-ghost .gh-shadow { display: none; }
+body.gc-body .gtile:hover .gt-ghost { transform: rotate(-3deg); }
+body.gc-body .gtile:hover .gt-ghost svg.ghost { transform: translateY(-15px) scale(1.22) rotate(-4deg); }
+body.gc-body .gtile:hover .gt-ghost .gh-body { animation-duration: 1.1s; }
+/* ดาววิบวับมุมป้าย ตอนชี้ */
+body.gc-body .gt-ghost::after { content: ''; position: absolute; right: -4px; top: -4px; width: 14px; height: 14px; opacity: 0; transform: scale(.4) rotate(-30deg);
+  background: var(--gc-glow); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); transition: opacity var(--t), transform 320ms cubic-bezier(.34, 1.6, .5, 1); }
+body.gc-body .gtile:hover .gt-ghost::after { opacity: 1; transform: scale(1) rotate(0); }
+@media (prefers-reduced-motion: reduce) { body.gc-body .gt-ghost svg.ghost, body.gc-body .gt-ghost::after { transition: none; } }
+
+/* ═════════════ ทุกหน้าเครื่องมือ (ครู + นักเรียน) ═════════════
+   หัวหน้าเป็นแถบท้องฟ้ากลางคืน · พื้นทำงานสว่าง · หัวข้อ Mitr · การ์ดขาวมุมมน */
+body.sky:not(.gc-body), body.loy-student {
+  --bg: var(--gc-paper); --ink: var(--gc-text); --ink2: var(--gc-text-2); --line: var(--gc-line);
+  --accent: var(--gc-violet); --hi: #E0457F; --butter: var(--gc-glow);
+  --shadow: var(--sh-1); --shadow-sm: 0 1px 2px rgba(31, 27, 61, .06), 0 4px 12px -6px rgba(31, 27, 61, .16);
+  background-color: var(--gc-paper);
+}
+body.sky:not(.gc-body)::before { opacity: .55; }
+body.sky:not(.gc-body)::after { opacity: .18; }
+
+/* แถบหัว */
+body:not(.gc-body) .topbar {
+  color: #fff; border-bottom: 0; border-radius: 0 0 22px 22px; box-shadow: 0 10px 30px -18px rgba(27, 24, 64, .8);
+  background:
+    radial-gradient(1.2px 1.2px at 14% 30%, #fff 60%, transparent 61%),
+    radial-gradient(1px 1px at 38% 70%, #ffffffbb 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 61% 22%, #FFE9A8 60%, transparent 61%),
+    radial-gradient(1px 1px at 84% 64%, #ffffffbb 60%, transparent 61%),
+    linear-gradient(160deg, var(--gc-night) 0%, var(--gc-night-2) 100%);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+body:not(.gc-body) .topbar .brand > span, body:not(.gc-body) .topbar .logo .brand > span { color: #fff; font-family: var(--gc-f-brand); }
+body:not(.gc-body) .topbar .brand b { color: var(--gc-glow); }
+body:not(.gc-body) .topbar .brand small { color: #CFCBEF; }
+body:not(.gc-body) .topbar .logo .mark { filter: drop-shadow(0 0 8px #FFE7A0aa); }
+body:not(.gc-body) .topbar .pill { background: #ffffff14; border-color: #ffffff26; color: #ECE9FF; box-shadow: none; backdrop-filter: none; }
+body:not(.gc-body) .topbar .pill b { color: var(--gc-glow); }
+body:not(.gc-body) .topbar .btn.light, body:not(.gc-body) .topbar .btn.ghost { --b: #ffffff1a; --bd: #00000033; color: #fff; border-color: #ffffff33; box-shadow: 0 2px 0 #0000002a; backdrop-filter: none; }
+body:not(.gc-body) .topbar .btn.light, body:not(.gc-body) .topbar .btn.ghost { background: #ffffff1c; }
+body:not(.gc-body) .topbar .btn.light:hover, body:not(.gc-body) .topbar .btn.ghost:hover { --b: #ffffff2a; background: #ffffff30; }
+body:not(.gc-body) .topbar { flex-wrap: wrap; row-gap: 8px; }
+body:not(.gc-body) .topbar .brand, body:not(.gc-body) .topbar .brand small, body:not(.gc-body) .topbar .btn, body:not(.gc-body) .topbar .pill { white-space: nowrap; }
+body:not(.gc-body) .topbar .muted, body:not(.gc-body) .topbar small { color: #CFCBEF; }
+body:not(.gc-body) .topbar a:not(.btn):not(.gcn-btn) { color: #fff; }
+body:not(.gc-body) .topbar .gcn-btn { background: #ffffff; }
+body.flash-ok .topbar, body.flash-bad .topbar { background: transparent; box-shadow: none; }
+
+/* หน้าเข้าสู่ระบบ / หน้าแรกของเครื่องมือ: ท้องฟ้ากลางคืนเต็มจอ ผีเรืองแสง */
+body:not(.gc-body) #scr-login.screen.on {
+  color: #fff;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 22%, #fff 60%, transparent 61%), radial-gradient(1px 1px at 28% 68%, #ffffffcc 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 46% 12%, #fff 60%, transparent 61%), radial-gradient(1.6px 1.6px at 78% 28%, #FFE9A8 60%, transparent 61%),
+    radial-gradient(1px 1px at 88% 74%, #ffffffcc 60%, transparent 61%), radial-gradient(70% 60% at 50% 20%, #3B2F86 0%, transparent 70%),
+    linear-gradient(180deg, var(--gc-night) 0%, var(--gc-night-2) 100%);
+}
+body:not(.gc-body) #scr-login .brand > span { color: #fff; font-family: var(--gc-f-brand); }
+body:not(.gc-body) #scr-login .brand b { color: var(--gc-glow); }
+body:not(.gc-body) #scr-login .brand small { color: #CFCBEF; }
+body:not(.gc-body) #scr-login .logo .mark { filter: drop-shadow(0 0 16px #FFE7A0cc); }
+body:not(.gc-body) #scr-login .small-link, body:not(.gc-body) #scr-login > * > a.muted { color: #CFCBEF; }
+body:not(.gc-body) #scr-login .login-card { border: 0; box-shadow: 0 24px 60px -24px #000a; }
+
+/* หัวข้อ / การ์ด / ปุ่ม */
+body:not(.gc-body) :is(h1, h2, h3):not(.in-title) { font-family: var(--gc-f-head); font-weight: 500; letter-spacing: 0; }
+body:not(.gc-body) .card, body:not(.gc-body) .login-card, body:not(.gc-body) .setup-card { border-radius: var(--r-lg); border: 1px solid var(--gc-line); box-shadow: var(--sh-1); }
+body:not(.gc-body) .btn { --b: var(--gc-violet); --bd: #5236D9; font-family: var(--gc-f-body); }
+body:not(.gc-body) .btn.gold { --b: var(--gc-glow); --bd: #E0AE1F; color: var(--gc-glow-ink); }
+body:not(.gc-body) .btn.light { --b: #fff; --bd: #DCD7F0; color: var(--gc-text); }
+body:not(.gc-body) .btn:focus-visible, body:not(.gc-body) .input:focus-visible { outline: 3px solid var(--gc-glow); outline-offset: 2px; }
+body:not(.gc-body) .input { border-radius: var(--r-md); }
+body:not(.gc-body) .input:focus { border-color: var(--gc-violet); box-shadow: 0 0 0 4px #7C5CFF22; }
+body:not(.gc-body) .room-title { text-shadow: none; font-family: var(--gc-f-head); color: var(--gc-violet); }

@@ -26,6 +26,12 @@ const POSES = {
   sleepy:  { arms: [DOWN_L, DOWN_R], eyes: 'sleep', mouth: 'small', fx: 'zzz' },
   love:    { arms: [{ to: [78, 132], front: true }, { to: [122, 132], front: true }], eyes: 'heart', mouth: 'smile', prop: 'heart', fx: 'hearts' },
   peek:    { arms: [{ to: [74, 146], front: true }, { to: [126, 146], front: true }], eyes: 'open', mouth: 'small' },
+  // ไอคอนเครื่องมือ (หน้าหลัก/เมนู): แต่ละเครื่องมือถือของประจำตัว
+  exam:    { arms: [{ to: [64, 142], front: true }, { to: [136, 142], front: true }], eyes: 'open', mouth: 'smile', prop: 'paper', fx: 'sparkle' },
+  abcd:    { arms: [DOWN_L, { to: [166, 76] }], eyes: 'happy', mouth: 'open', prop: 'cardA' },
+  chat:    { arms: [DOWN_L, { to: [172, 70], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', fx: 'bubble' },
+  wheel:   { arms: [DOWN_L, { to: [146, 144], front: true }], eyes: 'star', mouth: 'open', prop: 'wheel' },
+  score:   { arms: [{ to: [66, 140], front: true }, { to: [134, 140], front: true }], eyes: 'happy', mouth: 'smile', prop: 'notebook', fx: 'sparkle' },
   // ใหม่: ใช้กับธีมทั้งเว็บ
   krathong:{ arms: [{ to: [56, 168], front: true }, { to: [144, 168], front: true }], eyes: 'happy', mouth: 'smile', prop: 'krathong' },
   summer:  { arms: [DOWN_L, { to: [160, 92] }], eyes: 'open', mouth: 'open', acc: 'shades', prop: 'icecream', fx: 'sun' },
@@ -105,6 +111,19 @@ function prop(kind) {
     case 'pad': return `<g transform="translate(100 146)"><rect x="-44" y="-15" width="88" height="36" rx="18" fill="#FF5C8A" stroke="${INK}" stroke-width="4"/><path d="M-26 3 h12 M-20 -3 v12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="-1" r="4.5" fill="#FFE27A"/><circle cx="26" cy="7" r="4.5" fill="#7CE0B8"/></g>`;
     case 'board': return `<g><path d="M166 84 L166 46" stroke="#B07A4A" stroke-width="5" stroke-linecap="round"/><g transform="translate(166 26) rotate(6)"><rect x="-30" y="-22" width="60" height="42" rx="9" fill="#fff" stroke="${INK}" stroke-width="4"/><polygon points="${starPts(0, -1, 11)}" fill="#FFC23D"/></g></g>`;
     case 'buzzer': return `<g transform="translate(152 170)"><ellipse cx="0" cy="10" rx="32" ry="10" fill="#C9BDFF" stroke="${INK}" stroke-width="4"/><path d="M-24 8 Q-24 -16 0 -16 Q24 -16 24 8 Z" fill="#FF5C8A" stroke="${INK}" stroke-width="4"/><ellipse cx="-9" cy="-7" rx="6" ry="3" fill="#fff" opacity=".6"/></g>`;
+    case 'paper': return `<g transform="translate(100 146) rotate(-6)"><rect x="-34" y="-30" width="68" height="56" rx="7" fill="#fff" stroke="${INK}" stroke-width="4"/>
+      <path d="M-24 -16 h26 M-24 -4 h34 M-24 8 h22" stroke="#C9BDFF" stroke-width="4" stroke-linecap="round"/>
+      <path d="M10 2 l6 7 l12 -16" stroke="#2EC4A0" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="22" y="-12" font-family="Fredoka, sans-serif" font-weight="700" font-size="15" fill="#FF5C8A" text-anchor="middle">A+</text></g>
+      <g transform="translate(150 124) rotate(38)"><rect x="-5" y="-30" width="10" height="44" rx="3" fill="#FFC83D" stroke="${INK}" stroke-width="3"/><path d="M-5 14 L0 24 L5 14 Z" fill="#F6D7B0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="-5" y="-34" width="10" height="7" rx="2" fill="#FF8FB1" stroke="${INK}" stroke-width="3"/></g>`;
+    case 'notebook': return `<g transform="translate(100 146)"><rect x="-40" y="-22" width="80" height="46" rx="8" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
+      <rect x="-32" y="-15" width="64" height="32" rx="4" fill="#fff"/>${[-20, -8, 4, 16, 28].map((x, i) => `<rect x="${x - 4}" y="${8 - [10, 16, 12, 22, 18][i]}" width="8" height="${[10, 16, 12, 22, 18][i]}" rx="2" fill="${['#FF8FB1', '#FFC83D', '#6FD8C0', '#7C5CFF', '#FF8FB1'][i]}"/>`).join('')}
+      ${[-30, -18, -6, 6, 18, 30].map((x) => `<circle cx="${x}" cy="-22" r="3.5" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`).join('')}</g>`;
+    case 'cardA': return `<g><path d="M166 84 L166 50" stroke="#B07A4A" stroke-width="5" stroke-linecap="round"/><g transform="translate(166 28) rotate(8)"><rect x="-26" y="-26" width="52" height="50" rx="12" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
+      <text x="0" y="13" font-family="Fredoka, sans-serif" font-weight="700" font-size="36" fill="#fff" text-anchor="middle">A</text></g></g>`;
+    case 'wheel': return `<g transform="translate(160 136)"><circle r="30" fill="#fff" stroke="${INK}" stroke-width="4"/>
+      ${['#FF8FB1', '#FFC83D', '#6FD8C0', '#7C5CFF', '#FF9640', '#4FB3FF'].map((c, i) => { const a1 = (i * 60 - 90) * Math.PI / 180, a2 = ((i + 1) * 60 - 90) * Math.PI / 180; return `<path d="M0 0 L${(26 * Math.cos(a1)).toFixed(1)} ${(26 * Math.sin(a1)).toFixed(1)} A26 26 0 0 1 ${(26 * Math.cos(a2)).toFixed(1)} ${(26 * Math.sin(a2)).toFixed(1)} Z" fill="${c}"/>`; }).join('')}
+      <circle r="7" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M0 -38 L-7 -28 L7 -28 Z" fill="#FF5C8A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
     case 'flag': return `<g><path d="M166 98 L166 16" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/><path d="M168 18 L198 28 L168 40 Z" fill="#FF9640" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/></g>`;
     case 'glass': return `<g><path d="M150 134 L162 112" stroke="#B07A4A" stroke-width="7" stroke-linecap="round"/><circle cx="170" cy="96" r="19" fill="#DDF0FF" fill-opacity=".85" stroke="${INK}" stroke-width="5"/><ellipse cx="163" cy="89" rx="6" ry="4" fill="#fff"/></g>`;
     case 'heart': return `<path transform="translate(100 140) scale(3.6)" d="${HEART}" fill="#FF6B95" stroke="${INK}" stroke-width="1.1"/>`;
@@ -125,6 +144,8 @@ function prop(kind) {
 function fx(kind) {
   switch (kind) {
     case 'sparkle': return `<g class="gh-fx"><polygon points="${starPts(26, 34, 9)}" fill="#FFC23D"/><polygon points="${starPts(176, 30, 7)}" fill="#FF8FB1"/><polygon points="${starPts(184, 116, 6)}" fill="#8B6CFF"/></g>`;
+    case 'bubble': return `<g class="gh-fx"><path d="M128 18 h52 a12 12 0 0 1 12 12 v22 a12 12 0 0 1 -12 12 h-30 l-12 12 v-12 h-10 a12 12 0 0 1 -12 -12 v-22 a12 12 0 0 1 12 -12 Z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="142" cy="41" r="5" fill="#FF8FB1"/><circle cx="158" cy="41" r="5" fill="#FFC83D"/><circle cx="174" cy="41" r="5" fill="#6FD8C0"/></g>`;
     case 'zzz': return `<g class="gh-fx" fill="${INK}" font-family="sans-serif" font-weight="800"><text x="140" y="44" font-size="22">z</text><text x="156" y="28" font-size="15">z</text></g>`;
     case 'hearts': return `<g class="gh-fx"><path transform="translate(34 44) scale(1.4)" d="${HEART}" fill="#FF5C8A"/><path transform="translate(168 40)" d="${HEART}" fill="#FF8FB1"/></g>`;
     case 'sun': return `<g class="gh-fx"><circle cx="28" cy="30" r="13" fill="#FFC23D"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M28 30 m0 -18 v-7" stroke="#FFC23D" stroke-width="4" stroke-linecap="round" transform="rotate(${a} 28 30)"/>`).join('')}</g>`;
