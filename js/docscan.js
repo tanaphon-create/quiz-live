@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-const S = { pages: [], cur: -1, from: 'scr-cam', auto: ls('ds.auto', '1') === '1', filter: ls('ds.filter', 'auto'), pdf: ls('ds.pdf', 'a4'), saved: true };
+const S = { pages: [], cur: -1, from: 'scr-cam', auto: false, filter: ls('ds.filter', 'auto'), pdf: ls('ds.pdf', 'a4'), saved: true };
 let CV = null;
 const MAX_SRC = 3200, MAX_OUT = 2400;
 
@@ -201,7 +201,7 @@ function drawOverlay() {
   else TR.disp = null;
   if (!TR.disp) return;
   const r = vidRect(), P = TR.disp.map((p) => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h }));
-  const ready = TR.stable >= NEED && !TR.block, col = ready ? '#2EE59D' : '#FFD45C';
+  const ready = TR.stable >= NEED, col = ready ? '#2EE59D' : '#FFD45C';
   g.beginPath(); g.rect(0, 0, cw, ch); P.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath();
   g.fillStyle = 'rgba(10,8,30,.42)'; g.fill('evenodd');
   g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath();
@@ -213,11 +213,10 @@ let msgLast = '';
 function say(t, cls = '') { const m = $('camMsg'); if (t !== msgLast) { m.textContent = t; msgLast = t; } m.className = 'cam-msg' + (cls ? ' ' + cls : ''); }
 function uiTick() {
   const sh = $('shutter'), prog = $('shProg');
-  const ready = TR.q && TR.stable >= NEED && !TR.block;
+  const ready = TR.q && TR.stable >= NEED;
   sh.classList.toggle('ready', !!ready);
   prog.style.strokeDasharray = `${S.auto && TR.q && !TR.block ? Math.min(100, (TR.stable / (NEED + 3)) * 100) : 0} 100`;
   if (!CV) say('⏳ กำลังโหลดตัวจับกรอบ…');
-  else if (TR.block) say('✅ เก็บแล้ว · วางแผ่นถัดไปได้เลย', 'ok');
   else if (!TR.q) say('📄 หันกล้องให้เห็นกระดาษครบ 4 มุม');
   else if (!ready) say('✋ ถือนิ่ง ๆ แป๊บนึง…', 'warn');
   else say(S.auto ? '📸 กำลังถ่าย…' : '👍 พอดีแล้ว กดถ่ายได้เลย', 'ok');
@@ -254,7 +253,7 @@ async function startCam() {
     else camOff('เปิดกล้องไม่ได้', 'ปิดแอปอื่นที่ใช้กล้องอยู่ แล้วลองใหม่ — หรือเลือกรูปจากเครื่องแทน');
   }
 }
-function stopCam() { loopOn = false; if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; } TR.q = TR.disp = TR.cand = null; TR.stable = 0; }
+function stopCam() { TR.block = null; loopOn = false; if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; } TR.q = TR.disp = TR.cand = null; TR.stable = 0; }
 function camOff(t, p) { $('camOffT').textContent = t; $('camOffP').textContent = p; $('camOff').hidden = false; say(''); $('camMsg').className = 'cam-msg'; }
 
 async function capture(auto = false) {
@@ -271,11 +270,9 @@ async function capture(auto = false) {
   if (r && (!q || qDist(r, q) < 0.08)) q = r;
   const hi = await photo(q);                         // มือถือที่รองรับ: ใช้ภาพถ่ายเต็มความละเอียดเซนเซอร์
   if (hi) { c = hi.c; q = hi.q; }
-  const page = addPage(c, q);
-  TR.block = TR.q ? TR.q.map((p) => ({ ...p })) : null; TR.stable = 0;
-  capturing = false;
-  if (!q) { toast('ไม่เจอกรอบกระดาษ — ลากมุมให้ตรงเองได้เลย'); openEdit(S.pages.indexOf(page), 'scr-cam'); return; }
-  toast(`📄 เก็บหน้า ${S.pages.length} แล้ว${auto ? ' (ถ่ายอัตโนมัติ)' : ''} · แตะรูปมุมขวาล่างเพื่อตรวจ`);
+  const page = addPage(c, q); page.isNew = true;
+  TR.stable = 0; capturing = false;
+  openEdit(S.pages.indexOf(page), 'scr-cam');      // ถ่ายแล้วไปหน้าจับมุมทันที เหมือนเครื่องสแกน
 }
 
 /* ภาพถ่ายความละเอียดสูง (Chrome Android) — ถ้าสัดส่วนภาพต่างจากวิดีโอ ต้องจับกรอบบนภาพถ่ายใหม่ได้ ไม่งั้นใช้เฟรมวิดีโอ */
@@ -322,12 +319,11 @@ async function loadFiles(files) {
       const k = Math.min(1, MAX_SRC / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      addPage(c, CV ? detectOn(c, 900) : null);
+      addPage(c, CV ? detectOn(c, 900) : null).isNew = true;
     } catch { toast('เปิดรูป ' + f.name + ' ไม่ได้'); }
   }
   $('fileIn').value = ''; $('toast').hidden = true;
-  if (S.pages.length - firstIdx === 1) openEdit(firstIdx, $('scr-pages').classList.contains('on') ? 'scr-pages' : 'scr-cam');
-  else if (S.pages.length > firstIdx) { toast(`เพิ่ม ${S.pages.length - firstIdx} หน้าแล้ว`); show('scr-pages'); }
+  if (S.pages.length > firstIdx) openEdit(firstIdx, $('scr-pages').classList.contains('on') ? 'scr-pages' : 'scr-cam');
 }
 
 /* ───────── ดัดภาพ + ฟิลเตอร์ ───────── */
@@ -412,9 +408,13 @@ function openEdit(i, from) {
   S.cur = i; S.from = from || 'scr-pages';
   const p = curP(); if (!p) return;
   show('scr-edit');
-  $('editTitle').textContent = `หน้า ${i + 1} จาก ${S.pages.length}`;
-  setView(p.found ? 'crop' : 'crop');
-  $('editSub').textContent = p.found ? 'ระบบจับกรอบให้แล้ว — ลากมุมเพื่อปรับได้' : 'ไม่เจอกรอบอัตโนมัติ — ลากจุดที่มุมให้ตรงขอบกระดาษ';
+  const left = S.pages.filter((x) => x.isNew).length;
+  $('editTitle').textContent = p.isNew ? `จับมุมกระดาษ · หน้า ${i + 1}` : `หน้า ${i + 1} จาก ${S.pages.length}`;
+  setView('crop');
+  $('editSub').textContent = p.found ? 'ลากจุดสีขาวที่มุมให้ตรงขอบกระดาษ' : 'หามุมไม่เจอ — ลากจุดสีขาวไปวางที่มุมกระดาษเอง';
+  $('editDone').textContent = p.isNew && left > 1 ? `✓ ใช้หน้านี้ (เหลือ ${left - 1})` : '✓ ใช้หน้านี้';
+  $('editBack').setAttribute('aria-label', p.isNew ? 'ถ่ายใหม่' : 'ย้อนกลับ');
+  $('editBack').textContent = p.isNew ? '↺' : '‹'; $('editBack').title = p.isNew ? 'ทิ้งภาพนี้ ถ่ายใหม่' : 'ย้อนกลับ';
   syncChips(); layoutEdit();
 }
 function syncChips() { const f = curP()?.filter; document.querySelectorAll('.chips [data-f]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.f === f))); }
@@ -533,8 +533,7 @@ $('shutter').onclick = () => capture(false);
 $('fileIn').onchange = (e) => loadFiles(e.target.files);
 $('retryCam').onclick = () => { stopCam(); startCam(); };
 $('toPages').onclick = () => show('scr-pages');
-$('autoBtn').onclick = () => { S.auto = !S.auto; lsSet('ds.auto', S.auto ? '1' : '0'); $('autoBtn').setAttribute('aria-pressed', String(S.auto)); toast(S.auto ? '⚡ ถ่ายอัตโนมัติเมื่อถือนิ่ง ~1 วินาที' : 'ปิดถ่ายอัตโนมัติ — กดปุ่มกลมเพื่อถ่าย'); };
-$('autoBtn').setAttribute('aria-pressed', String(S.auto));
+if ($('autoBtn')) $('autoBtn').onclick = () => { S.auto = !S.auto; lsSet('ds.auto', S.auto ? '1' : '0'); $('autoBtn').setAttribute('aria-pressed', String(S.auto)); toast(S.auto ? '⚡ ถ่ายอัตโนมัติเมื่อถือนิ่ง ~1 วินาที' : 'ปิดถ่ายอัตโนมัติ — กดปุ่มกลมเพื่อถ่าย'); };
 $('torchBtn').onclick = async () => {
   const tr = stream?.getVideoTracks()[0]; if (!tr) return; const on = $('torchBtn').getAttribute('aria-pressed') !== 'true';
   try { await tr.applyConstraints({ advanced: [{ torch: on }] }); $('torchBtn').setAttribute('aria-pressed', String(on)); } catch { toast('เปิดไฟฉายไม่ได้ในเครื่องนี้'); }
@@ -557,10 +556,24 @@ $('fullFrame').onclick = () => { curP().quad = FULL(); setView('crop'); drawQuad
 $('delPage').onclick = () => {
   const i = S.cur; if (!confirm(`ลบหน้า ${i + 1}?`)) return;
   const [p] = S.pages.splice(i, 1); if (p?.url) URL.revokeObjectURL(p.url);
-  updateThumb(); show(S.pages.length ? 'scr-pages' : 'scr-cam');
+  updateThumb(); const next = S.pages.findIndex((x) => x.isNew);
+  if (next >= 0) openEdit(next, S.from); else show(S.pages.length ? 'scr-pages' : 'scr-cam');
 };
-$('editDone').onclick = () => { process(curP()); show('scr-pages'); updateThumb(); };
-$('editBack').onclick = () => { process(curP()).then(updateThumb); show(S.from === 'scr-cam' ? 'scr-cam' : 'scr-pages'); };
+$('editDone').onclick = () => {
+  const p = curP(); p.isNew = false; process(p).then(updateThumb);
+  const next = S.pages.findIndex((x) => x.isNew);            // นำเข้าหลายรูป: ไปจับมุมรูปถัดไป
+  if (next >= 0) openEdit(next, S.from); else { show('scr-pages'); updateThumb(); }
+};
+$('editBack').onclick = () => {
+  const p = curP();
+  if (p?.isNew) {                                            // ยังไม่ได้ใช้ → ทิ้งแล้วกลับไปถ่ายใหม่
+    S.pages.splice(S.cur, 1); if (p.url) URL.revokeObjectURL(p.url); updateThumb();
+    const next = S.pages.findIndex((x) => x.isNew);
+    if (next >= 0) { openEdit(next, S.from); return; }
+    show(S.from === 'scr-pages' && S.pages.length ? 'scr-pages' : 'scr-cam'); return;
+  }
+  process(p).then(updateThumb); show(S.from === 'scr-cam' ? 'scr-cam' : 'scr-pages');
+};
 $('pagesBack').onclick = () => show('scr-cam');
 $('scanMore').onclick = () => show('scr-cam');
 $('pgGrid').onclick = (e) => {
