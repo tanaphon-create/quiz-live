@@ -102,6 +102,40 @@ function collect(cv, bin, W, H, cand, sup) {
   }
   cs.delete(); hier.delete();
 }
+/* วิธีที่ 2: หาเส้นตรง (Hough) แล้วประกอบเป็นกรอบ — ใช้ได้แม้ขอบกระดาษจาง/ขาดเป็นช่วง ๆ (กระดาษขาวบนพื้นขาว กระดาษยับ) */
+function lineCands(cv, edges, sup, W, H, cand) {
+  const m = Math.min(W, H), segs = new cv.Mat();
+  cv.HoughLinesP(edges, segs, 1, Math.PI / 180, 25, m * 0.12, m * 0.06);
+  const d = segs.data32S, L = [];
+  for (let i = 0; i < segs.rows; i++) {
+    const x1 = d[i * 4], y1 = d[i * 4 + 1], x2 = d[i * 4 + 2], y2 = d[i * 4 + 3], len = Math.hypot(x2 - x1, y2 - y1);
+    let a = Math.atan2(y2 - y1, x2 - x1); if (a < 0) a += Math.PI; if (a >= Math.PI) a -= Math.PI;
+    const nx = -Math.sin(a), ny = Math.cos(a), rho = ((x1 + x2) / 2) * nx + ((y1 + y2) / 2) * ny;
+    // รวมเส้นที่ทิศใกล้กันและอยู่แนวเดียวกัน (ขอบเดียวกันที่ขาดเป็นท่อน ๆ)
+    const hit = L.find((l) => { let da = Math.abs(l.a - a); da = Math.min(da, Math.PI - da); return da < 0.09 && Math.abs(l.nx * ((x1 + x2) / 2) + l.ny * ((y1 + y2) / 2) - l.rho) < m * 0.025; });
+    if (hit) { const w = hit.len + len; hit.px = (hit.px * hit.len + (x1 + x2) / 2 * len) / w; hit.py = (hit.py * hit.len + (y1 + y2) / 2 * len) / w; hit.len = w; }
+    else L.push({ a, nx, ny, rho, len, px: (x1 + x2) / 2, py: (y1 + y2) / 2 });
+  }
+  segs.delete();
+  const hz = [], vt = [];
+  L.sort((p, q) => q.len - p.len).slice(0, 16).forEach((l) => ((l.a < Math.PI / 4 || l.a > 3 * Math.PI / 4) ? hz : vt).push(l));
+  const X = (p, q) => {   // จุดตัดของสองเส้น (จุด + ทิศ)
+    const dx1 = Math.cos(p.a), dy1 = Math.sin(p.a), dx2 = Math.cos(q.a), dy2 = Math.sin(q.a), den = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(den) < 1e-6) return null; const t = ((q.px - p.px) * dy2 - (q.py - p.py) * dx2) / den;
+    return { x: p.px + t * dx1, y: p.py + t * dy1 };
+  };
+  const hs = hz.slice(0, 7), vs = vt.slice(0, 7);
+  for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) for (let k = 0; k < vs.length; k++) for (let l = k + 1; l < vs.length; l++) {
+    const [t, b] = hs[i].py < hs[j].py ? [hs[i], hs[j]] : [hs[j], hs[i]], [lf, rt] = vs[k].px < vs[l].px ? [vs[k], vs[l]] : [vs[l], vs[k]];
+    const q = [X(t, lf), X(t, rt), X(b, rt), X(b, lf)]; if (q.some((p) => !p)) continue;
+    if (q.some((p) => p.x < -W * 0.02 || p.y < -H * 0.02 || p.x > W * 1.02 || p.y > H * 1.02)) continue;
+    q.forEach((p) => { p.x = clamp(p.x, 0, W - 1); p.y = clamp(p.y, 0, H - 1); });
+    if (!quadOK(q, W, H)) continue;
+    const sp = support(sup, W, q), avg = sp.reduce((a2, b2) => a2 + b2, 0) / 4;
+    if (Math.min(...sp) < 0.25 || avg < 0.5) continue;
+    cand.push({ q, score: polyArea(q) * (0.3 + 0.7 * avg) * 0.97 });
+  }
+}
 /** หากรอบกระดาษในภาพ (canvas ขนาดเล็ก) → มุม 4 จุดแบบ 0..1 หรือ null */
 function detect(canvas) {
   if (!CV) return null;
@@ -115,11 +149,12 @@ function detect(canvas) {
     const med = median(gray.data), cand = [];
     const edges = M(new cv.Mat()), k3 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3)));
     const sup = M(new cv.Mat()), k5 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)));
-    cv.Canny(gray, sup, 20, 60); cv.dilate(sup, sup, k5);
+    cv.Canny(gray, sup, 8, 24); cv.dilate(sup, sup, k5);   // แผนที่ขอบแบบไว (ขอบจาง ๆ ก็นับ) ใช้ตรวจว่าด้านของกรอบทับขอบจริง
     for (const [lo, hi] of [[Math.max(8, 0.66 * med), Math.min(255, 1.33 * med)], [25, 75], [50, 150]]) {
       cv.Canny(gray, edges, lo * 0.5, hi * 0.6); cv.dilate(edges, edges, k3); collect(cv, edges, W, H, cand, sup);
     }
     const th = M(new cv.Mat()); cv.threshold(gray, th, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU); collect(cv, th, W, H, cand, sup);
+    const le = M(new cv.Mat()); cv.Canny(gray, le, 10, 30); lineCands(cv, le, sup, W, H, cand);
     if (!cand.length) return null;
     cand.sort((a, b) => b.score - a.score);
     return cand[0].q.map((p) => ({ x: p.x / W, y: p.y / H }));
@@ -181,9 +216,9 @@ function uiTick() {
   const ready = TR.q && TR.stable >= NEED && !TR.block;
   sh.classList.toggle('ready', !!ready);
   prog.style.strokeDasharray = `${S.auto && TR.q && !TR.block ? Math.min(100, (TR.stable / (NEED + 3)) * 100) : 0} 100`;
-  if (!CV) say('กำลังโหลดตัวจับกรอบ… กดถ่ายได้เลย แล้วปรับมุมเองทีหลัง');
-  else if (TR.block) say('✅ เก็บแล้ว — เปลี่ยนเป็นแผ่นถัดไปได้เลย', 'ok');
-  else if (!TR.q) say('📄 หันกล้องไปที่กระดาษ ให้เห็นครบ 4 มุม · อย่าให้มือบังมุม');
+  if (!CV) say('⏳ กำลังโหลดตัวจับกรอบ…');
+  else if (TR.block) say('✅ เก็บแล้ว · วางแผ่นถัดไปได้เลย', 'ok');
+  else if (!TR.q) say('📄 หันกล้องให้เห็นกระดาษครบ 4 มุม');
   else if (!ready) say('✋ ถือนิ่ง ๆ แป๊บนึง…', 'warn');
   else say(S.auto ? '📸 กำลังถ่าย…' : '👍 พอดีแล้ว กดถ่ายได้เลย', 'ok');
 }
