@@ -553,6 +553,8 @@ function autoReveal() {
 
 // รวมผลทั้งชุด (สอบจริง + สอบแก้ตัวทุกรอบ) → คะแนนสุดท้ายต่อเลขประจำตัว
 async function loadFamily() {
+  // เปิดจากรายการห้อง: ข้อมูลห้องอาจยังโหลดไม่เสร็จ → รอสักครู่
+  for (let i = 0; !meta && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
   if (!meta) return;
   const root = rootOf(pin, meta);
   const pins = [root, ...Object.keys(exams).filter((p) => exams[p].retakeOf === root).sort((a, b) => (exams[a].round || 0) - (exams[b].round || 0))];
@@ -589,7 +591,9 @@ async function bookApi(body) {
 }
 const CATS = { quiz: 'สอบย่อย', mid: 'สอบกลางภาค', final: 'สอบปลายภาค', work: 'งาน/การบ้าน', ex: 'แบบฝึกหัด', att: 'จิตพิสัย' };
 async function bookDialog(body, close) {
+  body.innerHTML = '<p class="muted">กำลังโหลดผลสอบ…</p>';
   if (!family) await loadFamily();
+  if (!family) { body.innerHTML = '<p class="ex-warn-line">โหลดผลสอบไม่สำเร็จ ลองใหม่อีกครั้ง</p><div class="row end"><button class="btn light" data-x>ปิด</button></div>'; body.querySelector('[data-x]').onclick = close; return; }
   const entries = Object.entries(family.final).map(([sid, score]) => ({ sid, score, name: family.names[sid] }))
     .sort((a, b) => a.sid.localeCompare(b.sid, 'th', { numeric: true }));
   body.innerHTML = '<p class="muted">กำลังโหลดรายชื่อห้องจากสมุดคะแนน…</p>';
