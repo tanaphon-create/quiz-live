@@ -14,6 +14,7 @@ const GROUPS = [
     { id: 'book', pose: 'score', tc: '#7C5CFF', ic: '📒', name: 'สมุดคะแนน', sub: 'คะแนน · เช็คชื่อ · คะแนนเสริม · Google Sheet', href: new URL('score-book/', SITE).href },
     { id: 'exam', pose: 'exam', tc: '#E0457F', ic: '📝', name: 'สอบนอกตาราง', sub: 'คลังข้อสอบ · เปิดห้องสอบ · คุมสอบ · ข้อสอบกระดาษ', href: u('exam.html') },
     { id: 'scan', pose: 'search', tc: '#3B9BFF', ic: '📷', name: 'สแกนตรวจข้อสอบกระดาษ', sub: 'ใช้กล้องมือถือตรวจกระดาษคำตอบ', href: u('scan.html') },
+    { id: 'docscan', pose: 'book', tc: '#22B8A0', ic: '📄', name: 'สแกนเอกสาร', sub: 'จับกรอบกระดาษอัตโนมัติ · บันทึกเป็นรูป / PDF', href: u('docscan.html') },
   ] },
   { t: '🎮 สอนในห้อง', items: [
     { id: 'host', pose: 'game', tc: '#FF5C8A', ic: '🎮', name: 'เกมคำถาม', sub: 'แข่งตอบเรียลไทม์บนจอ', href: u('host.html') },
