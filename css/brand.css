@@ -270,3 +270,7 @@ body:not(.gc-body) .btn:focus-visible, body:not(.gc-body) .input:focus-visible {
 body:not(.gc-body) .input { border-radius: var(--r-md); }
 body:not(.gc-body) .input:focus { border-color: var(--gc-violet); box-shadow: 0 0 0 4px #7C5CFF22; }
 body:not(.gc-body) .room-title { text-shadow: none; font-family: var(--gc-f-head); color: var(--gc-violet); }
+/* ชื่อบนแถบหัว/หัวข้อ: ไม่ใช้เงาซ้อนแบบ 3 มิติ (ทำให้ตัวอักษรดูซ้อนอ่านยาก) */
+body:not(.gc-body) :is(.ex-title, .ex-title b, .ex-title small, .board-h, .live-title, .ls-title, .ed-title, .lj-title) { text-shadow: none; }
+body:not(.gc-body) .topbar .ex-title b { color: #fff; font-family: var(--gc-f-head); font-weight: 500; line-height: 1.4; }
+body:not(.gc-body) .topbar .ex-title small { color: #CFCBEF; opacity: 1; }
