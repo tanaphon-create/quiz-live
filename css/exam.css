@@ -358,3 +358,14 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .pp-kgrid button.on { background: #5B3FD9; border-color: #5B3FD9; color: #fff; }
 .pp-key span.nokey { background: #FFF7E0; } .pp-key span.nokey b { color: #B45309; }
 .pp-kdlg { width: min(720px, calc(100% - 24px)); }
+
+/* สถานะบันทึกลงสมุดคะแนน */
+.rm-book { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 6px 10px; border-radius: 12px; font-size: .86rem; font-weight: 600; }
+.rm-book small { font-weight: 500; opacity: .75; }
+.rm-book.ok { background: #E9FBF2; color: #166534; }
+.rm-book.warn { background: #FFF4DB; color: #8A5A00; border: 1.5px solid #F7D58B; }
+.rm-book.skip { background: #F1F1F6; color: #6B6B80; }
+.rm-book .btn { padding: 4px 10px; }
+.linkish { border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+.rm-todo { padding: 10px 12px; margin-bottom: 12px; border-radius: 16px; background: #FFF4DB; border: 2px solid #F7D58B; color: #7A4F00; }
+.rm-todo-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

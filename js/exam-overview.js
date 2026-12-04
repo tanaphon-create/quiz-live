@@ -17,6 +17,24 @@ export async function loadRooms(DB, exams) {
   }));
   return Object.fromEntries(rows.filter(([, r]) => r.meta));
 }
+/* สถานะบันทึกลงสมุดคะแนนของชุดสอบ (ห้องหลัก + ห้องสอบแก้ตัว)
+   'ok' = บันทึกแล้วและไม่มีผลใหม่หลังบันทึก · 'stale' = มีรอบสอบแก้ตัวใหม่หลังบันทึก · 'todo' = ยังไม่บันทึก · 'skip' = ครูกดไม่ต้องบันทึก · '' = ยังไม่ถึงเวลา */
+export function bookState(root, rooms) {
+  const fam = Object.values(rooms).filter((r) => r.pin === root.pin || r.meta.retakeOf === root.pin);
+  const subs = fam.reduce((n, r) => n + Object.keys(r.results || {}).length, 0);
+  if (!subs || fam.some((r) => r.meta.state === 'open')) return '';
+  const bk = root.rec?.booked;
+  if (bk?.skip) return 'skip';
+  if (!bk?.at) return 'todo';
+  return fam.some((r) => (r.meta.createdAt || 0) > bk.at && Object.keys(r.results || {}).length) ? 'stale' : 'ok';
+}
+/* แถบเตือนบนหน้า: ชุดสอบที่ปิดแล้วแต่ยังไม่ได้บันทึกลงสมุดคะแนน */
+export function todoBanner(rooms) {
+  const todo = Object.values(rooms || {}).filter((r) => (!r.meta.retakeOf || !rooms[r.meta.retakeOf]) && ['todo', 'stale'].includes(bookState(r, rooms)))
+    .sort((a, b) => (b.meta.createdAt || 0) - (a.meta.createdAt || 0));
+  if (!todo.length) return '';
+  return `<div class="rm-todo"><b>📒 ยังไม่ได้บันทึกลงสมุดคะแนน ${todo.length} ชุด</b> — กดเพื่อตรวจรายชื่อแล้วบันทึก (ห้องทดลองกด “ไม่ต้องบันทึก” ได้ที่แท็บห้องสอบ)<div class="rm-todo-list">${todo.map((r) => `<button class="chip-btn" data-book="${r.pin}">${esc(r.meta.title)} · ${fmtDate(r.meta.createdAt)}</button>`).join('')}</div></div>`;
+}
 /* สรุปตัวเลขของห้องสอบ 1 ห้อง */
 export function roomStats(r) {
   const st = Object.entries(r.students), n = st.length;
@@ -55,6 +73,7 @@ export function roomsHtml(rooms, sets, ui) {
       <div class="rm-main">
         <div class="rm-top"><span class="rm-state">${state[1]}</span>${m.round ? `<span class="rm-round">🔁 สอบแก้ตัว/ซ่อม รอบ ${m.round}</span>` : ''}<span class="rm-pin">PIN ${r.pin}</span></div>
         <small class="rm-date">${fmtDate(m.createdAt)}</small>
+        ${sub ? '' : bookBadge(r)}
         <div class="rm-stats">
           <span title="เข้าห้องสอบ">👥 <b>${s.n}</b> คน</span>
           <span title="ส่งแล้ว">📨 ส่ง <b>${s.sub}</b></span>
@@ -71,6 +90,14 @@ export function roomsHtml(rooms, sets, ui) {
         <button class="btn light sm ex-danger" data-del="${r.pin}" title="ลบห้องสอบ">🗑</button>
       </div></article>`;
   };
+  function bookBadge(r) {
+    const k = bookState(r, rooms), bk = r.rec?.booked;
+    if (k === 'ok') return `<div class="rm-book ok">📒 บันทึกลงสมุดคะแนนแล้ว${bk.cls ? ` · ${esc(bk.cls)}` : ''}${bk.n ? ` ${bk.n} คน` : ''} <small>${fmtDate(bk.at)}</small></div>`;
+    if (k === 'stale') return `<div class="rm-book warn">⚠️ มีผลสอบแก้ตัวใหม่หลังบันทึก — ต้องบันทึกลงสมุดอีกครั้ง <button class="btn gold sm" data-book="${r.pin}">📒 บันทึกอีกครั้ง</button></div>`;
+    if (k === 'todo') return `<div class="rm-book warn">⚠️ ยังไม่ได้บันทึกลงสมุดคะแนน <button class="btn gold sm" data-book="${r.pin}">📒 บันทึกลงสมุดคะแนน</button><button class="btn light sm" data-skipbook="${r.pin}" title="ห้องทดลอง/ไม่ต้องใช้คะแนน">ไม่ต้องบันทึก</button></div>`;
+    if (k === 'skip') return `<div class="rm-book skip">➖ ไม่บันทึกลงสมุด <button class="linkish" data-unskip="${r.pin}">ยกเลิก</button></div>`;
+    return '';
+  }
   // จัดกลุ่ม
   const roots = list.filter((r) => !r.meta.retakeOf || !rooms[r.meta.retakeOf]);
   const kids = (r) => list.filter((k) => k.meta.retakeOf === r.pin).sort((a, b) => (a.meta.round || 0) - (b.meta.round || 0));
@@ -86,6 +113,7 @@ export function roomsHtml(rooms, sets, ui) {
     return setsHtml ? `<section class="rm-subj"><h3>📘 ${esc(subj)}</h3>${setsHtml}</section>` : '';
   }).join('');
   return `
+    ${todoBanner(rooms)}
     ${live.length ? `<div class="rm-live">🟢 กำลังสอบอยู่ <b>${live.length}</b> ห้อง: ${live.map((r) => `<button class="chip-btn" data-pin="${r.pin}">${esc(r.meta.title)}${r.meta.round ? ` (รอบ ${r.meta.round})` : ''} · ${r.pin}</button>`).join('')}</div>` : ''}
     <div class="rm-filters">
       <div class="seg-chips" role="group" aria-label="กรองตามวิชา"><button data-fsubj="all" class="${f === 'all' ? 'on' : ''}">ทุกวิชา</button>${subjects.map((s) => `<button data-fsubj="${esc(s)}" class="${f === s ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>

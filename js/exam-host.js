@@ -7,7 +7,7 @@ import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
 import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261130e';
 import { initPaper, renderPaper } from './paper-exam.js?v=20261130b';
-import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ } from './exam-overview.js?v=20261130e';
+import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204a';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
@@ -76,10 +76,11 @@ async function renderOverview(force) {
   if (!roomsData) { roomsData = await loadRooms(DB, exams); drawRooms(); }
   ovData = buildOverview(roomsData, sets, bookClasses || []);
   if (!ovUi.subject) ovUi.subject = Object.keys(ovData.data)[0] || '';
-  body.innerHTML = overviewHtml(ovData, bookClasses, ovUi);
+  body.innerHTML = todoBanner(roomsData) + overviewHtml(ovData, bookClasses, ovUi);
 }
 $('#ovReload').onclick = () => renderOverview(true);
 $('#overview').onclick = (e) => {
+  const bk = e.target.closest('[data-book]'); if (bk) { openProctor(bk.dataset.book); return openDlg('book'); }
   const s = e.target.closest('[data-osubj]'); if (s) { ovUi.subject = s.dataset.osubj; return renderOverview(); }
   const c = e.target.closest('[data-cell]');
   if (c) { const [cid, k] = c.dataset.cell.split('|'); $('#ovDetail').innerHTML = cellDetailHtml(ovData, bookClasses, ovUi.subject, cid, k); $('#ovDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
@@ -188,6 +189,9 @@ const picked = () => [...document.querySelectorAll('#openList [data-pick]:checke
 $('#openList').onchange = () => { const b = $('#delPicked'); if (b) { const n = picked().length; b.disabled = !n; b.textContent = n ? `🗑 ลบที่เลือก (${n})` : '🗑 ลบที่เลือก'; } };
 $('#openList').onclick = (e) => {
   const g = (k) => e.target.closest(`[data-${k}]`)?.dataset[k];
+  if (g('book')) { openProctor(g('book')); return openDlg('book'); }
+  if (g('skipbook')) return setBooked(g('skipbook'), { skip: true, at: Date.now() });
+  if (g('unskip')) return setBooked(g('unskip'), null);
   if (g('pin')) return openProctor(g('pin'));
   if (g('del')) return deleteRooms([g('del')]);
   if (g('close')) return closeFromList(g('close'));
@@ -569,6 +573,13 @@ async function loadFamily() {
 }
 const familyFails = () => (family ? Object.entries(family.final).filter(([, v]) => v < family.pass).map(([sid, v]) => ({ sid, name: family.names[sid], final: v })) : []);
 
+// จำว่าชุดสอบนี้บันทึกลงสมุดคะแนนแล้ว (เก็บในคลังของครู) — หน้า “ห้องสอบ” จะเตือนชุดที่ยังไม่บันทึก
+async function setBooked(root, v) {
+  try { await DB.set(`quiz/banks/${me}/exams/${root}/booked`, v); } catch (e) { toast('บันทึกสถานะไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
+  if (exams[root]) { if (v) exams[root].booked = v; else delete exams[root].booked; }
+  if (roomsData?.[root]) roomsData[root].rec = exams[root];
+  drawRooms(); if (exTab === 'ov' && bookClasses) renderOverview();
+}
 async function bookApi(body) {
   const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
   const r = await fetch(SCOREBOOK_API, { method: 'POST', body: JSON.stringify({ ...body, idToken: tok }) });
@@ -609,7 +620,8 @@ async function bookDialog(body, close) {
         body.innerHTML = `<div class="ex-done-dlg"><div class="ex-big">✅</div><h3>บันทึกช่อง “${esc(j.task)}” ลง “${esc(j.cls)}” แล้ว</h3>
           <p>${j.set.length} คน${j.missing.length ? ` · ไม่พบเลข ${j.missing.map(esc).join(', ')}` : ''}</p><p class="muted">เปิดสมุดคะแนน ช่องใหม่จะเข้ามาเอง (หรือกด 🔄 ซิงก์)</p>
           <div class="row end"><button class="btn gold" data-x>ปิด</button></div></div>`;
-        body.querySelector('[data-x]').onclick = close; sfx.correct(); log(`📒 บันทึกคะแนนลงสมุดคะแนน “${esc(j.cls)}” แล้ว`, 'ok');
+        body.querySelector('[data-x]').onclick = close; sfx.correct();
+        setBooked(family.root, { at: Date.now(), cls: j.cls, n: j.set.length }); log(`📒 บันทึกคะแนนลงสมุดคะแนน “${esc(j.cls)}” แล้ว`, 'ok');
       } catch (e) { b.disabled = false; b.textContent = '💾 บันทึกลงสมุดคะแนน'; toast(e?.error === 'auth' ? 'ต้องล็อกอินด้วยอีเมลครูก่อน' : e?.error === 'action' ? 'สมุดคะแนนยังไม่รองรับ — ต้องอัปเดต Apps Script' : 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); }
     };
   };
