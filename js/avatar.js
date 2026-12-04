@@ -2,34 +2,44 @@
 const INK = '#3A2E5C';
 
 export const OPTS = {
-  set: { label: '🎉 ชุดเทศกาล', items: ['school', 'thai_m', 'thai_f', 'nangram', 'songkran', 'loy', 'xmas', 'newyear', 'cny', 'halloween', 'valentine', 'grad', 'sport'] },
+  set: { label: '🎉 ชุดเทศกาล', items: ['school_m', 'school_f', 'scout', 'thai_m', 'thai_f', 'nangram', 'ruanton', 'farmer', 'songkran', 'loy', 'yipeng', 'xmas', 'xmas2', 'newyear', 'cny_f', 'cny_m', 'vampire', 'witch', 'valentine', 'grad', 'sport'] },
   shape: { label: 'ตัวละคร', items: ['round', 'cat', 'bear', 'bunny', 'panda', 'chick', 'penguin', 'fox', 'mouse', 'dino', 'sheep', 'ghost'] },
   body: { label: 'สีตัว', items: ['#FFB4C2', '#FFC89B', '#FFE38A', '#B8F0C8', '#A8E1FF', '#B9B8FF', '#E0B8FF', '#FFFFFF', '#D9C3A5', '#9EE6DF', '#FFD6E7', '#C9F2A6'] },
-  outfit: { label: 'ชุด', items: ['none', 'school', 'thai_m', 'thai_f', 'pakama', 'overall', 'hoodie', 'songkran', 'santa', 'cny', 'cape', 'grad', 'sport', 'love'] },
-  hat: { label: 'หมวก', items: ['none', 'bow', 'flower', 'thai_bun', 'chada', 'flowercrown', 'crown', 'tiara', 'party', 'santa', 'reindeer', 'mandarin', 'pumpkin', 'wizard', 'gradcap', 'beanie', 'cap', 'catears', 'frog', 'strawberry', 'headphones', 'chef', 'halo'] },
-  acc: { label: 'ของถือ', items: ['none', 'lei', 'krathong', 'bowl', 'watergun', 'gift', 'candycane', 'balloon', 'angpao', 'lantern', 'pail', 'rose', 'heart', 'diploma', 'medal', 'flag', 'boba', 'wand', 'bowtie', 'scarf', 'glasses'] },
+  outfit: { label: 'ชุด', items: ['none', 'school_m', 'school_f', 'scout', 'thai_m', 'thai_f', 'thai_rt', 'mohom', 'songkran', 'santa', 'sweater', 'cny', 'tang', 'cape', 'witch', 'grad', 'sport', 'love', 'hoodie', 'overall'] },
+  hat: { label: 'หมวก', items: ['none', 'bow', 'flower', 'thai_bun', 'chada', 'flowercrown', 'ngob', 'beret', 'crown', 'tiara', 'party', 'santa', 'reindeer', 'mandarin', 'pumpkin', 'witch', 'wizard', 'gradcap', 'beanie', 'cap', 'catears', 'frog', 'strawberry', 'headphones', 'halo'] },
+  acc: { label: 'ของถือ', items: ['none', 'lei', 'krathong', 'khom', 'bowl', 'watergun', 'umbrella', 'gift', 'bells', 'candycane', 'sparkler', 'balloon', 'angpao', 'oranges', 'fan', 'lantern', 'pail', 'broom', 'rose', 'heart', 'diploma', 'pompom', 'medal', 'flag', 'boba', 'wand', 'glasses', 'scarf'] },
+  deco: { label: 'ตกแต่ง', items: ['none', 'powder', 'sparkle', 'hearts', 'petals', 'snow', 'confetti', 'bubbles', 'notes'] },
   eyes: { label: 'ตา', items: ['dot', 'sparkle', 'happy', 'wink', 'heart', 'star', 'sleepy'] },
   iris: { label: 'สีตา', items: ['#7A4B2A', '#3E7BD6', '#2E9E6B', '#8A5BD6', '#D9468A', '#2B3550'] },
   mouth: { label: 'ปาก', items: ['smile', 'cat', 'open', 'grin', 'tongue', 'o', 'kiss'] },
   pat: { label: 'ลาย', items: ['none', 'spots', 'hearts', 'stars', 'freckles', 'belly'] },
 };
-// ชุดสำเร็จรูป (แตะครั้งเดียวได้ทั้งชุด หมวก ของถือ)
+// ชุดสำเร็จรูป (แตะครั้งเดียวได้ทั้ง ชุด หมวก ของถือ ของตกแต่ง)
+const S = (label, outfit, hat, acc, deco = 'none') => ({ label, outfit, hat, acc, deco });
 export const SETS = {
-  school: { label: 'นักเรียน', outfit: 'school', hat: 'none', acc: 'none' },
-  thai_m: { label: 'ชุดไทยชาย', outfit: 'thai_m', hat: 'none', acc: 'none' },
-  thai_f: { label: 'ชุดไทยหญิง', outfit: 'thai_f', hat: 'thai_bun', acc: 'none' },
-  nangram: { label: 'นางรำ', outfit: 'thai_f', hat: 'chada', acc: 'none' },
-  songkran: { label: 'สงกรานต์', outfit: 'songkran', hat: 'flowercrown', acc: 'watergun' },
-  loy: { label: 'ลอยกระทง', outfit: 'thai_f', hat: 'flower', acc: 'krathong' },
-  xmas: { label: 'คริสต์มาส', outfit: 'santa', hat: 'santa', acc: 'gift' },
-  newyear: { label: 'ปีใหม่', outfit: 'love', hat: 'party', acc: 'balloon' },
-  cny: { label: 'ตรุษจีน', outfit: 'cny', hat: 'mandarin', acc: 'angpao' },
-  halloween: { label: 'ฮาโลวีน', outfit: 'cape', hat: 'pumpkin', acc: 'pail' },
-  valentine: { label: 'วาเลนไทน์', outfit: 'love', hat: 'bow', acc: 'rose' },
-  grad: { label: 'รับปริญญา', outfit: 'grad', hat: 'gradcap', acc: 'diploma' },
-  sport: { label: 'กีฬาสี', outfit: 'sport', hat: 'cap', acc: 'medal' },
+  school_m: S('นักเรียนชาย', 'school_m', 'none', 'none'),
+  school_f: S('นักเรียนหญิง', 'school_f', 'bow', 'none'),
+  scout: S('ลูกเสือ', 'scout', 'beret', 'flag'),
+  thai_m: S('ชุดไทยชาย', 'thai_m', 'none', 'none'),
+  thai_f: S('ชุดไทยหญิง', 'thai_f', 'thai_bun', 'none', 'sparkle'),
+  nangram: S('นางรำ', 'thai_f', 'chada', 'none', 'petals'),
+  'ruanton': S('ไทยเรือนต้น', 'thai_rt', 'flower', 'umbrella'),
+  farmer: S('ม่อฮ่อม', 'mohom', 'ngob', 'none'),
+  songkran: S('สงกรานต์', 'songkran', 'flowercrown', 'watergun', 'powder'),
+  loy: S('ลอยกระทง', 'thai_f', 'flower', 'krathong', 'sparkle'),
+  yipeng: S('ยี่เป็ง', 'thai_rt', 'thai_bun', 'khom', 'sparkle'),
+  xmas: S('ซานต้า', 'santa', 'santa', 'gift', 'snow'),
+  xmas2: S('เสื้อหนาวคริสต์มาส', 'sweater', 'reindeer', 'bells', 'snow'),
+  newyear: S('ปีใหม่', 'hoodie', 'party', 'sparkler', 'confetti'),
+  cny_f: S('ตรุษจีน (กี่เพ้า)', 'cny', 'flower', 'fan'),
+  cny_m: S('ตรุษจีน (ตังจวง)', 'tang', 'mandarin', 'oranges'),
+  vampire: S('แวมไพร์', 'cape', 'none', 'pail'),
+  witch: S('แม่มดน้อย', 'witch', 'witch', 'broom', 'sparkle'),
+  valentine: S('วาเลนไทน์', 'love', 'bow', 'rose', 'hearts'),
+  grad: S('รับปริญญา', 'grad', 'gradcap', 'diploma', 'confetti'),
+  sport: S('กีฬาสี', 'sport', 'cap', 'pompom'),
 };
-export const isSet = (a, k) => { const t = SETS[k]; return !!t && (a.outfit || 'none') === t.outfit && (a.hat || 'none') === t.hat && (a.acc || 'none') === t.acc; };
+export const isSet = (a, k) => { const t = SETS[k]; return !!t && ['outfit', 'hat', 'acc', 'deco'].every((f) => (a[f] || 'none') === t[f]); };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export function randomAvatar() {
@@ -38,8 +48,8 @@ export function randomAvatar() {
     eyes: pick(['dot', 'dot', 'sparkle', 'sparkle', 'happy', 'wink', 'heart', 'star']), iris: pick(OPTS.iris.items),
     mouth: pick(['smile', 'smile', 'cat', 'open', 'grin', 'tongue']), pat: Math.random() < 0.7 ? 'none' : pick(OPTS.pat.items),
   };
-  if (Math.random() < 0.35) { const t = SETS[pick(OPTS.set.items)]; return { ...base, outfit: t.outfit, hat: t.hat, acc: t.acc }; }
-  return { ...base, outfit: Math.random() < 0.4 ? 'none' : pick(OPTS.outfit.items), hat: Math.random() < 0.35 ? 'none' : pick(OPTS.hat.items), acc: Math.random() < 0.5 ? 'none' : pick(OPTS.acc.items) };
+  if (Math.random() < 0.4) { const t = SETS[pick(OPTS.set.items)]; return { ...base, outfit: t.outfit, hat: t.hat, acc: t.acc, deco: t.deco }; }
+  return { ...base, outfit: Math.random() < 0.4 ? 'none' : pick(OPTS.outfit.items), hat: Math.random() < 0.35 ? 'none' : pick(OPTS.hat.items), acc: Math.random() < 0.5 ? 'none' : pick(OPTS.acc.items), deco: Math.random() < 0.6 ? 'none' : pick(OPTS.deco.items) };
 }
 
 function shade(hex, amt) {
@@ -131,41 +141,161 @@ function body(shape, c, pat, id, fit) {
   }
   const of = outfit(fit);
   if (of?.sleeve) limb = of.sleeve;
+  if (of?.feet) feetC = of.feet;
   const lo = `stroke="${shade(limb, -0.32)}" stroke-width="3"`, fo = `stroke="${shade(feetC, -0.32)}" stroke-width="3"`;
-  const arms = `<ellipse cx="44" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(25 44 142)"/><ellipse cx="156" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(-25 156 142)"/>`;
+  let arms = `<ellipse cx="44" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(25 44 142)"/><ellipse cx="156" cy="142" rx="11" ry="15" fill="${limb}" ${lo} transform="rotate(-25 156 142)"/>`;
+  // ปลายแขนเสื้อ (ข้อมือ/กำไล) + มือโผล่จากแขนเสื้อ
+  if (of?.cuff) arms += `<ellipse cx="39.6" cy="151" rx="10.5" ry="3.6" fill="${of.cuff}" stroke="${shade(of.cuff, -0.3)}" stroke-width="1.6" transform="rotate(25 39.6 151)"/><ellipse cx="160.4" cy="151" rx="10.5" ry="3.6" fill="${of.cuff}" stroke="${shade(of.cuff, -0.3)}" stroke-width="1.6" transform="rotate(-25 160.4 151)"/>`;
+  if (of?.sleeve) arms += `<circle cx="37.5" cy="156.5" r="6.5" fill="${c}" ${o}/><circle cx="162.5" cy="156.5" r="6.5" fill="${c}" ${o}/>`;
   const feet = `<ellipse cx="78" cy="181" rx="17" ry="10" fill="${feetC}" ${fo}/><ellipse cx="122" cy="181" rx="17" ry="10" fill="${feetC}" ${fo}/>`;
   const main = sil.replace(/\/>$/, ` fill="${fillB}" ${o}/>`);
   const edge = sil.replace(/\/>$/, ` fill="none" ${o}/>`);
   const clip = deco + pattern(pat, c, dk, lt) + (of ? of.clip : '');
   const T0 = TOP[shape];
   // ประกายแบน 2 ชิ้น (แบบสติกเกอร์) แทนแสงเงา 3 มิติ
-  const parts = back + (shape !== 'ghost' ? feet + arms : '') + main + (clip ? `<g clip-path="url(#k${id})">${clip}</g>` + edge : '') + (of?.over || '') + front +
+  const parts = (of?.back || '') + back + (shape !== 'ghost' ? feet + arms : '') + main + (clip ? `<g clip-path="url(#k${id})">${clip}</g>` + edge : '') + (of?.low || '') + (of?.over || '') + front +
     `<ellipse cx="70" cy="${T0 + 22}" rx="12" ry="6.5" fill="#fff" opacity=".55" transform="rotate(-30 70 ${T0 + 22})"/><circle cx="86" cy="${T0 + 12}" r="3.2" fill="#fff" opacity=".55"/>`;
   const defs = `<defs><clipPath id="k${id}">${sil}</clipPath></defs>`;
   return defs + parts;
 }
 
-// ชุด: clip = วาดในรูปทรงตัว (ครึ่งล่างใต้ปาก) · over = ชิ้นที่ยื่นออกนอกตัว · sleeve = สีแขนเสื้อ
+// ชุด: clip = ส่วนบนตัว (ตัดตามรูปทรงตัว) · low = กระโปรง/กางเกงที่ยื่นลงมานอกตัว · over = ปก/สร้อย/ผ้าผูกคอ
+//      back = ผ้าคลุมด้านหลัง · sleeve = สีแขนเสื้อ (มีมือโผล่) · cuff = ปลายแขน/กำไล · feet = สีรองเท้า/ถุงเท้า
 const NECK_V = 'M10 200 V150 Q56 140 80 147 L100 165 L120 147 Q144 140 190 150 V200 Z';
 const NECK_R = 'M10 200 V150 Q56 141 100 153 Q144 141 190 150 V200 Z';
 const flower5 = (x, y, r, c, mid = '#FFE38A') => [0, 72, 144, 216, 288].map((d) => `<circle cx="${(x + r * Math.cos(d * Math.PI / 180)).toFixed(1)}" cy="${(y + r * Math.sin(d * Math.PI / 180)).toFixed(1)}" r="${r * 0.85}" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${r * 0.7}" fill="${mid}"/>`;
+const P = (d, f, st = INK, w = 2.4) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const SKIRT = 'M58 163 Q100 169 142 163 L155 185 Q100 192 45 185 Z';            // กระโปรงทรงเอ ปลายเห็นเท้า
+const LONG = 'M60 163 Q100 169 140 163 L150 190 Q100 196 50 190 Z';            // ผ้ายาว (ซิ่น/ครุย/กี่เพ้า)
+const SHORTS = 'M58 164 Q100 170 142 164 L148 184 Q126 188 104 184 L100 176 L96 184 Q74 188 52 184 Z';
+const belt = (c, b) => `<path d="M57 162 Q100 170 143 162 L143 168 Q100 176 57 168 Z" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="1.8"/>` + (b ? `<ellipse cx="100" cy="169" rx="9" ry="6" fill="${b}" stroke="${shade(b, -0.35)}" stroke-width="1.8"/><ellipse cx="100" cy="169" rx="4" ry="2.6" fill="${shade(b, 0.35)}"/>` : '');
+const knot = (x, y, c = '#F2B705') => `<path d="M${x - 6} ${y} H${x + 6}" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2.4" fill="${c}"/>`;
 function outfit(t) {
-  const L = (d, f, st = INK, w = 2.5) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`;
   switch (t) {
-    case 'school': return { sleeve: '#FFFFFF', clip: L(NECK_V, '#FFFFFF', '#B9B2D6') + `<path d="M94 164 L106 164 L109 188 L100 196 L91 188 Z" fill="#2F4A8A"/><path d="M95 158 L105 158 L106 165 L94 165 Z" fill="#22386E"/>` + L('M78 147 L100 165 L86 171 Z', '#FFFFFF', '#B9B2D6', 2) + L('M122 147 L100 165 L114 171 Z', '#FFFFFF', '#B9B2D6', 2) };
-    case 'thai_m': return { sleeve: '#FFF6E0', clip: L(NECK_R, '#FFF6E0', '#D8C79A') + `<path d="M10 150 Q56 141 100 153 Q144 141 190 150" stroke="#E0A800" stroke-width="5" fill="none"/><path d="M100 154 V200" stroke="#D8C79A" stroke-width="2"/>` + [161, 170, 179, 188].map((y) => `<circle cx="100" cy="${y}" r="3" fill="#F2B705" stroke="#B88300" stroke-width="1.2"/>`).join('') };
-    case 'thai_f': return { sleeve: null, clip: L(NECK_R, '#FFE6A8', '#D8B25A') + `<path d="M10 186 H190 V200 H10 Z" fill="#B05A8C"/><path d="M10 186 H190" stroke="#F2B705" stroke-width="3"/>` + `<path d="M30 148 Q62 138 84 152 Q118 174 190 176 V196 Q116 196 74 170 Q56 158 30 164 Z" fill="#E85A9A" stroke="#A3306A" stroke-width="2" stroke-linejoin="round"/><path d="M32 152 Q62 144 82 157 Q118 180 190 182" stroke="#F2B705" stroke-width="2.4" fill="none"/><path d="M34 160 Q60 154 76 166 Q116 190 190 191" stroke="#F2B705" stroke-width="2" fill="none"/>` + [[62, 152], [88, 165], [114, 176], [142, 183], [168, 186]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#FFE38A"/>`).join('') + '', over: `<circle cx="100" cy="153" r="3.5" fill="#F2B705" stroke="#B88300" stroke-width="1"/>` };
-    case 'pakama': return { sleeve: null, clip: `<rect x="0" y="162" width="200" height="16" fill="#E2445C"/><g stroke="#fff" stroke-width="2.4" opacity=".85">${[10, 30, 50, 70, 90, 110, 130, 150, 170, 190].map((x) => `<path d="M${x} 162 V178"/>`).join('')}<path d="M0 170 H200"/></g><g stroke="#3E6CD6" stroke-width="2.4" opacity=".7">${[20, 60, 100, 140, 180].map((x) => `<path d="M${x} 162 V178"/>`).join('')}</g><path d="M0 162 H200 M0 178 H200" stroke="${INK}" stroke-width="2"/>`, over: `<path d="M142 170 L162 190 L152 194 Z M142 170 L168 178 L164 188 Z" fill="#E2445C" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` };
-    case 'overall': return { sleeve: null, clip: `<path d="M50 200 V164 H150 V200 Z" fill="#5B8DEF" stroke="${INK}" stroke-width="2.5"/><rect x="80" y="166" width="40" height="18" rx="4" fill="#7BA4F5" stroke="#3B6AD0" stroke-width="2"/><path d="M60 164 L66 140 M140 164 L134 140" stroke="#5B8DEF" stroke-width="9" stroke-linecap="round"/><circle cx="62" cy="164" r="3.2" fill="#FFD34D"/><circle cx="138" cy="164" r="3.2" fill="#FFD34D"/>` };
-    case 'hoodie': return { sleeve: '#C9B8FF', clip: L(NECK_R, '#C9B8FF', '#8D78E0') + `<path d="M86 156 L84 178 M114 156 L116 178" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="84" cy="180" r="3" fill="#fff"/><circle cx="116" cy="180" r="3" fill="#fff"/><path d="M76 186 H124 V200 H76 Z" fill="#B3A0F5" stroke="#8D78E0" stroke-width="2"/>` };
-    case 'songkran': return { sleeve: '#4FC3F7', clip: L(NECK_V, '#4FC3F7', '#1E88C8') + flower5(60, 172, 5, '#FFFFFF') + flower5(140, 168, 5, '#FF8FB1') + flower5(122, 190, 4.5, '#FFE38A', '#FF8FB1') + flower5(78, 192, 4.5, '#FF8FB1') + flower5(160, 188, 4, '#FFFFFF') + L('M78 147 L100 165 L84 170 Z', '#29A3E0', '#1E88C8', 2) + L('M122 147 L100 165 L116 170 Z', '#29A3E0', '#1E88C8', 2) };
-    case 'santa': return { sleeve: '#E8344E', clip: L(NECK_R, '#E8344E', '#B01E36') + `<rect x="0" y="170" width="200" height="8" fill="#2A2238"/><rect x="92" y="168" width="16" height="12" rx="2" fill="none" stroke="#F2B705" stroke-width="3"/><rect x="0" y="184" width="200" height="16" fill="#FFFFFF"/><path d="M100 153 V170" stroke="#fff" stroke-width="5"/>`, over: `<path d="M52 146 Q100 162 148 146" stroke="#FFFFFF" stroke-width="7" fill="none" stroke-linecap="round"/>` };
-    case 'cny': return { sleeve: '#D7263D', clip: L(NECK_R, '#D7263D', '#9E1428') + `<path d="M100 153 Q114 162 124 176" stroke="#F2B705" stroke-width="3" fill="none"/><path d="M104 160 h8 M112 166 h8 M118 173 h8" stroke="#F2B705" stroke-width="3" stroke-linecap="round"/>` + flower5(66, 178, 5, '#F2B705', '#D7263D') + flower5(150, 186, 4, '#F2B705', '#D7263D'), over: `<path d="M78 147 Q100 156 122 147 L122 153 Q100 162 78 153 Z" fill="#F2B705" stroke="#B88300" stroke-width="1.5"/>` };
-    case 'cape': return { sleeve: '#3B2A5C', clip: L(NECK_V, '#3B2A5C', '#1F1535') + `<path d="M100 168 V200" stroke="#1F1535" stroke-width="2"/><circle cx="100" cy="176" r="3" fill="#FF8A3D"/><circle cx="100" cy="188" r="3" fill="#FF8A3D"/>`, over: L('M58 150 L30 112 L80 146 Z', '#7E57C2', INK, 2.5) + L('M142 150 L170 112 L120 146 Z', '#7E57C2', INK, 2.5) };
-    case 'grad': return { sleeve: '#2B2540', clip: L(NECK_V, '#2B2540', '#15111F') + `<path d="M80 147 L100 165 L92 200 M120 147 L100 165 L108 200" stroke="#F2B705" stroke-width="5" fill="none"/><path d="M92 165 L100 173 L108 165" stroke="#fff" stroke-width="3" fill="none"/>` };
-    case 'sport': return { sleeve: '#FFC83D', clip: L(NECK_R, '#FFC83D', '#D99A00') + `<path d="M40 150 V200 M160 150 V200" stroke="#3E6CD6" stroke-width="8"/><text x="100" y="192" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="24" fill="#3E6CD6">1</text>`, over: `<path d="M62 146 Q100 160 138 146" stroke="#3E6CD6" stroke-width="5" fill="none" stroke-linecap="round"/>` };
-    case 'love': return { sleeve: '#FF8FB1', clip: L(NECK_R, '#FF8FB1', '#D9467A') + heart(100, 178, 1.5, '#FF3D6E', '#fff', 2.5) + `<path d="M10 194 H190" stroke="#fff" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>` };
+    // ── นักเรียนชาย: เสื้อเชิ้ตขาว ปักชื่อที่อก กางเกงขาสั้นสีกรมท่า ──
+    case 'school_m': return { sleeve: '#FFFFFF',
+      clip: P(NECK_V, '#FFFFFF', '#B9B2D6') + `<path d="M100 165 V200" stroke="#D5CFEA" stroke-width="2"/>` + [172, 181].map((y) => `<circle cx="104" cy="${y}" r="1.8" fill="#D5CFEA"/>`).join('') +
+        `<rect x="62" y="166" width="20" height="14" rx="3" fill="#fff" stroke="#B9B2D6" stroke-width="1.8"/><path d="M118 160 h16 M118 165 h12" stroke="#3E6CD6" stroke-width="2" stroke-linecap="round"/>`,
+      over: P('M78 147 L100 165 L84 171 Z', '#FFFFFF', '#B9B2D6', 2) + P('M122 147 L100 165 L116 171 Z', '#FFFFFF', '#B9B2D6', 2),
+      low: P(SHORTS, '#2F4A8A', '#1E3266') + `<path d="M57 166 Q100 172 143 166" stroke="#1E3266" stroke-width="3" fill="none"/>`, feet: '#3A3048' };
+    // ── นักเรียนหญิง: เสื้อคอบัว โบว์กรมท่า กระโปรงจีบ ──
+    case 'school_f': return { sleeve: '#FFFFFF',
+      clip: P(NECK_R, '#FFFFFF', '#B9B2D6'),
+      over: P('M70 146 Q74 164 98 158 L100 153 Q84 152 70 146 Z', '#FFFFFF', '#B9B2D6', 2) + P('M130 146 Q126 164 102 158 L100 153 Q116 152 130 146 Z', '#FFFFFF', '#B9B2D6', 2) +
+        `<path d="M100 160 L88 153 L88 167 Z M100 160 L112 153 L112 167 Z" fill="#2F4A8A" stroke="#1E3266" stroke-width="1.6" stroke-linejoin="round"/><path d="M98 162 L94 176 M102 162 L106 176" stroke="#2F4A8A" stroke-width="3.5" stroke-linecap="round"/><circle cx="100" cy="160" r="3.2" fill="#22386E"/>`,
+      low: P(SKIRT, '#2F4A8A', '#1E3266') + [66, 78, 90, 100, 110, 122, 134].map((x) => `<path d="M${x + (x - 100) * 0.05} 167 L${x + (x - 100) * 0.3} 188" stroke="#1E3266" stroke-width="1.6"/>`).join(''), feet: '#3A3048' };
+    // ── ลูกเสือ: เสื้อกากี กระเป๋าอก ผ้าผูกคอ + ห่วงสวม ──
+    case 'scout': return { sleeve: '#C9A66B',
+      clip: P(NECK_V, '#C9A66B', '#8E7140') + [[66, 162], [116, 162]].map(([x, y]) => `<rect x="${x}" y="${y}" width="18" height="15" rx="2" fill="#BC9A5E" stroke="#8E7140" stroke-width="1.6"/><path d="M${x} ${y + 5} H${x + 18}" stroke="#8E7140" stroke-width="1.6"/><circle cx="${x + 9}" cy="${y + 3}" r="1.6" fill="#6B522B"/>`).join(''),
+      over: P('M64 146 Q100 162 136 146 L104 182 L100 176 L96 182 Z', '#F2B705', '#C2410C', 2.4) + `<ellipse cx="100" cy="162" rx="6" ry="4.5" fill="#8A5A2B" stroke="#5A3A1A" stroke-width="1.6"/>`,
+      low: P(SHORTS, '#B38E52', '#8E7140'), feet: '#5A3A1A' };
+    // ── ชุดไทยชาย (ราชปะแตน): เสื้อขาวคอตั้ง กระดุมทอง 5 เม็ด + โจงกระเบน + ถุงเท้าขาว ──
+    case 'thai_m': return { sleeve: '#FFFFFF',
+      clip: P(NECK_R, '#FFFFFF', '#C9C3E0') + `<path d="M100 155 V200" stroke="#C9C3E0" stroke-width="2"/>` + [159, 166, 173, 180].map((y) => `<circle cx="100" cy="${y}" r="2.6" fill="#F2B705" stroke="#B88300" stroke-width="1.1"/>`).join('') +
+        `<path d="M64 162 h12 M124 162 h12" stroke="#C9C3E0" stroke-width="2" stroke-linecap="round"/>`,
+      over: `<path d="M77 146 Q100 157 123 146 L123 152 Q100 163 77 152 Z" fill="#FFFFFF" stroke="#C9C3E0" stroke-width="2"/><circle cx="100" cy="155" r="2.6" fill="#F2B705" stroke="#B88300" stroke-width="1.1"/>`,
+      low: P('M56 164 Q100 172 144 164 L152 182 Q138 190 124 184 Q112 190 100 184 Q88 190 76 184 Q62 190 48 182 Z', '#6A3FA0', '#45246F') +
+        `<path d="M100 170 V184 M80 172 Q76 178 78 184 M120 172 Q124 178 122 184" stroke="#45246F" stroke-width="1.8" fill="none"/><path d="M60 168 Q100 176 140 168" stroke="#F2B705" stroke-width="2" fill="none"/>`, feet: '#FFFFFF' };
+    // ── ชุดไทยหญิง (แบบชุดไทยจักรี): สไบปักทองพาดเฉียง ผ้าซิ่นจีบหน้านาง เข็มขัดทอง กำไล สร้อย ──
+    case 'thai_f': return { sleeve: null, cuff: '#F2B705',
+      clip: P(NECK_R, '#F6D57A', '#C99A1E') + `<path d="M28 148 Q60 138 84 152 Q118 174 190 176 V196 Q116 196 74 170 Q56 158 28 164 Z" fill="#E9B83C" stroke="#A9780B" stroke-width="2" stroke-linejoin="round"/>` +
+        `<path d="M30 152 Q62 144 82 157 Q118 180 190 182" stroke="#FFF1B8" stroke-width="2" fill="none" stroke-dasharray="1 4" stroke-linecap="round"/>` +
+        [[56, 152], [76, 160], [96, 170], [118, 178], [142, 184], [166, 186]].map(([x, y]) => `<path d="M${x} ${y - 4} L${x + 4} ${y} L${x} ${y + 4} L${x - 4} ${y} Z" fill="#E8457A"/><circle cx="${x}" cy="${y}" r="1.2" fill="#fff"/>`).join(''),
+      low: P(LONG, '#B23A7A', '#7A1F52') + `<path d="M52 186 Q100 193 148 186" stroke="#F2B705" stroke-width="4" fill="none"/>` + [72, 128].map((x) => `<path d="M${x} 172 l4 4 l-4 4 l-4 -4 Z" fill="#F2B705"/>`).join('') +
+        `<path d="M92 170 L88 192 M100 170 V194 M108 170 L112 192" stroke="#7A1F52" stroke-width="1.8"/>` + belt('#F2B705', '#F2B705'),
+      over: `<path d="M80 150 Q100 166 120 150" stroke="#F2B705" stroke-width="2.6" fill="none"/><path d="M100 158 l4 5 l-4 5 l-4 -5 Z" fill="#E8344E" stroke="#B88300" stroke-width="1.2"/>`, feet: null };
+    // ── ไทยเรือนต้น: เสื้อคอกลม แขนสามส่วน กระดุมหน้า + ผ้าซิ่นลายขวาง ──
+    case 'thai_rt': return { sleeve: '#FFD3E0', cuff: '#FFD3E0',
+      clip: P(NECK_R, '#FFD3E0', '#E58FAE') + `<path d="M100 154 V200" stroke="#E58FAE" stroke-width="2"/>` + [159, 166, 173, 180].map((y) => `<circle cx="100" cy="${y}" r="2.3" fill="#fff" stroke="#E58FAE" stroke-width="1"/>`).join(''),
+      low: `<clipPath id="skrt"><path d="${LONG}"/></clipPath>` + P(LONG, '#2E8B6E', '#1E5E4A') +
+        `<g clip-path="url(#skrt)">${[170, 177, 184, 191].map((y, i) => `<rect x="40" y="${y}" width="120" height="3.5" fill="${['#F2B705', '#E8457A', '#F2B705', '#E8457A'][i]}"/>`).join('')}</g>` + P(LONG, 'none', '#1E5E4A'), feet: null };
+    // ── ม่อฮ่อม: เสื้อสีคราม + ผ้าขาวม้าคาดเอว + กางเกงสะดอ ──
+    case 'mohom': return { sleeve: '#2D3E7A',
+      clip: P(NECK_V, '#2D3E7A', '#1C2752') + `<path d="M100 165 V200" stroke="#4D62A8" stroke-width="2" stroke-dasharray="3 3"/>`,
+      low: P(SHORTS, '#2D3E7A', '#1C2752') + `<path d="M56 160 Q100 168 144 160 L144 172 Q100 180 56 172 Z" fill="#E2445C" stroke="#9E1F35" stroke-width="1.8"/>` +
+        `<path d="M70 162 V176 M86 164 V178 M114 164 V178 M130 162 V176" stroke="#fff" stroke-width="2.2" opacity=".85"/><path d="M57 166 Q100 174 143 166" stroke="#3E6CD6" stroke-width="2" fill="none"/>` +
+        P('M140 166 L156 184 L146 188 Z', '#E2445C', '#9E1F35', 1.8) + P('M140 166 L160 172 L158 182 Z', '#E2445C', '#9E1F35', 1.8) };
+    // ── สงกรานต์: เสื้อลายดอกชบา สีฟ้าสด ──
+    case 'songkran': return { sleeve: '#29B6F6', cuff: '#7FD3FA',
+      clip: P(NECK_V, '#29B6F6', '#0E86BF') + [[56, 172, '#FF5D73'], [140, 166, '#FFD34D'], [120, 190, '#FF8FB1'], [76, 192, '#FFFFFF'], [162, 188, '#FF5D73']].map(([x, y, c]) =>
+        `<path d="M${x - 9} ${y + 3} q-5 -8 3 -10" fill="#3FA35A"/>` + flower5(x, y, 5.5, c, '#FFF3B0') + `<circle cx="${x}" cy="${y}" r="1.4" fill="#E0688F"/>`).join(''),
+      over: P('M78 147 L100 165 L84 170 Z', '#7FD3FA', '#0E86BF', 2) + P('M122 147 L100 165 L116 170 Z', '#7FD3FA', '#0E86BF', 2) };
+    // ── ซานต้า: เสื้อแดงขลิบขนขาว เข็มขัดดำหัวทอง รองเท้าบูต ──
+    case 'santa': return { sleeve: '#E8344E', cuff: '#FFFFFF',
+      clip: P(NECK_R, '#E8344E', '#B01E36') + `<rect x="94" y="150" width="12" height="50" fill="#FFFFFF"/>`,
+      low: P('M56 162 Q100 170 144 162 L152 182 Q100 190 48 182 Z', '#E8344E', '#B01E36') + `<path d="M50 180 Q100 188 150 180 L152 186 Q100 195 48 186 Z" fill="#FFFFFF" stroke="#E6E0F2" stroke-width="1.6"/><rect x="94" y="168" width="12" height="16" fill="#fff"/>` +
+        `<path d="M57 161 Q100 169 143 161 L143 169 Q100 177 57 169 Z" fill="#2A2238"/><rect x="91" y="161" width="18" height="12" rx="2" fill="none" stroke="#F2B705" stroke-width="3"/>`,
+      over: `<path d="M50 146 Q100 164 150 146" stroke="#FFFFFF" stroke-width="8" fill="none" stroke-linecap="round"/>`, feet: '#2A2238' };
+    // ── เสื้อไหมพรมคริสต์มาส: ลายซิกแซก เกล็ดหิมะ ──
+    case 'sweater': return { sleeve: '#2E8B57', cuff: '#E8344E',
+      clip: P(NECK_R, '#2E8B57', '#1D6B40') + `<path d="M10 166 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6 l8 -6 l8 6" stroke="#E8344E" stroke-width="4" fill="none"/>` +
+        [[72, 180], [100, 184], [128, 180]].map(([x, y]) => `<g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M${x - 6} ${y} H${x + 6} M${x} ${y - 6} V${y + 6} M${x - 4} ${y - 4} L${x + 4} ${y + 4} M${x + 4} ${y - 4} L${x - 4} ${y + 4}"/></g>`).join(''),
+      over: `<path d="M62 147 Q100 162 138 147" stroke="#E8344E" stroke-width="6" fill="none" stroke-linecap="round"/>` };
+    // ── กี่เพ้า: คอจีน กระดุมปมจีนเฉียง ลายดอกโบตั๋นทอง ผ่าข้าง ──
+    case 'cny': return { sleeve: '#D7263D', cuff: '#F2B705',
+      clip: P(NECK_R, '#D7263D', '#9E1428') + `<path d="M100 153 Q116 160 126 178" stroke="#F2B705" stroke-width="2.6" fill="none"/>` + knot(110, 158) + knot(119, 166) + knot(125, 175) +
+        flower5(68, 172, 6, '#F2B705', '#FF8A3D') + `<path d="M60 180 q6 -2 10 2" stroke="#F2B705" stroke-width="2" fill="none"/>`,
+      low: P(LONG, '#D7263D', '#9E1428') + `<path d="M140 168 L146 190" stroke="#9E1428" stroke-width="2"/><path d="M52 188 Q100 195 148 188" stroke="#F2B705" stroke-width="3" fill="none"/>` + flower5(86, 182, 4.5, '#F2B705', '#FF8A3D'),
+      over: `<path d="M78 147 Q100 157 122 147 L122 153 Q100 163 78 153 Z" fill="#D7263D" stroke="#F2B705" stroke-width="2"/>`, feet: '#2A2238' };
+    // ── เสื้อตังจวง (ชาย): กระดุมปมจีน 5 คู่ ลายวงกลมมงคล ──
+    case 'tang': return { sleeve: '#C8102E', cuff: '#F2B705',
+      clip: P(NECK_R, '#C8102E', '#8A0B20') + `<path d="M100 154 V200" stroke="#8A0B20" stroke-width="2"/>` + [158, 165, 172, 179].map((y) => knot(100, y)).join('') +
+        [[70, 172], [130, 172]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#F2B705" stroke-width="2"/><path d="M${x - 3} ${y} H${x + 3} M${x} ${y - 3} V${y + 3}" stroke="#F2B705" stroke-width="2"/>`).join(''),
+      over: `<path d="M78 147 Q100 157 122 147 L122 153 Q100 163 78 153 Z" fill="#C8102E" stroke="#F2B705" stroke-width="2"/>`,
+      low: P(SHORTS, '#2A2238', '#120E1A'), feet: '#2A2238' };
+    // ── แวมไพร์: ผ้าคลุมดำซับแดง คอปกตั้ง เสื้อขาว เข็มกลัดแดง ──
+    case 'cape': return { sleeve: '#2A1E3F',
+      back: `<path d="M56 138 L16 196 Q100 186 184 196 L144 138 Z" fill="#2A1E3F" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M60 146 L30 192 Q100 184 170 192 L140 146 Z" fill="#B3123A"/>`,
+      clip: P(NECK_V, '#FFFFFF', '#C9C3E0') + `<path d="M10 150 L70 146 L96 200 H10 Z M190 150 L130 146 L104 200 H190 Z" fill="#2A1E3F"/>`,
+      over: P('M64 150 L42 126 L86 146 Z', '#2A1E3F', INK, 2.2) + P('M136 150 L158 126 L114 146 Z', '#2A1E3F', INK, 2.2) + `<path d="M66 147 L50 131 L80 145 Z M134 147 L150 131 L120 145 Z" fill="#B3123A"/><circle cx="100" cy="160" r="5" fill="#E8344E" stroke="#F2B705" stroke-width="2"/>` };
+    // ── แม่มดน้อย: ชุดม่วง เข็มขัดส้มหัวทอง กระโปรงชายแหลม ลายดาว ──
+    case 'witch': return { sleeve: '#6B4FB8', cuff: '#FF8A3D',
+      clip: P(NECK_R, '#6B4FB8', '#45308A') + star(76, 170, 4, '#FFD34D') + star(128, 176, 3.5, '#FFD34D'),
+      low: P('M58 163 Q100 169 142 163 L156 188 L144 182 L136 192 L124 184 L112 194 L100 185 L88 194 L76 184 L64 192 L56 182 L44 188 Z', '#6B4FB8', '#45308A') + star(80, 182, 3.5, '#FFD34D') + star(122, 180, 3, '#FFD34D') + belt('#FF8A3D', '#F2B705'),
+      over: `<path d="M74 148 Q100 160 126 148" stroke="#FF8A3D" stroke-width="5" fill="none" stroke-linecap="round"/>`, feet: '#2A1E3F' };
+    // ── ครุยรับปริญญา: เสื้อคลุมดำ แถบกำมะหยี่สีทองที่สาบหน้า แขนกว้าง ──
+    case 'grad': return { sleeve: '#2B2540', cuff: '#F2B705',
+      clip: P(NECK_V, '#2B2540', '#15111F') + `<path d="M80 147 L100 165 L120 147 Z" fill="#FFFFFF"/><path d="M80 147 L92 200 M120 147 L108 200" stroke="#F2B705" stroke-width="7"/><path d="M80 147 L92 200 M120 147 L108 200" stroke="#E8344E" stroke-width="2"/>`,
+      low: P(LONG, '#2B2540', '#15111F') + `<path d="M92 166 L90 192 M108 166 L110 192" stroke="#F2B705" stroke-width="7"/><path d="M92 166 L90 192 M108 166 L110 192" stroke="#E8344E" stroke-width="2"/>`, feet: '#15111F' };
+    // ── กีฬาสี: เสื้อกีฬามีเบอร์ กางเกงขาสั้นแถบข้าง ──
+    case 'sport': return { sleeve: '#FFC83D', cuff: '#3E6CD6',
+      clip: P(NECK_V, '#FFC83D', '#D99A00') + `<path d="M48 150 V200 M152 150 V200" stroke="#3E6CD6" stroke-width="7"/><text x="100" y="186" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="17" fill="#3E6CD6">10</text>`,
+      over: `<path d="M78 147 L100 165 L122 147" stroke="#3E6CD6" stroke-width="4" fill="none" stroke-linejoin="round"/>`,
+      low: P(SHORTS, '#3E6CD6', '#24489E') + `<path d="M56 168 L52 184 M144 168 L148 184" stroke="#fff" stroke-width="3"/>`, feet: '#FFFFFF' };
+    // ── เสื้อหัวใจ (วาเลนไทน์/ปีใหม่) ──
+    case 'love': return { sleeve: '#FF8FB1', cuff: '#FFFFFF',
+      clip: P(NECK_R, '#FF8FB1', '#D9467A') + heart(100, 176, 1.6, '#FF3D6E', '#fff', 2.5) + heart(66, 170, 0.6, '#fff') + heart(136, 182, 0.6, '#fff') + `<path d="M10 194 H190" stroke="#fff" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round"/>`,
+      over: `<path d="M64 147 Q100 162 136 147" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round"/>` };
+    // ── ฮู้ด: เชือกรูด กระเป๋าจิงโจ้ ฮู้ดพับรอบคอ ──
+    case 'hoodie': return { sleeve: '#B9A5FF', cuff: '#9A84F0',
+      clip: P(NECK_R, '#B9A5FF', '#7F68DB') + `<path d="M88 156 L86 176 M112 156 L114 176" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="86" cy="178" r="3" fill="#fff"/><circle cx="114" cy="178" r="3" fill="#fff"/>` +
+        `<path d="M72 184 Q72 176 82 176 H118 Q128 176 128 184 V200 H72 Z" fill="#A893FA" stroke="#7F68DB" stroke-width="2"/>`,
+      over: `<path d="M56 144 Q100 170 144 144" stroke="#9A84F0" stroke-width="9" fill="none" stroke-linecap="round"/>` };
+    // ── เอี๊ยม + เสื้อยืดลายขวาง ──
+    case 'overall': return { sleeve: '#FFFFFF', cuff: '#FF8FB1',
+      clip: P(NECK_R, '#FFFFFF', '#E0C8D4') + [158, 166].map((y) => `<path d="M10 ${y} H190" stroke="#FF8FB1" stroke-width="3.5"/>`).join('') +
+        `<path d="M64 168 H136 V200 H64 Z" fill="#5B8DEF" stroke="#3B6AD0" stroke-width="2"/><rect x="84" y="172" width="32" height="14" rx="4" fill="#7BA4F5" stroke="#3B6AD0" stroke-width="1.8"/><path d="M68 168 L62 146 M132 168 L138 146" stroke="#5B8DEF" stroke-width="8" stroke-linecap="round"/><circle cx="68" cy="168" r="3.2" fill="#FFD34D"/><circle cx="132" cy="168" r="3.2" fill="#FFD34D"/>`,
+      low: P(SHORTS, '#5B8DEF', '#3B6AD0') };
+    // ── รุ่นเก่า (ยังวาดได้ ไม่อยู่ในรายการ) ──
+    case 'school': return outfit('school_m');
+    case 'pakama': return outfit('mohom');
     default: return null;
+  }
+}
+
+// ของตกแต่งรอบตัว / บนหน้า
+function decoration(t) {
+  const sp = (x, y, r, c) => `<path d="M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z" fill="${c}"/>`;
+  switch (t) {
+    case 'powder': return [[64, 128], [70, 136], [136, 128], [130, 136], [100, 92]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="${i === 4 ? 7 : 4.5}" ry="${i === 4 ? 4 : 3}" fill="#fff" opacity=".9"/>`).join('') + `<path d="M58 126 q4 3 0 8 M142 126 q-4 3 0 8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    case 'sparkle': return sp(28, 60, 9, '#FFD34D') + sp(176, 92, 7, '#FFD34D') + sp(170, 38, 5, '#fff') + sp(24, 130, 6, '#FFE38A') + sp(184, 150, 5, '#FFD34D') + `<circle cx="40" cy="96" r="2.4" fill="#FFE38A"/><circle cx="160" cy="120" r="2" fill="#fff"/>`;
+    case 'hearts': return heart(28, 70, 1.1, '#FF6B9A') + heart(176, 56, 0.9, '#FF8FB1') + heart(182, 118, 0.7, '#FF3D6E') + heart(22, 128, 0.7, '#FF8FB1');
+    case 'petals': return [[26, 54, '#FF9DB5', 20], [176, 70, '#FFD34D', -30], [168, 130, '#FF9DB5', 50], [30, 120, '#C9A6FF', -10], [150, 30, '#FF9DB5', 80]].map(([x, y, c, r]) => `<ellipse cx="${x}" cy="${y}" rx="7.5" ry="4.2" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('');
+    case 'snow': return [[26, 50], [176, 66], [168, 128], [32, 118], [150, 26], [56, 26]].map(([x, y], i) => `<g stroke="#7FBEF0" stroke-width="2.4" stroke-linecap="round"><path d="M${x - 5} ${y} H${x + 5} M${x} ${y - 5} V${y + 5} M${x - 3.5} ${y - 3.5} L${x + 3.5} ${y + 3.5} M${x + 3.5} ${y - 3.5} L${x - 3.5} ${y + 3.5}"/></g><circle cx="${x}" cy="${y}" r="1.6" fill="#BFE3FF"/>`).join('');
+    case 'confetti': return [[26, 56, '#FF6B9A', 20], [178, 64, '#7CC4FF', -30], [170, 128, '#FFD34D', 50], [28, 122, '#7BD88F', -10], [150, 28, '#C9A6FF', 70], [52, 30, '#FFD34D', 30]].map(([x, y, c, r]) => `<rect x="${x - 4}" y="${y - 2}" width="8" height="4" rx="1" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('') + `<circle cx="40" cy="90" r="2.6" fill="#FF8FB1"/><circle cx="164" cy="98" r="2.6" fill="#7BD88F"/>`;
+    case 'bubbles': return [[26, 62, 8], [176, 74, 6], [168, 126, 9], [32, 124, 5], [152, 34, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#BFE3FF" fill-opacity=".35" stroke="#7CC4FF" stroke-width="1.8"/><circle cx="${x - r / 3}" cy="${y - r / 3}" r="${r / 4}" fill="#fff"/>`).join('');
+    case 'notes': return [[30, 60, '#8A5BD6'], [172, 76, '#FF6B9A'], [26, 124, '#3E7BD6']].map(([x, y, c]) => `<path d="M${x} ${y} V${y - 16} L${x + 10} ${y - 19} V${y - 4}" stroke="${c}" stroke-width="2.4" fill="none" stroke-linejoin="round"/><ellipse cx="${x - 3}" cy="${y}" rx="4" ry="3" fill="${c}"/><ellipse cx="${x + 7}" cy="${y - 4}" rx="4" ry="3" fill="${c}"/>`).join('');
+    default: return '';
   }
 }
 
@@ -242,6 +372,9 @@ function hat(t) {
     case 'strawberry': return `<path d="M48 84 Q48 30 100 28 Q152 30 152 84 Z" fill="#FF5D73" ${o('#D93A52')}/>${[[70, 58], [92, 46], [116, 48], [134, 64], [82, 74], [108, 68], [124, 80], [64, 78]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="2.4" ry="3.6" fill="#FFE38A"/>`).join('')}<path d="M100 34 L82 20 L95 24 L100 8 L105 24 L118 20 Z" fill="#4FD69C" ${o('#2F9E63')}/>`;
     case 'tiara': return `<path d="M62 76 Q100 62 138 76 L134 56 L120 66 L112 44 L100 62 L88 44 L80 66 L66 56 Z" fill="#F1EEFF" stroke="#B9B3D6" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="60" r="6" fill="#FF6B9A"/><circle cx="80" cy="66" r="3.5" fill="#7CC4FF"/><circle cx="120" cy="66" r="3.5" fill="#7CC4FF"/>`;
     case 'mushroom': return `<path d="M38 82 Q42 20 100 20 Q158 20 162 82 Q100 70 38 82 Z" fill="#FF6B6B" ${o('#D94848')}/><circle cx="74" cy="46" r="9" fill="#fff"/><circle cx="112" cy="36" r="7" fill="#fff"/><circle cx="136" cy="60" r="8" fill="#fff"/><circle cx="96" cy="62" r="5" fill="#fff"/><circle cx="56" cy="68" r="4" fill="#fff"/>`;
+    case 'ngob': return `<path d="M24 82 L100 30 L176 82 Q100 92 24 82 Z" fill="#E9C98A" stroke="#A9803F" stroke-width="2.4" stroke-linejoin="round"/><path d="M50 64 L150 64 M38 74 L162 74 M68 50 L132 50 M100 30 V88 M70 52 L56 84 M130 52 L144 84" stroke="#C49A55" stroke-width="1.6"/><path d="M60 84 Q100 96 140 84" stroke="#8A5A2B" stroke-width="3" fill="none"/>`;
+    case 'beret': return `<ellipse cx="96" cy="58" rx="46" ry="16" fill="#3F7A4A" stroke="#2A5532" stroke-width="2.2" transform="rotate(-8 96 58)"/><path d="M60 70 Q100 80 140 66" stroke="#2A5532" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="76" cy="62" r="6.5" fill="#F2B705" stroke="#B88300" stroke-width="1.6"/><path d="M76 58 v8 M72 62 h8" stroke="#B88300" stroke-width="1.6"/>`;
+    case 'witch': return `<path d="M58 72 Q86 50 96 18 Q104 4 128 10 Q112 16 112 30 Q114 52 142 72 Z" fill="#45308A" stroke="#2A1E5C" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="100" cy="74" rx="60" ry="11" fill="#5B3FB0" stroke="#2A1E5C" stroke-width="2.2"/><path d="M64 66 Q100 58 136 66 L136 72 Q100 64 64 72 Z" fill="#FF8A3D"/><rect x="93" y="60" width="14" height="11" rx="2" fill="none" stroke="#F2B705" stroke-width="2.6"/>${star(118, 36, 4, '#FFD34D')}`;
     case 'santa': return `<path d="M52 78 C58 38 94 22 128 30 C152 36 164 54 166 70 L150 80 Z" fill="#E8344E" stroke="#B01E36" stroke-width="2" stroke-linejoin="round"/><circle cx="166" cy="72" r="10" fill="#fff" stroke="#E6E0F2" stroke-width="2"/><rect x="44" y="68" width="112" height="18" rx="9" fill="#fff" stroke="#E6E0F2" stroke-width="2"/>`;
     case 'chada': return `<path d="M100 4 L106 26 L94 26 Z" fill="#F2B705" stroke="#B88300" stroke-width="1.6" stroke-linejoin="round"/><path d="M90 26 H110 L116 44 H84 Z" fill="#F2B705" stroke="#B88300" stroke-width="1.6" stroke-linejoin="round"/><path d="M80 44 H120 L128 62 H72 Z" fill="#F2B705" stroke="#B88300" stroke-width="1.6" stroke-linejoin="round"/><rect x="64" y="62" width="72" height="14" rx="5" fill="#F2B705" stroke="#B88300" stroke-width="1.6"/><circle cx="100" cy="69" r="4" fill="#E8344E"/><circle cx="82" cy="69" r="2.6" fill="#2EB872"/><circle cx="118" cy="69" r="2.6" fill="#2EB872"/><circle cx="100" cy="53" r="2.6" fill="#E8344E"/><circle cx="100" cy="35" r="2.2" fill="#E8344E"/><path d="M64 70 Q46 64 46 84 Q56 78 64 80 Z M136 70 Q154 64 154 84 Q144 78 136 80 Z" fill="#F2B705" stroke="#B88300" stroke-width="1.6" stroke-linejoin="round"/>`;
     case 'thai_bun': return `<circle cx="100" cy="46" r="19" fill="#3A2A3A"/><path d="M78 60 Q100 52 122 60" stroke="#3A2A3A" stroke-width="8" fill="none" stroke-linecap="round"/>${[[84, 42], [88, 32], [96, 27], [104, 27], [112, 32], [116, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.6" fill="#fff" stroke="#E6E0F2" stroke-width="1"/>`).join('')}<path d="M118 36 L140 22" stroke="#F2B705" stroke-width="3.5" stroke-linecap="round"/><circle cx="141" cy="21" r="4" fill="#F2B705"/><g transform="translate(130 62)">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${(8 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(8 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="6.5" fill="#FF6B9A"/>`).join('')}<circle r="5" fill="#FFD34D"/></g>`;
@@ -257,6 +390,14 @@ function hat(t) {
 
 function accBelow(t) {
   switch (t) {
+    case 'khom': return `<g transform="translate(168 112)"><path d="M-14 -22 Q0 -30 14 -22 L12 12 Q0 16 -12 12 Z" fill="#FFF3D6" stroke="#D9A05B" stroke-width="2" stroke-linejoin="round"/><path d="M-6 -26 V12 M6 -26 V12" stroke="#E8C48A" stroke-width="1.4"/><ellipse cx="0" cy="8" rx="7" ry="5" fill="#FFB020" opacity=".85"/><ellipse cx="0" cy="6" rx="3" ry="4" fill="#FFF1A8"/><circle cx="-20" cy="-30" r="2" fill="#FFE38A"/><circle cx="18" cy="-36" r="1.6" fill="#FFE38A"/></g><path d="M156 152 L162 126" stroke="#D9A05B" stroke-width="1.6"/>`;
+    case 'umbrella': return `<path d="M150 160 L168 74" stroke="#8A5A2B" stroke-width="3.5" stroke-linecap="round"/><g transform="translate(168 74) rotate(10)"><path d="M-34 6 Q0 -34 34 6 Q26 2 17 6 Q8 2 0 6 Q-8 2 -17 6 Q-26 2 -34 6 Z" fill="#FF8A3D" stroke="#C2410C" stroke-width="2" stroke-linejoin="round"/><path d="M0 -14 V6 M-17 -8 L-17 6 M17 -8 L17 6" stroke="#C2410C" stroke-width="1.4"/>${flower5(0, -6, 4, '#FFE38A', '#E8344E')}</g>`;
+    case 'bells': return `<path d="M150 104 Q164 96 178 106" stroke="#E8344E" stroke-width="4" fill="none" stroke-linecap="round"/>${[[154, 120], [174, 122]].map(([x, y]) => `<path d="M${x - 9} ${y + 6} Q${x - 9} ${y - 12} ${x} ${y - 12} Q${x + 9} ${y - 12} ${x + 9} ${y + 6} Z" fill="#F2B705" stroke="#B88300" stroke-width="2" stroke-linejoin="round"/><circle cx="${x}" cy="${y + 8}" r="3" fill="#B88300"/>`).join('')}<path d="M150 104 l-6 -6 l6 -2 Z M178 106 l6 -6 l-6 -2 Z" fill="#3FA35A"/>`;
+    case 'sparkler': return `<path d="M150 160 L172 104" stroke="#8A93A8" stroke-width="3" stroke-linecap="round"/><g transform="translate(174 98)"><circle r="6" fill="#FFF3B0"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M${(8 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(8 * Math.sin(a * Math.PI / 180)).toFixed(1)} L${(17 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(17 * Math.sin(a * Math.PI / 180)).toFixed(1)}" stroke="${a % 90 ? '#FF8A3D' : '#FFD34D'}" stroke-width="2.4" stroke-linecap="round"/>`).join('')}</g>`;
+    case 'oranges': return `<g transform="translate(164 156)">${[[-9, 0], [9, 2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#FF9F1C" stroke="#D97706" stroke-width="2"/><circle cx="${x - 3}" cy="${y - 4}" r="2.4" fill="#FFD38A"/><path d="M${x} ${y - 11} q4 -6 9 -4 q-3 5 -9 4 Z" fill="#3FA35A"/>`).join('')}</g>`;
+    case 'fan': return `<g transform="translate(160 142) rotate(-20)"><path d="M0 0 L-26 -30 Q0 -44 26 -30 Z" fill="#E8344E" stroke="#9E1428" stroke-width="2" stroke-linejoin="round"/>${[-18, -9, 0, 9, 18].map((x) => `<path d="M0 0 L${x} -36" stroke="#F2B705" stroke-width="1.4"/>`).join('')}${flower5(0, -28, 4, '#F2B705', '#FFF3B0')}<circle r="3" fill="#F2B705"/></g>`;
+    case 'broom': return `<path d="M146 168 L176 92" stroke="#8A5A2B" stroke-width="4" stroke-linecap="round"/><path d="M140 168 L132 192 Q146 198 160 192 L152 166 Z" fill="#E9C98A" stroke="#A9803F" stroke-width="2" stroke-linejoin="round"/><path d="M140 170 Q146 174 152 168" stroke="#8A5A2B" stroke-width="3" fill="none"/><path d="M140 178 L138 192 M146 178 L146 194 M152 178 L154 192" stroke="#A9803F" stroke-width="1.4"/>`;
+    case 'pompom': return [[38, 160, '#FF6B9A'], [164, 158, '#FFD34D']].map(([x, y, c]) => `<g transform="translate(${x} ${y})">${[0, 40, 80, 120, 160, 200, 240, 280, 320].map((a) => `<path d="M0 0 L${(16 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(16 * Math.sin(a * Math.PI / 180)).toFixed(1)}" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`).join('')}<circle r="7" fill="${c}"/></g>`).join('');
     case 'watergun': return `<g transform="translate(160 150) rotate(-12)"><rect x="-22" y="-8" width="40" height="16" rx="8" fill="#FF6B9A" stroke="${INK}" stroke-width="2.2"/><rect x="16" y="-4" width="12" height="7" rx="3" fill="#FFD34D" stroke="${INK}" stroke-width="2"/><circle cx="-8" cy="-14" r="9" fill="#7CC4FF" stroke="${INK}" stroke-width="2.2"/><path d="M-14 6 L-18 22 L-6 22 L-4 8" fill="#B49CFF" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="36" cy="-6" r="3" fill="#7CC4FF"/><circle cx="43" cy="-12" r="2.2" fill="#7CC4FF"/><circle cx="40" cy="2" r="2" fill="#7CC4FF"/></g>`;
     case 'bowl': return `<g transform="translate(164 152)"><path d="M-22 -6 H22 Q20 16 0 18 Q-20 16 -22 -6 Z" fill="#D9DEE8" stroke="#8A93A8" stroke-width="2.2" stroke-linejoin="round"/><path d="M-16 4 Q0 12 16 4" stroke="#fff" stroke-width="2" fill="none" opacity=".8"/><ellipse cx="0" cy="-6" rx="22" ry="5" fill="#7CC4FF" stroke="#8A93A8" stroke-width="2"/><circle cx="-7" cy="-7" r="2.6" fill="#FF8FB1"/><circle cx="6" cy="-6" r="2.2" fill="#FFE38A"/></g>`;
     case 'krathong': return `<g transform="translate(160 164)"><ellipse cx="0" cy="8" rx="26" ry="9" fill="#4FB477" stroke="#2F8A55" stroke-width="2"/><path d="M-20 4 L-14 -10 L-8 4 M-8 4 L0 -14 L8 4 M8 4 L14 -10 L20 4" fill="#FFB3C7" stroke="#E0688F" stroke-width="1.8" stroke-linejoin="round"/><rect x="-2" y="-30" width="4" height="18" rx="2" fill="#FFF6E0" stroke="#D8C79A" stroke-width="1"/><path d="M0 -38 Q5 -32 0 -29 Q-5 -32 0 -38 Z" fill="#FFB020"/><path d="M8 -26 V-6 M11 -24 V-6" stroke="#B8732F" stroke-width="1.6"/></g>`;
@@ -290,7 +431,7 @@ function accFace(t) {
 
 // พื้นหลังสี่เหลี่ยมเลิกใช้แล้ว (ไม่ได้แสดงในเกม) — ส่ง { bg: true } เท่านั้นถึงจะวาด
 export function renderAvatar(a = {}, { bg = false } = {}) {
-  const v = { shape: 'round', body: '#B9B8FF', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', pat: 'none', outfit: 'none', bg: '#ECE4FF', ...a };
+  const v = { shape: 'round', body: '#B9B8FF', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', pat: 'none', outfit: 'none', deco: 'none', bg: '#ECE4FF', ...a };
   const id = (++UID).toString(36), g = String(v.bg).startsWith('gr:') && GRAD[v.bg.slice(3)];
   if (!(v.shape in TOP)) v.shape = 'round';
   const dy = TOP[v.shape] - 62;
@@ -300,6 +441,6 @@ export function renderAvatar(a = {}, { bg = false } = {}) {
       `<rect width="200" height="200" rx="48" fill="${g ? `url(#g${id})` : v.bg}"/><circle cx="40" cy="36" r="5" fill="#fff" opacity=".35"/><circle cx="168" cy="164" r="7" fill="#fff" opacity=".25"/>` +
       (v.bg === 'gr:night' ? star(160, 40, 6, '#FFE38A') + star(34, 150, 4, '#FFE38A') + `<circle cx="150" cy="70" r="2" fill="#fff"/><circle cx="56" cy="60" r="1.6" fill="#fff"/>` : '') : '') +
     `<ellipse cx="100" cy="190" rx="54" ry="7" fill="#1E1440" opacity=".14"/>` +
-    `<g>` + body(v.shape, v.body, v.pat, id, v.outfit) + accBelow(v.acc) + cheeks + eyes(v.eyes, v.iris, id, v.body) + mouth(v.mouth) + accFace(v.acc) +
-    `<g transform="translate(0 ${dy})">${hat(v.hat)}</g></g></svg>`;
+    `<g>` + body(v.shape, v.body, v.pat, id, v.outfit) + accBelow(v.acc) + cheeks + (v.deco === 'powder' ? decoration('powder') : '') + eyes(v.eyes, v.iris, id, v.body) + mouth(v.mouth) + accFace(v.acc) +
+    `<g transform="translate(0 ${dy})">${hat(v.hat)}</g>` + (v.deco !== 'powder' ? decoration(v.deco) : '') + `</g></svg>`;
 }
