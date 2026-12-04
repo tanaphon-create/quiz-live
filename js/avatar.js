@@ -10,7 +10,6 @@ export const OPTS = {
   mouth: { label: 'ปาก', items: ['smile', 'cat', 'open', 'grin', 'tongue', 'o', 'kiss', 'fang', 'smirk'] },
   hat: { label: 'หมวก', items: ['none', 'bow', 'crown', 'frog', 'party', 'sprout', 'beanie', 'headphones', 'flower', 'chef', 'halo', 'cap', 'wizard', 'catears', 'strawberry', 'tiara', 'mushroom'] },
   acc: { label: 'ของแต่ง', items: ['none', 'balloon', 'heart', 'bowtie', 'scarf', 'glasses', 'bandaid', 'medal', 'mustache', 'boba', 'wand', 'lei'] },
-  bg: { label: 'พื้นหลัง', items: ['gr:peach', 'gr:sky', 'gr:mint', 'gr:candy', 'gr:sunset', 'gr:night', '#FFE4EC', '#FFF1C9', '#DDF7E3', '#DCEFFF', '#ECE4FF', '#2E2A6B', '#0F766E', '#BE185D', '#1D4ED8', '#334155'] },
 };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -24,7 +23,6 @@ export function randomAvatar() {
     pat: Math.random() < 0.55 ? 'none' : pick(OPTS.pat.items),
     hat: Math.random() < 0.35 ? 'none' : pick(OPTS.hat.items),
     acc: Math.random() < 0.45 ? 'none' : pick(OPTS.acc.items),
-    bg: pick(OPTS.bg.items),
   };
 }
 
@@ -229,7 +227,8 @@ function accFace(t) {
   }
 }
 
-export function renderAvatar(a = {}, { bg = true } = {}) {
+// พื้นหลังสี่เหลี่ยมเลิกใช้แล้ว (ไม่ได้แสดงในเกม) — ส่ง { bg: true } เท่านั้นถึงจะวาด
+export function renderAvatar(a = {}, { bg = false } = {}) {
   const v = { shape: 'round', body: '#B9B8FF', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', pat: 'none', bg: '#ECE4FF', ...a };
   const id = (++UID).toString(36), g = String(v.bg).startsWith('gr:') && GRAD[v.bg.slice(3)];
   if (!(v.shape in TOP)) v.shape = 'round';

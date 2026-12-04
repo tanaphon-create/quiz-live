@@ -1,5 +1,5 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261204a';
+import { renderAvatar, randomAvatar, OPTS, bgCSS } from './avatar.js?v=20261204b';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';

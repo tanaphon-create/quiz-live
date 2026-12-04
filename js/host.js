@@ -1,5 +1,5 @@
 import { connect, TS, isTeacher } from './db.js';
-import { renderAvatar } from './avatar.js?v=20261204a';
+import { renderAvatar } from './avatar.js?v=20261204b';
 import { ghost } from './ghost.js?v=20261204c';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
@@ -8,7 +8,7 @@ import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261204a';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261204b';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {
@@ -456,46 +456,61 @@ function renderCrowd(list) {
     n.classList.toggle('off', p.online === false);
   }
   $$('.buddy', crowd).forEach((n) => !seen.has(n.dataset.uid) && n.remove());
-  if (!chatT && list.length > 1) chatT = setInterval(chatTick, 2300);
+  if (!chatT && list.length) chatT = setInterval(chatTick, 1800);
 }
 
 /* ── ห้องรอ: ตัวการ์ตูนที่ยืนข้างกันเดินมาหากัน คุยกันสั้น ๆ แล้วเดินกลับที่ (แค่หน้าตา ไม่แตะข้อมูลเกม) ── */
 const CHAT = ['สวัสดี!', 'หวัดดี 👋', 'พร้อมยัง?', 'ตื่นเต้นจัง', 'สู้ ๆ นะ!', 'ทำได้แน่', 'ฮ่า ๆ 😆', 'เล่นด้วยกันนะ', 'ใจเต้นตึกตัก', 'ไปลุยกัน!', 'ข้อแรกง่ายมั้ย?', 'อ่านมาแล้ว!', 'ขอให้โชคดี', 'เย้ ✨', '💖', '🙌', '😊', '🤭', '🍀', '🎉'];
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let chatT = null;
+// เดินไปที่ตำแหน่ง dx (พิกเซลจากที่ของตัวเอง) — ยิ่งไกลยิ่งใช้เวลานาน
+function walkTo(el, dx) {
+  const from = parseFloat(el.style.translate) || 0, ms = Math.round(Math.min(2400, Math.max(700, Math.abs(dx - from) * 9)));
+  el.style.transitionDuration = ms + 'ms';
+  el.classList.add('walk'); el.classList.toggle('face-l', dx < from);
+  el.style.translate = `${Math.round(dx)}px 0`;
+  clearTimeout(el._wt); el._wt = setTimeout(() => el.classList.remove('walk'), ms);
+  return ms;
+}
 function chatTick() {
   const crowd = $('#crowd');
   if (phase !== 'lobby' || !crowd) { clearInterval(chatT); chatT = null; $$('#crowd .say-b').forEach((b) => b.remove()); return; }
-  if (document.hidden || calmMotion.matches || document.documentElement.classList.contains('gc-lite')) return;
-  // เรียงตามตำแหน่งบนจอจริง: แถวบนลงล่าง ซ้ายไปขวา
-  const bs = $$('.buddy', crowd).map((el) => ({ el, r: el.getBoundingClientRect() }))
-    .filter((x) => x.r.width && x.r.bottom > 0 && x.r.top < innerHeight)
-    .sort((a, b) => (Math.abs(a.r.top - b.r.top) < 8 ? a.r.left - b.r.left : a.r.top - b.r.top));
-  const busy = bs.filter((x) => x.el.classList.contains('chat')).length;
-  if (busy / 2 >= Math.max(1, Math.min(4, Math.floor(bs.length / 5)))) return;
-  const isBusy = (x) => !!x && x.el.classList.contains('chat');
+  if (document.hidden || calmMotion.matches) return;
+  // ตำแหน่ง "ที่ของตัวเอง" (ไม่นับระยะที่เดินออกไป) เรียงแถวบนลงล่าง ซ้ายไปขวา
+  const bs = $$('.buddy', crowd).map((el) => { const r = el.getBoundingClientRect(), off = parseFloat(el.style.translate) || 0; return { el, x: r.left - off, y: r.top, w: r.width }; })
+    .filter((v) => v.w && v.y < innerHeight)
+    .sort((p, q) => (Math.abs(p.y - q.y) < 8 ? p.x - q.x : p.y - q.y));
+  const busy = (v) => !v || v.el.classList.contains('chat') || v.el.classList.contains('off');
+  // 1) เดินเล่นเอง: สุ่ม 1-3 ตัว เดินไปซ้าย/ขวานิดหน่อย หรือเดินกลับที่
+  const idle = bs.filter((v) => !busy(v) && !v.el.classList.contains('walk'));
+  for (let k = Math.min(idle.length, 1 + Math.floor(Math.random() * 3)); k > 0; k--) {
+    const v = idle.splice(Math.floor(Math.random() * idle.length), 1)[0];
+    const cur = parseFloat(v.el.style.translate) || 0;
+    walkTo(v.el, cur && Math.random() < 0.5 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 38));
+  }
+  // 2) เดินไปหาเพื่อนในแถวเดียวกัน (ห่างกัน 1-3 คน) แล้วคุยกัน
+  const talking = bs.filter((v) => v.el.classList.contains('chat')).length / 2;
+  if (talking >= Math.max(1, Math.min(4, Math.floor(bs.length / 4)))) return;
   const pairs = [];
-  for (let i = 0; i < bs.length - 1; i++) {
-    const a = bs[i], b = bs[i + 1];
-    if (isBusy(a) || isBusy(b) || isBusy(bs[i - 1]) || isBusy(bs[i + 2])) continue;
-    if (a.el.classList.contains('off') || b.el.classList.contains('off') || Math.abs(a.r.top - b.r.top) >= 8) continue;
-    pairs.push([a, b]);
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j <= i + 3 && j < bs.length; j++) {
+    if (Math.abs(bs[i].y - bs[j].y) >= 8) break;
+    if (!busy(bs[i]) && !busy(bs[j])) pairs.push([bs[i], bs[j]]);
   }
   if (!pairs.length) return;
   const [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
-  const step = Math.max(0, (b.r.left - a.r.left - 78) / 2);
+  const gap = Math.max(0, (b.x - a.x - 82) / 2);   // เดินมาเจอกันตรงกลาง ห่างกันพอให้หน้าไม่ชน
   const say = (el, txt) => { hush(el); const q = document.createElement('span'); q.className = 'say-b'; q.textContent = txt; el.append(q); };
   const hush = (el) => { const q = el.querySelector('.say-b'); if (q) q.remove(); };
-  const done = (el) => { hush(el); el.classList.remove('chat', 'walk', 'talk', 'lean-r', 'lean-l'); el.style.translate = ''; };
+  const done = (el) => { hush(el); el.classList.remove('chat', 'talk', 'lean-r', 'lean-l'); walkTo(el, 0); };
   const later = (ms, fn) => setTimeout(() => { if (a.el.isConnected && b.el.isConnected && phase === 'lobby') fn(); else { done(a.el); done(b.el); } }, ms);
   const t1 = CHAT[Math.floor(Math.random() * CHAT.length)];
   let t2 = CHAT[Math.floor(Math.random() * CHAT.length)]; if (t2 === t1) t2 = CHAT[(CHAT.indexOf(t1) + 3) % CHAT.length];
-  a.el.classList.add('chat', 'walk'); b.el.classList.add('chat', 'walk');
-  a.el.style.translate = `${step}px 0`; b.el.style.translate = `${-step}px 0`;
-  later(1100, () => { a.el.classList.remove('walk'); b.el.classList.remove('walk'); a.el.classList.add('talk', 'lean-r'); b.el.classList.add('talk', 'lean-l'); say(a.el, t1); });
-  later(2500, () => { hush(a.el); say(b.el, t2); });
-  later(3900, () => { hush(b.el); a.el.classList.remove('talk', 'lean-r'); b.el.classList.remove('talk', 'lean-l'); a.el.classList.add('walk'); b.el.classList.add('walk'); a.el.style.translate = ''; b.el.style.translate = ''; });
-  later(5000, () => { done(a.el); done(b.el); });
+  a.el.classList.add('chat'); b.el.classList.add('chat');
+  const ms = Math.max(walkTo(a.el, gap), walkTo(b.el, -gap));
+  later(ms + 80, () => { a.el.classList.add('talk', 'lean-r'); b.el.classList.add('talk', 'lean-l'); say(a.el, t1); });
+  later(ms + 1600, () => { hush(a.el); say(b.el, t2); });
+  later(ms + 3100, () => { hush(b.el); a.el.classList.remove('talk', 'lean-r'); b.el.classList.remove('talk', 'lean-l'); say(a.el, CHAT[Math.floor(Math.random() * CHAT.length)]); });
+  later(ms + 4300, () => { done(a.el); done(b.el); });
 }
 $('#crowd').onclick = (e) => {
   const b = e.target.closest('.buddy'); if (!b) return;

@@ -5,7 +5,8 @@
 .floor::before { transform: none; }
 
 /* ── ห้องรอ: ตัวการ์ตูนเดินไปหากันแล้วคุยกัน (host.js ใส่คลาส) ── */
-.buddy { translate: 0 0; transition: translate 1.05s cubic-bezier(.45, .05, .4, 1); }
+.crowd { overflow-x: hidden; }
+.buddy { translate: 0 0; transition: translate 1s cubic-bezier(.45, .05, .4, 1); }
 .buddy.chat { z-index: 3; }
 .buddy.walk .avatar-box { animation: g2Waddle .34s ease-in-out infinite alternate; }
 .buddy.talk .avatar-box { animation: g2Nod .6s ease-in-out infinite; }
@@ -30,7 +31,7 @@
 }
 
 /* ── โหมดเบาเครื่อง: เปิดเองเมื่อเครื่องช้า (ui3d.js) — หยุดของตกแต่งที่ขยับ เหลือแต่สิ่งที่บอกสถานะเกม ── */
-html.gc-lite #gcFest *, html.gc-lite #gcFestFront *, html.gc-lite .av .eyes, html.gc-lite .buddy .avatar-box,
+html.gc-lite #gcFest *, html.gc-lite #gcFestFront *, html.gc-lite .av .eyes,
 html.gc-lite .rk-stars i { animation-play-state: paused !important; }
 html.gc-lite #gcFestFront, html.gc-lite .gf-snow:nth-child(2n), html.gc-lite .gf-flk { display: none !important; }
 html.gc-lite dialog[open] { animation: none; }
