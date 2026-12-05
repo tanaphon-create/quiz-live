@@ -296,10 +296,33 @@ async function loadFiles(files) {
 
 /* ───────── ดัดภาพ + ฟิลเตอร์ ───────── */
 const keyOf = (p) => JSON.stringify([p.src.width, p.src.height, p.rv || 0, p.quad.map((q) => [q.x.toFixed(4), q.y.toFixed(4)]), p.filter]);
+/* สัดส่วนจริงของกระดาษ (กว้าง/สูง) จากมุมที่ถ่ายเอียง — วิธีของ Zhang & He (Whiteboard scanning, 2007):
+   ประมาณทางยาวโฟกัสของกล้องจากกรอบ แล้วคืนรูปทรงสี่เหลี่ยมผืนผ้าจริงในสามมิติ */
+const PAPER = [1.4142, 1.2941, 1.6471, 1.5, 1.3333, 1];        // A4/A-series, Letter, Legal, 2:3, 3:4, จัตุรัส (สูง/กว้าง)
+function trueRatio(P, W, H) {
+  const u0 = W / 2, v0 = H / 2, L = Math.max(W, H);
+  const m = [P[0], P[1], P[3], P[2]].map((p) => [p.x - u0, p.y - v0, 1]);     // m1 บนซ้าย, m2 บนขวา, m3 ล่างซ้าย, m4 ล่างขวา
+  const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const [m1, m2, m3, m4] = m, c14 = X(m1, m4);
+  const k2 = D(c14, m3) / D(X(m2, m4), m3), k3 = D(c14, m2) / D(X(m3, m4), m2);
+  const n2 = m2.map((v, i) => k2 * v - m1[i]), n3 = m3.map((v, i) => k3 * v - m1[i]);
+  const cond = Math.min(Math.abs(n2[2]) * L / Math.hypot(n2[0], n2[1]), Math.abs(n3[2]) * L / Math.hypot(n3[0], n3[1]));   // ด้านคู่ใดคู่หนึ่งเกือบขนาน → ประมาณโฟกัสไม่ได้
+  let f2 = cond > 0.03 ? -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2]) : NaN;
+  if (!(f2 > (0.45 * L) ** 2 && f2 < (2.5 * L) ** 2)) f2 = (0.78 * L) ** 2;     // ประมาณไม่ได้ → ใช้ค่ากล้องมือถือทั่วไป (~26 มม.)
+  const wr = Math.sqrt((n2[0] ** 2 + n2[1] ** 2) / f2 + n2[2] ** 2), hr = Math.sqrt((n3[0] ** 2 + n3[1] ** 2) / f2 + n3[2] ** 2);
+  let r = wr / hr;                                   // กว้าง/สูง
+  if (!isFinite(r) || r <= 0) return null;
+  const tall = r < 1, q = tall ? 1 / r : r;           // ถ้าใกล้ขนาดกระดาษมาตรฐาน ให้ใช้ค่ามาตรฐานไปเลย
+  const snap = PAPER.find((s) => Math.abs(q / s - 1) < 0.035);
+  if (snap) r = tall ? 1 / snap : snap;
+  return r;
+}
 function outSize(p) {
   const W = p.src.width, H = p.src.height, P = p.quad.map((q) => ({ x: q.x * W, y: q.y * H }));
   let w = Math.max(dist(P[0], P[1]), dist(P[3], P[2])), h = Math.max(dist(P[0], P[3]), dist(P[1], P[2]));
-  const k = Math.min(1, MAX_OUT / Math.max(w, h)); return { P, w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)) };
+  const r = trueRatio(P, W, H);
+  if (r) { const big = Math.max(w, h); if (r >= 1) { w = big; h = big / r; } else { h = big; w = big * r; } }
+  const k = Math.min(1, MAX_OUT / Math.max(w, h)); return { P, w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)), r };
 }
 /* ดัดภาพด้วย homography (bilinear) + ฟิลเตอร์ ทำใน JS ล้วน */
 function homography(P, w, h) {       // จากพิกัดผลลัพธ์ → พิกัดภาพต้นฉบับ
@@ -581,5 +604,5 @@ loadSC().then((m) => {
   $('cvState').textContent = !m ? 'โหลดตัวจับกรอบไม่ได้ — ถ่ายแล้วลากมุมเองได้' : ML ? 'AI จับกรอบพร้อมแล้ว' : 'จับกรอบพร้อมแล้ว (โหมดพื้นฐาน)';
   if (!m) say('โหลดตัวจับกรอบไม่ได้ — กดถ่าย แล้วลากมุมเองได้');
 });
-window.__ds = { S, detect, detectOn, track, TR, capture, addPage, loadFiles, buildPDF, process, get SC() { return SC; }, get ML() { return ML; } };
+window.__ds = { trueRatio, S, detect, detectOn, track, TR, capture, addPage, loadFiles, buildPDF, process, get SC() { return SC; }, get ML() { return ML; } };
 })();
