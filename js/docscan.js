@@ -1,5 +1,5 @@
 /* Ghost Class · สแกนเอกสาร
-   กล้อง → จับกรอบกระดาษสด (OpenCV) + ตัวกันสั่น → ถ่าย (กดเอง/อัตโนมัติเมื่อถือนิ่ง) → ปรับมุมเอง → ดัดภาพให้ตรง + ฟิลเตอร์ → รูป JPG / PDF
+   กล้อง → จับกรอบกระดาษสดด้วย AI (DocCornerNet ผ่าน scanic) + ตัวกันสั่น → กดถ่าย → ปรับมุมเอง → ดัดภาพให้ตรง + ฟิลเตอร์ → รูป JPG / PDF
    ทุกอย่างทำในเครื่อง ไม่อัปโหลด ไม่ใช้ฐานข้อมูล */
 (() => {
 'use strict';
@@ -9,7 +9,7 @@ const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { retu
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
 const S = { pages: [], cur: -1, from: 'scr-cam', auto: false, filter: ls('ds.filter', 'auto'), pdf: ls('ds.pdf', 'a4'), saved: true };
-let CV = null;
+let SC = null, ML = false;
 const MAX_SRC = 3200, MAX_OUT = 2400;
 
 /* ───────── ทั่วไป ───────── */
@@ -25,20 +25,17 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 const toBlob = (cv, type = 'image/jpeg', q = 0.88) => new Promise((r) => cv.toBlob(r, type, q));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* ───────── โหลด OpenCV (มีสำรอง 2 แหล่ง) ───────── */
-function loadCV() {
-  const urls = ['https://docs.opencv.org/4.10.0/opencv.js', 'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js'];
-  return new Promise((res) => {
-    let i = 0;
-    const next = () => {
-      if (i >= urls.length) { res(null); return; }
-      const s = document.createElement('script'); s.src = urls[i++]; s.async = true;
-      s.onerror = next;
-      s.onload = () => { const t0 = Date.now(); const poll = () => { const c = window.cv; if (c && c.Mat && c.imread) res({ cv: c }); /* ห่อไว้: ตัว cv เป็น thenable ถ้า resolve ตรง ๆ จะวนไม่จบ */ else if (Date.now() - t0 > 45000) next(); else setTimeout(poll, 100); }; poll(); };
-      document.head.append(s);
-    };
-    next();
-  });
+/* ───────── โหลดตัวจับกรอบ: AI (DocCornerNet) + วิธีคลาสสิก จากไลบรารี scanic (MIT) เก็บไว้ในเว็บเราเอง ~3.5 MB ───────── */
+const VENDOR = new URL('vendor/scanic/', location.href).href;
+const ML_OPT = { assetBaseUrl: VENDOR, modelFetchTimeoutMs: 60000 };
+async function loadSC() {
+  try {
+    const m = await import(VENDOR + 'scanic.js');
+    const blank = document.createElement('canvas'); blank.width = blank.height = 64;
+    try { await m.scanDocument(blank, { detector: 'ml', ml: ML_OPT }); ML = true; }   // โหลดโมเดล AI ไว้ก่อน
+    catch (e) { console.warn('ML detector unavailable', e); ML = false; }
+    return m;
+  } catch (e) { console.warn('scanic', e); return null; }
 }
 
 /* ───────── จับกรอบกระดาษ ───────── */
@@ -65,113 +62,85 @@ function quadOK(q, W, H) {
   }
   return true;
 }
-function median(data) { const h = new Uint32Array(256); for (let i = 0; i < data.length; i++) h[data[i]]++; let c = 0; for (let v = 0; v < 256; v++) { c += h[v]; if (c >= data.length / 2) return v; } return 128; }
-
-function support(sup, W, q) {   // สัดส่วนของแต่ละด้านที่ทับเส้นขอบจริงในภาพ
-  const d = sup.data, r = [];
-  for (let i = 0; i < 4; i++) {
-    const a = q[i], b = q[(i + 1) % 4]; let hit = 0; const N = 40;
-    for (let k = 1; k < N; k++) { const x = Math.round(a.x + (b.x - a.x) * k / N), y = Math.round(a.y + (b.y - a.y) * k / N); if (d[y * W + x]) hit++; }
-    r.push(hit / (N - 1));
-  }
-  return r;
+const normQ = (c, W, H) => ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'].map((k) => ({ x: clamp(c[k].x / W, 0, 1), y: clamp(c[k].y / H, 0, 1) }));
+const okN = (q) => quadOK(q.map((p) => ({ x: p.x * 1000, y: p.y * 1000 })), 1000, 1000);
+/** หากรอบกระดาษ → มุม 4 จุดแบบ 0..1 หรือ null
+ *  ใช้ AI (ทนพื้นรก/พื้นขาว/กระดาษยับ) เป็นหลัก · refine=true: ลองวิธีคลาสสิกด้วย ถ้าตรงกับ AI ใช้ของคลาสสิกเพราะชิดขอบละเอียดกว่า */
+let detQ = Promise.resolve();
+function detect(src, refine = false) {           // ต่อคิว: โมเดลรันได้ทีละงาน
+  const run = detQ.then(() => detect1(src, refine)); detQ = run.catch(() => null); return run.catch(() => null);
 }
-function collect(cv, bin, W, H, cand, sup) {
-  const cs = new cv.MatVector(), hier = new cv.Mat(), A = W * H;
-  cv.findContours(bin, cs, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
-  for (let i = 0; i < cs.size(); i++) {
-    const c = cs.get(i), area = cv.contourArea(c);
-    if (area < 0.1 * A || area > 0.985 * A) { c.delete(); continue; }
-    const hull = new cv.Mat(); cv.convexHull(c, hull, false, true);
-    const peri = cv.arcLength(hull, true); let q = null;
-    for (const e of [0.015, 0.02, 0.03, 0.045, 0.06]) {
-      const ap = new cv.Mat(); cv.approxPolyDP(hull, ap, e * peri, true);
-      if (ap.rows === 4) { const d = ap.data32S; q = [0, 1, 2, 3].map((j) => ({ x: d[j * 2], y: d[j * 2 + 1] })); }
-      ap.delete(); if (q) break;
+function shrink(src, side) {          // ย่อภาพด้วยคุณภาพสูงก่อนส่งเข้าโมเดล (ย่อทีเดียวจากภาพใหญ่ → มุมเพี้ยน)
+  let c = src;
+  while (Math.max(c.width, c.height) > side * 2) { const t = document.createElement('canvas'); t.width = Math.round(c.width / 2); t.height = Math.round(c.height / 2); const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); c = t; }
+  if (Math.max(c.width, c.height) <= side * 1.2) return c;
+  const k = side / Math.max(c.width, c.height), t = document.createElement('canvas'); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+  const g = t.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); return t;
+}
+/* เก็บรายละเอียดมุม: AI ให้ตำแหน่งคร่าว ๆ (คลาดราว 1%) → หาขอบจริงใกล้ ๆ แต่ละด้าน แล้วฟิตเส้นตรงใหม่ */
+function refineQuad(src, q) {
+  const c = shrink(src, 900), W = c.width, H = c.height, m = Math.min(W, H);
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data, G = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) G[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  const I = (x, y) => { x = clamp(x, 0, W - 1.001); y = clamp(y, 0, H - 1.001); const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * W + x0; return (G[i] * (1 - fx) + G[i + 1] * fx) * (1 - fy) + (G[i + W] * (1 - fx) + G[i + W + 1] * fx) * fy; };
+  const P = q.map((p) => ({ x: p.x * W, y: p.y * H })), band = Math.max(4, m * 0.03), lines = [];
+  for (let s = 0; s < 4; s++) {
+    const a = P[s], b = P[(s + 1) % 4], len = dist(a, b), dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, nx = -dy, ny = dx, hits = [];
+    for (let k = 1; k < 28; k++) {
+      const t = 0.06 + 0.88 * k / 28, px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t; let best = 0, bo = 0;
+      for (let o = -band; o <= band; o += 0.5) {       // ความต่างความสว่างตั้งฉากกับด้าน (เฉลี่ยตามแนวด้านเล็กน้อย กันจุดรบกวน)
+        let g = 0; for (const u of [-2, 0, 2]) g += I(px + nx * (o + 1.5) + dx * u, py + ny * (o + 1.5) + dy * u) - I(px + nx * (o - 1.5) + dx * u, py + ny * (o - 1.5) + dy * u);
+        if (Math.abs(g) > Math.abs(best)) { best = g; bo = o; }
+      }
+      if (Math.abs(best) > 24) hits.push({ t, o: bo, sg: Math.sign(best) });
     }
-    hull.delete(); c.delete();
-    if (!q) continue;
-    q = orderQuad(q);
-    if (!quadOK(q, W, H)) continue;
-    const mx = W * 0.015, my = H * 0.015;
-    const edge = q.filter((p) => p.x < mx || p.y < my || p.x > W - mx || p.y > H - my).length;   // มุมติดขอบภาพ = น่าจะเป็นขอบภาพ ไม่ใช่กระดาษ
-    if (edge >= 3) continue;
-    const sp = support(sup, W, q), avg = sp.reduce((a, b) => a + b, 0) / 4;
-    if (Math.min(...sp) < 0.3 || avg < 0.6) continue;     // ด้านที่ลากข้ามที่ว่าง (เช่น มือบังมุม) = ไม่ใช่ขอบกระดาษจริง
-    cand.push({ q, score: polyArea(q) * (1 - 0.18 * edge) * (0.5 + 0.5 * avg) });
-  }
-  cs.delete(); hier.delete();
-}
-/* วิธีที่ 2: หาเส้นตรง (Hough) แล้วประกอบเป็นกรอบ — ใช้ได้แม้ขอบกระดาษจาง/ขาดเป็นช่วง ๆ (กระดาษขาวบนพื้นขาว กระดาษยับ) */
-function lineCands(cv, edges, sup, W, H, cand) {
-  const m = Math.min(W, H), segs = new cv.Mat();
-  cv.HoughLinesP(edges, segs, 1, Math.PI / 180, 25, m * 0.12, m * 0.06);
-  const d = segs.data32S, L = [];
-  for (let i = 0; i < segs.rows; i++) {
-    const x1 = d[i * 4], y1 = d[i * 4 + 1], x2 = d[i * 4 + 2], y2 = d[i * 4 + 3], len = Math.hypot(x2 - x1, y2 - y1);
-    let a = Math.atan2(y2 - y1, x2 - x1); if (a < 0) a += Math.PI; if (a >= Math.PI) a -= Math.PI;
-    const nx = -Math.sin(a), ny = Math.cos(a), rho = ((x1 + x2) / 2) * nx + ((y1 + y2) / 2) * ny;
-    // รวมเส้นที่ทิศใกล้กันและอยู่แนวเดียวกัน (ขอบเดียวกันที่ขาดเป็นท่อน ๆ)
-    const hit = L.find((l) => { let da = Math.abs(l.a - a); da = Math.min(da, Math.PI - da); return da < 0.09 && Math.abs(l.nx * ((x1 + x2) / 2) + l.ny * ((y1 + y2) / 2) - l.rho) < m * 0.025; });
-    if (hit) { const w = hit.len + len; hit.px = (hit.px * hit.len + (x1 + x2) / 2 * len) / w; hit.py = (hit.py * hit.len + (y1 + y2) / 2 * len) / w; hit.len = w; }
-    else L.push({ a, nx, ny, rho, len, px: (x1 + x2) / 2, py: (y1 + y2) / 2 });
-  }
-  segs.delete();
-  const hz = [], vt = [];
-  L.sort((p, q) => q.len - p.len).slice(0, 16).forEach((l) => ((l.a < Math.PI / 4 || l.a > 3 * Math.PI / 4) ? hz : vt).push(l));
-  const X = (p, q) => {   // จุดตัดของสองเส้น (จุด + ทิศ)
-    const dx1 = Math.cos(p.a), dy1 = Math.sin(p.a), dx2 = Math.cos(q.a), dy2 = Math.sin(q.a), den = dx1 * dy2 - dy1 * dx2;
-    if (Math.abs(den) < 1e-6) return null; const t = ((q.px - p.px) * dy2 - (q.py - p.py) * dx2) / den;
-    return { x: p.px + t * dx1, y: p.py + t * dy1 };
-  };
-  const hs = hz.slice(0, 7), vs = vt.slice(0, 7);
-  for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) for (let k = 0; k < vs.length; k++) for (let l = k + 1; l < vs.length; l++) {
-    const [t, b] = hs[i].py < hs[j].py ? [hs[i], hs[j]] : [hs[j], hs[i]], [lf, rt] = vs[k].px < vs[l].px ? [vs[k], vs[l]] : [vs[l], vs[k]];
-    const q = [X(t, lf), X(t, rt), X(b, rt), X(b, lf)]; if (q.some((p) => !p)) continue;
-    if (q.some((p) => p.x < -W * 0.02 || p.y < -H * 0.02 || p.x > W * 1.02 || p.y > H * 1.02)) continue;
-    q.forEach((p) => { p.x = clamp(p.x, 0, W - 1); p.y = clamp(p.y, 0, H - 1); });
-    if (!quadOK(q, W, H)) continue;
-    const sp = support(sup, W, q), avg = sp.reduce((a2, b2) => a2 + b2, 0) / 4;
-    if (Math.min(...sp) < 0.25 || avg < 0.5) continue;
-    cand.push({ q, score: polyArea(q) * (0.3 + 0.7 * avg) * 0.97 });
-  }
-}
-/** หากรอบกระดาษในภาพ (canvas ขนาดเล็ก) → มุม 4 จุดแบบ 0..1 หรือ null */
-function detect(canvas) {
-  if (!CV) return null;
-  const cv = CV, mats = [], M = (m) => { mats.push(m); return m; };
-  try {
-    const src = M(cv.imread(canvas)), W = src.cols, H = src.rows;
-    const gray = M(new cv.Mat()); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-    const k = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(9, 9)));
-    cv.morphologyEx(gray, gray, cv.MORPH_CLOSE, k);            // ลบตัวหนังสือบนกระดาษ ให้เหลือแต่ขอบ
-    cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
-    const med = median(gray.data), cand = [];
-    const edges = M(new cv.Mat()), k3 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3)));
-    const sup = M(new cv.Mat()), k5 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)));
-    cv.Canny(gray, sup, 8, 24); cv.dilate(sup, sup, k5);   // แผนที่ขอบแบบไว (ขอบจาง ๆ ก็นับ) ใช้ตรวจว่าด้านของกรอบทับขอบจริง
-    for (const [lo, hi] of [[Math.max(8, 0.66 * med), Math.min(255, 1.33 * med)], [25, 75], [50, 150]]) {
-      cv.Canny(gray, edges, lo * 0.5, hi * 0.6); cv.dilate(edges, edges, k3); collect(cv, edges, W, H, cand, sup);
+    const sg = Math.sign(hits.reduce((v, h) => v + h.sg, 0)) || 1, hs = hits.filter((h) => h.sg === sg);
+    let line = { x: a.x, y: a.y, dx, dy, ok: false };
+    if (hs.length >= 9) {
+      const os = hs.map((h) => h.o).sort((u, v) => u - v), med = os[os.length >> 1], keep = hs.filter((h) => Math.abs(h.o - med) < m * 0.008);
+      if (keep.length >= 8) {     // ฟิต o = c0 + c1·t (เส้นตรงที่เลื่อน/เอียงได้นิดหน่อยจากของเดิม)
+        const n = keep.length, st = keep.reduce((v, h) => v + h.t, 0), so = keep.reduce((v, h) => v + h.o, 0), stt = keep.reduce((v, h) => v + h.t * h.t, 0), sto = keep.reduce((v, h) => v + h.t * h.o, 0);
+        const c1 = (n * sto - st * so) / ((n * stt - st * st) || 1), c0 = (so - c1 * st) / n;
+        const A = { x: a.x + nx * c0, y: a.y + ny * c0 }, B = { x: b.x + nx * (c0 + c1), y: b.y + ny * (c0 + c1) }, L = dist(A, B);
+        line = { x: A.x, y: A.y, dx: (B.x - A.x) / L, dy: (B.y - A.y) / L, ok: true };
+      }
     }
-    const th = M(new cv.Mat()); cv.threshold(gray, th, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU); collect(cv, th, W, H, cand, sup);
-    const le = M(new cv.Mat()); cv.Canny(gray, le, 10, 30); lineCands(cv, le, sup, W, H, cand);
-    if (!cand.length) return null;
-    cand.sort((a, b) => b.score - a.score);
-    return cand[0].q.map((p) => ({ x: p.x / W, y: p.y / H }));
-  } catch (e) { console.warn('detect', e); return null; }
-  finally { mats.forEach((m) => m.delete()); }
+    lines.push(line);
+  }
+  const out = [];
+  for (let i = 0; i < 4; i++) {        // มุม i = จุดตัดของด้าน i-1 กับด้าน i
+    const p = lines[(i + 3) % 4], r = lines[i], den = p.dx * r.dy - p.dy * r.dx;
+    let pt = P[i];
+    if ((p.ok || r.ok) && Math.abs(den) > 1e-6) { const t = ((r.x - p.x) * r.dy - (r.y - p.y) * r.dx) / den, X = { x: p.x + t * p.dx, y: p.y + t * p.dy }; if (dist(X, P[i]) < band * 1.6) pt = X; }
+    out.push({ x: clamp(pt.x / W, 0, 1), y: clamp(pt.y / H, 0, 1) });
+  }
+  return okN(out) ? out : q;
 }
-function detectOn(src, maxSide) {
+async function detect1(src, refine) {
+  if (!SC) return null;
+  if (ML) {
+    try {
+      const s = shrink(src, 320), r = await SC.scanDocument(s, { detector: 'ml', ml: ML_OPT });
+      if (r.corners && (r.score ?? 0) >= 0.5) { const q = normQ(r.corners, s.width, s.height); if (okN(q)) return refine ? refineQuad(src, q) : q; }
+      return null;
+    } catch (e) { console.warn('ml', e); }
+  }
+  try {     // สำรอง: วิธีคลาสสิก (เครื่องเก่าที่รันโมเดลไม่ได้)
+    const r = await SC.scanDocument(src, { maxProcessingDimension: 800 });
+    if (r.corners && r.isValid !== false && (r.confidence ?? 0) >= 0.55) { const q = normQ(r.corners, src.width, src.height); if (okN(q)) return q; }
+  } catch (e) { console.warn('classic', e); }
+  return null;
+}
+async function detectOn(src, maxSide, refine) {
   const k = Math.min(1, maxSide / Math.max(src.width, src.height)), c = document.createElement('canvas');
   c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
   c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  return detect(c);
+  return detect(c, refine);
 }
-
 /* ───────── กล้อง + ตัวกันสั่น ───────── */
 const video = $('video'), ov = $('overlay'), small = document.createElement('canvas');
 const sctx = small.getContext('2d', { willReadFrequently: true });
-let stream = null, loopOn = false, lastDet = 0, capturing = false, lastCap = 0;
+let stream = null, loopOn = false, lastDet = 0, detBusy = false, capturing = false, lastCap = 0;
 const NEED = 10;                         // จำนวนเฟรมนิ่งติดกัน (~1 วินาที) ก่อนถือว่า "พร้อม"
 const TR = { q: null, cand: null, stable: 0, miss: 0, disp: null, block: null };
 function track(q) {
@@ -216,7 +185,7 @@ function uiTick() {
   const ready = TR.q && TR.stable >= NEED;
   sh.classList.toggle('ready', !!ready);
   prog.style.strokeDasharray = `${S.auto && TR.q && !TR.block ? Math.min(100, (TR.stable / (NEED + 3)) * 100) : 0} 100`;
-  if (!CV) say('⏳ กำลังโหลดตัวจับกรอบ…');
+  if (!SC) say('⏳ กำลังโหลด AI จับกรอบ…');
   else if (!TR.q) say('📄 หันกล้องให้เห็นกระดาษครบ 4 มุม');
   else if (!ready) say('✋ ถือนิ่ง ๆ แป๊บนึง…', 'warn');
   else say(S.auto ? '📸 กำลังถ่าย…' : '👍 พอดีแล้ว กดถ่ายได้เลย', 'ok');
@@ -224,13 +193,12 @@ function uiTick() {
 function loop(t) {
   if (!loopOn) return;
   requestAnimationFrame(loop);
-  if (video.readyState >= 2 && video.videoWidth && CV && !capturing && t - lastDet > 100) {
-    lastDet = t;
-    const vw = video.videoWidth, vh = video.videoHeight, k = 360 / Math.max(vw, vh);
+  if (video.readyState >= 2 && video.videoWidth && SC && !capturing && !detBusy && t - lastDet > 90) {
+    lastDet = t; detBusy = true;
+    const vw = video.videoWidth, vh = video.videoHeight, k = 320 / Math.max(vw, vh);
     small.width = Math.round(vw * k); small.height = Math.round(vh * k);
     sctx.drawImage(video, 0, 0, small.width, small.height);
-    track(detect(small));
-    if (S.auto && TR.q && !TR.block && TR.stable >= NEED + 3 && performance.now() - lastCap > 1800) capture(true);
+    detect(small, true).then((q) => { if (loopOn && !capturing) track(q); }).finally(() => { detBusy = false; });
   }
   drawOverlay(); uiTick();
 }
@@ -266,8 +234,8 @@ async function capture(auto = false) {
   let c = document.createElement('canvas'); c.width = Math.round(vw * k); c.height = Math.round(vh * k);
   c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
   let q = TR.q ? TR.q.map((p) => ({ ...p })) : null;
-  const r = CV ? detectOn(c, 900) : null;            // ภาพนิ่งความละเอียดสูงกว่า → มุมแม่นขึ้น
-  if (r && (!q || qDist(r, q) < 0.08)) q = r;
+  const r = await detectOn(c, 1000, true);           // ภาพนิ่งความละเอียดสูงกว่า → มุมแม่นขึ้น
+  if (r) q = r;                                      // ใช้ผลจากภาพที่ถ่ายจริงก่อน
   const hi = await photo(q);                         // มือถือที่รองรับ: ใช้ภาพถ่ายเต็มความละเอียดเซนเซอร์
   if (hi) { c = hi.c; q = hi.q; }
   const page = addPage(c, q); page.isNew = true;
@@ -285,7 +253,7 @@ async function photo(q) {
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
     const sameAspect = Math.abs(c.width / c.height - video.videoWidth / video.videoHeight) < 0.02;
-    const r = CV ? detectOn(c, 900) : null;
+    const r = await detectOn(c, 1000, true);
     if (r && (!q || !sameAspect || qDist(r, q) < 0.1)) return { c, q: r };
     if (sameAspect) return { c, q };
     return null;
@@ -319,7 +287,7 @@ async function loadFiles(files) {
       const k = Math.min(1, MAX_SRC / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      addPage(c, CV ? detectOn(c, 900) : null).isNew = true;
+      addPage(c, await detectOn(c, 1000, true)).isNew = true;
     } catch { toast('เปิดรูป ' + f.name + ' ไม่ได้'); }
   }
   $('fileIn').value = ''; $('toast').hidden = true;
@@ -333,41 +301,7 @@ function outSize(p) {
   let w = Math.max(dist(P[0], P[1]), dist(P[3], P[2])), h = Math.max(dist(P[0], P[3]), dist(P[1], P[2]));
   const k = Math.min(1, MAX_OUT / Math.max(w, h)); return { P, w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)) };
 }
-function whiten(cv, ch) {        // ลบเงา/พื้นหลังไม่เรียบ: หารด้วยพื้นหลังที่ประมาณได้
-  const sm = new cv.Mat(), bg = new cv.Mat(), out = new cv.Mat(), k = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7));
-  cv.resize(ch, sm, new cv.Size(Math.max(8, Math.round(ch.cols / 4)), Math.max(8, Math.round(ch.rows / 4))), 0, 0, cv.INTER_AREA);
-  cv.dilate(sm, sm, k); cv.medianBlur(sm, sm, 21);
-  cv.resize(sm, bg, new cv.Size(ch.cols, ch.rows), 0, 0, cv.INTER_LINEAR);
-  cv.divide(ch, bg, out, 255);
-  sm.delete(); bg.delete(); k.delete();
-  return out;
-}
-function processCV(p, o) {
-  const cv = CV, mats = [], M = (m) => { mats.push(m); return m; };
-  try {
-    const src = M(cv.imread(p.src));
-    const sp = M(cv.matFromArray(4, 1, cv.CV_32FC2, o.P.flatMap((q) => [q.x, q.y])));
-    const mx = o.w * 0.008, my = o.h * 0.008;   // ตัดขอบเข้ามานิดนึง ไม่ให้ติดเส้นขอบ/เงาโต๊ะ
-    const dp = M(cv.matFromArray(4, 1, cv.CV_32FC2, [-mx, -my, o.w + mx, -my, o.w + mx, o.h + my, -mx, o.h + my]));
-    const T = M(cv.getPerspectiveTransform(sp, dp)), dst = M(new cv.Mat());
-    cv.warpPerspective(src, dst, T, new cv.Size(o.w, o.h), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
-    let res = dst;
-    if (p.filter === 'auto') {
-      const rgb = M(new cv.Mat()); cv.cvtColor(dst, rgb, cv.COLOR_RGBA2RGB);
-      const planes = M(new cv.MatVector()); cv.split(rgb, planes);
-      const outs = M(new cv.MatVector());
-      for (let i = 0; i < 3; i++) { const ch = planes.get(i), w = whiten(cv, ch); w.convertTo(w, -1, 1.12, -22); outs.push_back(w); ch.delete(); w.delete(); }
-      res = M(new cv.Mat()); cv.merge(outs, res);
-    } else if (p.filter === 'gray' || p.filter === 'bw') {
-      const g = M(new cv.Mat()); cv.cvtColor(dst, g, cv.COLOR_RGBA2GRAY);
-      const w = M(whiten(cv, g));
-      if (p.filter === 'gray') { w.convertTo(w, -1, 1.15, -25); res = w; }
-      else { res = M(new cv.Mat()); cv.adaptiveThreshold(w, res, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 31, 14); }
-    }
-    const c = document.createElement('canvas'); cv.imshow(c, res); return c;
-  } finally { mats.forEach((m) => m.delete()); }
-}
-/* สำรองเมื่อโหลด OpenCV ไม่ได้: ดัดภาพด้วย homography ใน JS + ฟิลเตอร์อย่างง่าย */
+/* ดัดภาพด้วย homography (bilinear) + ฟิลเตอร์ ทำใน JS ล้วน */
 function homography(P, w, h) {       // จากพิกัดผลลัพธ์ → พิกัดภาพต้นฉบับ
   const D = [[0, 0], [w, 0], [w, h], [0, h]], A = [], b = [];
   for (let i = 0; i < 4; i++) { const [x, y] = D[i], { x: u, y: v } = P[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
@@ -375,24 +309,62 @@ function homography(P, w, h) {       // จากพิกัดผลลัพ�
     for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; } }
   return b.map((v, i) => v / A[i][i]);
 }
-function processJS(p, o) {
+function warp(p, o) {
   const W = p.src.width, H = p.src.height, sd = p.src.getContext('2d').getImageData(0, 0, W, H).data;
-  const c = document.createElement('canvas'); c.width = o.w; c.height = o.h; const g = c.getContext('2d'), img = g.createImageData(o.w, o.h), d = img.data;
-  const [a, b2, c2, d2, e, f, g2, h2] = homography(o.P, o.w, o.h);
-  for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
-    const z = g2 * x + h2 * y + 1, u = clamp(Math.round((a * x + b2 * y + c2) / z), 0, W - 1), v = clamp(Math.round((d2 * x + e * y + f) / z), 0, H - 1);
-    const si = (v * W + u) * 4, di = (y * o.w + x) * 4;
-    let R = sd[si], G = sd[si + 1], B = sd[si + 2];
-    if (p.filter !== 'none') { const L = 0.299 * R + 0.587 * G + 0.114 * B; if (p.filter === 'bw') R = G = B = L > 150 ? 255 : 0; else if (p.filter === 'gray') R = G = B = clamp((L - 30) * 1.3, 0, 255); else { R = clamp((R - 25) * 1.2, 0, 255); G = clamp((G - 25) * 1.2, 0, 255); B = clamp((B - 25) * 1.2, 0, 255); } }
-    d[di] = R; d[di + 1] = G; d[di + 2] = B; d[di + 3] = 255;
-  }
+  const c = document.createElement('canvas'); c.width = o.w; c.height = o.h; const g = c.getContext('2d', { willReadFrequently: true }), img = g.createImageData(o.w, o.h), d = img.data;
+  const mx = o.w * 0.008, my = o.h * 0.008;   // ตัดขอบเข้ามานิดนึง ไม่ให้ติดเส้นขอบ/เงาโต๊ะ
+  const [a, b2, c2, d2, e, f, g2, h2] = homography(o.P, o.w + 2 * mx, o.h + 2 * my);
+  for (let y = 0; y < o.h; y++) { const yy = y + my;
+    for (let x = 0; x < o.w; x++) { const xx = x + mx;
+      const z = g2 * xx + h2 * yy + 1, u = clamp((a * xx + b2 * yy + c2) / z, 0, W - 1.001), v = clamp((d2 * xx + e * yy + f) / z, 0, H - 1.001);
+      const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, i0 = (y0 * W + x0) * 4, i1 = i0 + W * 4, di = (y * o.w + x) * 4;
+      for (let k = 0; k < 3; k++) { const t = sd[i0 + k] + (sd[i0 + 4 + k] - sd[i0 + k]) * fx, bt = sd[i1 + k] + (sd[i1 + 4 + k] - sd[i1 + k]) * fx; d[di + k] = t + (bt - t) * fy; }
+      d[di + 3] = 255;
+    } }
   g.putImageData(img, 0, 0); return c;
+}
+function maxF(a, w, h, r) {   // dilate แบบแยกแกน (ลบตัวหนังสือสีเข้มออกจากภาพพื้นหลัง)
+  const t = new Float32Array(a.length), o = new Float32Array(a.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) m = Math.max(m, a[y * w + k]); t[y * w + x] = m; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) m = Math.max(m, t[k * w + x]); o[y * w + x] = m; }
+  return o;
+}
+function boxF(a, w, h, r) {
+  const t = new Float32Array(a.length), o = new Float32Array(a.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) { s += a[y * w + k]; n++; } t[y * w + x] = s / n; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) { s += t[k * w + x]; n++; } o[y * w + x] = s / n; }
+  return o;
+}
+function paperBg(c) {          // ประมาณ "สีกระดาษเปล่า" ทุกจุด (รวมเงา/แสงไม่เท่ากัน) แล้วขยายกลับเต็มขนาด
+  const k = Math.min(1, 240 / Math.max(c.width, c.height)), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
+  const s = document.createElement('canvas'); s.width = w; s.height = h; const g = s.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h);
+  const im = g.getImageData(0, 0, w, h), d = im.data;
+  for (let ch = 0; ch < 3; ch++) {
+    let a = new Float32Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + ch];
+    a = boxF(boxF(maxF(a, w, h, 3), w, h, 4), w, h, 4);
+    for (let i = 0; i < w * h; i++) d[i * 4 + ch] = a[i];
+  }
+  g.putImageData(im, 0, 0);
+  const B = document.createElement('canvas'); B.width = c.width; B.height = c.height; const bg = B.getContext('2d', { willReadFrequently: true });
+  bg.imageSmoothingQuality = 'high'; bg.drawImage(s, 0, 0, c.width, c.height);
+  return bg.getImageData(0, 0, c.width, c.height).data;
+}
+function filterJS(c, f) {
+  if (f === 'none') return c;
+  const g = c.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, c.width, c.height), d = im.data, bg = paperBg(c), n = d.length;
+  for (let i = 0; i < n; i += 4) {
+    const r = Math.min(255, 255 * d[i] / Math.max(bg[i], 1)), gg = Math.min(255, 255 * d[i + 1] / Math.max(bg[i + 1], 1)), b = Math.min(255, 255 * d[i + 2] / Math.max(bg[i + 2], 1));
+    if (f === 'auto') { d[i] = r * 1.12 - 22; d[i + 1] = gg * 1.12 - 22; d[i + 2] = b * 1.12 - 22; }
+    else { const L = 0.299 * r + 0.587 * gg + 0.114 * b; d[i] = d[i + 1] = d[i + 2] = f === 'bw' ? (L < 212 ? 0 : 255) : L * 1.15 - 25; }
+  }
+  g.putImageData(im, 0, 0); return c;
 }
 async function process(p) {
   const key = keyOf(p); if (p.out && p.outKey === key) return p;
   await wait(0);
   const o = outSize(p);
-  let c; try { c = CV ? processCV(p, o) : processJS(p, o); } catch (e) { console.warn(e); c = processJS(p, o); }
+  const c = filterJS(warp(p, o), p.filter);
   p.out = c; p.outKey = key;
   const blob = await toBlob(c, 'image/jpeg', 0.9);
   if (p.url) URL.revokeObjectURL(p.url);
@@ -546,9 +518,9 @@ document.querySelector('.chips').onclick = (e) => {
 };
 $('rotL').onclick = () => rotate(-1);
 $('rotR').onclick = () => rotate(1);
-$('reDetect').onclick = () => {
-  const p = curP(); if (!CV) { toast('ตัวจับกรอบยังโหลดไม่เสร็จ รอสักครู่'); return; }
-  const q = detectOn(p.src, 1000);
+$('reDetect').onclick = async () => {
+  const p = curP(); if (!SC) { toast('AI จับกรอบยังโหลดไม่เสร็จ รอสักครู่'); return; }
+  const q = await detectOn(p.src, 1000, true);
   if (q) { p.quad = q; p.found = true; toast('🎯 เจอกรอบกระดาษแล้ว'); } else toast('หากรอบไม่เจอ — ลากมุมเองได้เลย');
   setView('crop'); drawQuad();
 };
@@ -603,11 +575,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopC
 
 /* เริ่ม */
 startCam();
-$('cvState').textContent = 'กำลังเตรียมตัวจับกรอบ…';
-loadCV().then((w) => {
-  const c = w && w.cv; CV = c || null;
-  $('cvState').textContent = c ? 'จับกรอบอัตโนมัติพร้อมแล้ว' : 'โหลดตัวจับกรอบไม่ได้ — ถ่ายแล้วลากมุมเองได้';
-  if (!c) say('โหลดตัวจับกรอบไม่ได้ — กดถ่าย แล้วลากมุมเองได้');
+$('cvState').textContent = 'กำลังโหลด AI จับกรอบ…';
+loadSC().then((m) => {
+  SC = m;
+  $('cvState').textContent = !m ? 'โหลดตัวจับกรอบไม่ได้ — ถ่ายแล้วลากมุมเองได้' : ML ? 'AI จับกรอบพร้อมแล้ว' : 'จับกรอบพร้อมแล้ว (โหมดพื้นฐาน)';
+  if (!m) say('โหลดตัวจับกรอบไม่ได้ — กดถ่าย แล้วลากมุมเองได้');
 });
-window.__ds = { S, detect, detectOn, track, TR, capture, addPage, loadFiles, buildPDF, get CV() { return CV; } };
+window.__ds = { S, detect, detectOn, track, TR, capture, addPage, loadFiles, buildPDF, process, get SC() { return SC; }, get ML() { return ML; } };
 })();
