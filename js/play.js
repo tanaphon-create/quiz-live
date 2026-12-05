@@ -1,5 +1,5 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS, SETS, isSet } from './avatar.js?v=20261204d';
+import { renderAvatar, randomAvatar, OPTS, bgCSS, SETS, isSet } from './avatar.js?v=20261205p';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
@@ -133,8 +133,10 @@ $('#nameForm').onsubmit = async (e) => {
   const meta0 = await DB.get(`${R}/meta`);
   if (!meta0 || meta0.state === 'end') { show('pin'); return toast('ห้องนี้ปิดแล้ว'); }
   if (!sid && !meta0.anon) { show('sid'); return toast('ใส่เลขประจำตัวก่อนนะ'); }
-  me = { sid: meta0.anon ? '' : sid, name, avatar, score: 0, streak: 0, correct: 0, online: true, joinedAt: TS };
-  await DB.set(`${R}/players/${DB.uid}`, me);
+  const mine = others[DB.uid];
+  // เคยอยู่ในห้องนี้แล้ว (เช่น กรอก PIN ซ้ำ) → แก้แค่ชื่อ/ตัวละคร คะแนนเดิมเป็นของครูเขียน แก้เองไม่ได้
+  if (mine) { me = { ...mine, sid: meta0.anon ? '' : sid, name, avatar, online: true }; await DB.update(`${R}/players/${DB.uid}`, { sid: me.sid, name, avatar, online: true }); }
+  else { me = { sid: meta0.anon ? '' : sid, name, avatar, score: 0, streak: 0, correct: 0, online: true, joinedAt: TS }; await DB.set(`${R}/players/${DB.uid}`, me); }
   sfx.pop();
   enterRoom();
 };

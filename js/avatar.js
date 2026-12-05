@@ -430,8 +430,20 @@ function accFace(t) {
 }
 
 // พื้นหลังสี่เหลี่ยมเลิกใช้แล้ว (ไม่ได้แสดงในเกม) — ส่ง { bg: true } เท่านั้นถึงจะวาด
+/* ข้อมูลตัวละครมาจากเครื่องนักเรียน → รับเฉพาะค่าที่ปลอดภัย (สี #hex / ชื่อแบบ a-z0-9_) กันการแอบฝังโค้ดลงจอครู */
+const AV_DEF = { shape: 'round', body: '#B9B8FF', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', pat: 'none', outfit: 'none', deco: 'none', bg: '#ECE4FF' };
+const HEX = /^#[0-9a-fA-F]{3,8}$/, TOKEN = /^[a-zA-Z0-9_]{1,24}$/;
+export function cleanAvatar(a) {
+  const v = { ...AV_DEF };
+  if (!a || typeof a !== 'object') return v;
+  for (const k of ['shape', 'eyes', 'mouth', 'hat', 'acc', 'pat', 'outfit', 'deco']) if (typeof a[k] === 'string' && TOKEN.test(a[k])) v[k] = a[k];
+  if (typeof a.body === 'string' && HEX.test(a.body)) v.body = a.body;
+  if (typeof a.iris === 'string' && HEX.test(a.iris)) v.iris = a.iris;
+  if (typeof a.bg === 'string' && (HEX.test(a.bg) || /^gr:[a-zA-Z0-9_]{1,24}$/.test(a.bg))) v.bg = a.bg;
+  return v;
+}
 export function renderAvatar(a = {}, { bg = false } = {}) {
-  const v = { shape: 'round', body: '#B9B8FF', eyes: 'dot', mouth: 'smile', hat: 'none', acc: 'none', pat: 'none', outfit: 'none', deco: 'none', bg: '#ECE4FF', ...a };
+  const v = cleanAvatar(a);
   const id = (++UID).toString(36), g = String(v.bg).startsWith('gr:') && GRAD[v.bg.slice(3)];
   if (!(v.shape in TOP)) v.shape = 'round';
   const dy = TOP[v.shape] - 62;

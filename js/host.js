@@ -1,5 +1,5 @@
 import { connect, TS, isTeacher } from './db.js';
-import { renderAvatar } from './avatar.js?v=20261204d';
+import { renderAvatar } from './avatar.js?v=20261205p';
 import { ghost } from './ghost.js?v=20261204c';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
@@ -8,7 +8,7 @@ import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261204d';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261205p';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {
@@ -303,6 +303,30 @@ let land = null, landTeams = null;
 let vstate = [], played = 0, gameStartAt = 0;
 let joinHref = '';
 let unsubs = [], tickH = null, qStart = 0, liveAnswers = {}, lastReveal = null, prevRanks = {};
+/* ───── คะแนนที่เชื่อถือได้ ─────
+   ค่าเหล่านี้คำนวณโดยจอครูเท่านั้น → จำไว้ในหน่วยความจำของจอครู แล้ว "ทับ" ค่าที่อ่านจากฐานข้อมูลทุกครั้ง
+   นักเรียนแอบแก้คะแนน/ทีม/หัวใจของตัวเองในฐานข้อมูล ก็ไม่มีผลกับเกมและผลที่ส่งเข้าสมุดคะแนน */
+const HOST_F = ['score', 'streak', 'correct', 'lastGain', 'hearts', 'outAt', 'team', 'st', 'answered', 'steals'];
+let trust = {}, trustOn = false, seenAt = {};
+function trustFrom(up) {
+  for (const [k, v] of Object.entries(up)) {
+    const m = /^players\/([^/]+)\/([a-zA-Z]+)$/.exec(k);
+    if (!m || !HOST_F.includes(m[2])) continue;
+    const t = (trust[m[1]] ||= {});
+    if (v == null) delete t[m[2]]; else t[m[2]] = v;
+  }
+  return up;
+}
+function applyTrust() {
+  if (!trustOn) return;
+  for (const [u, p] of Object.entries(players)) {
+    if (!p || typeof p !== 'object') continue;
+    const t = trust[u] || {};
+    for (const k of HOST_F) { if (k in t) p[k] = t[k]; else delete p[k]; }
+    if (!('score' in t)) { p.score = 0; p.streak = 0; p.correct = 0; }
+  }
+}
+const upR = (up) => DB.update(R, trustFrom(up));
 
 async function hostGame(q) {
   const bad = q.questions.map((x, i) => [i, qProblem(x)]).find(([, p]) => p);
@@ -327,7 +351,8 @@ async function hostGame(q) {
   $('#crowd').innerHTML = '';
   show('lobby');
   music('lobby'); $('#musicBtn').classList.add('on');
-  unsubs.push(DB.on(R + '/players', (v) => { players = v || {}; onPlayers(); }));
+  trust = {}; trustOn = false;
+  unsubs.push(DB.on(R + '/players', (v) => { players = v || {}; applyTrust(); onPlayers(); }));
 }
 
 const active = () => Object.entries(players).filter(([, p]) => p && p.name);
@@ -406,7 +431,7 @@ function assignTeams(reshuffle = false) {
   if (reshuffle) todo = [...todo].sort(() => Math.random() - 0.5);
   const upd = {};
   todo.forEach(([u]) => { const t = counts.indexOf(Math.min(...counts)); counts[t]++; upd[`players/${u}/team`] = t; });
-  if (Object.keys(upd).length) DB.update(R, upd);
+  if (Object.keys(upd).length) { upR(upd); applyTrust(); }
 }
 const teamKey = (p) => (opts.mode === 'team' || opts.mode === 'land' ? p.team : opts.mode === 'vote' ? p.vteam : null);
 function renderTeamSum() {
@@ -556,7 +581,13 @@ $('#startBtn').onclick = async () => {
   if (opts.mode === 'boss') { opts.showQ = true; up['meta/showQ'] = true; }
   if (opts.mode === 'wager') active().forEach(([u]) => { up[`players/${u}/score`] = WAGER_START; });
   up['meta/boss'] = bossSt; up['meta/goal'] = rocketG || null;
-  await DB.update(R, up);
+  // เริ่มเกม = ทุกคนเริ่มจากศูนย์ (ทีมที่ครูจัดไว้ในล็อบบี้ยังอยู่)
+  active().forEach(([u]) => {
+    trust[u] = { ...(trust[u]?.team != null ? { team: trust[u].team } : {}), score: 0, streak: 0, correct: 0 };
+    up[`players/${u}/score`] ??= 0; up[`players/${u}/streak`] = 0; up[`players/${u}/correct`] = 0;
+  });
+  trustOn = true;
+  await upR(up); applyTrust();
   if (opts.mode === 'team') assignTeams(false);
   if (opts.mode === 'land') {
     await DB.update(R, { 'meta/ltime': opts.ltime, 'meta/lsize': opts.lsize });
@@ -566,7 +597,7 @@ $('#startBtn').onclick = async () => {
     phase = 'land';
     $('#qCounter').textContent = `🗺️ ยึดพื้นที่ · ${opts.teams} ฝั่ง · ${opts.ltime} นาที`;
     show('game');
-    land = startLand({ DB, R, quiz, opts, stage, players: () => players, active, finish: () => finish(), onOver: (t, n) => { landTeams = t; played = n; } });
+    land = startLand({ DB, R, trustFrom, quiz, opts, stage, players: () => players, active, finish: () => finish(), onOver: (t, n) => { landTeams = t; played = n; } });
     return;
   }
   if (opts.mode === 'vote') {
@@ -674,7 +705,12 @@ async function beginAnswering() {
   $('#skipBtn').onclick = endQuestion;
   cheerSaid = ''; cheer(['สู้ ๆ นะทุกคน! 💪', 'ค่อย ๆ อ่านโจทย์นะ 📖', 'ลุยเลย! 🚀', 'ตั้งใจนะ เป็นกำลังใจให้ 💖'][Math.floor(Math.random() * 4)], 'cheer');
   updateAnswerCount();
-  const ua = DB.on(`${R}/answers/${qi}`, (v) => { liveAnswers = v || {}; updateAnswerCount(); });
+  seenAt = {};
+  const ua = DB.on(`${R}/answers/${qi}`, (v) => {
+    liveAnswers = v || {};
+    const t = DB.now(); for (const u of Object.keys(liveAnswers)) seenAt[u] ??= t; // เวลาที่จอครูเห็นคำตอบจริง
+    updateAnswerCount();
+  });
   unsubs.push(ua);
   let lastSec = null;
   clearInterval(tickH);
@@ -736,10 +772,13 @@ async function endQuestion() {
   const surv = opts.mode === 'survival';
   for (const [uid, p] of active()) {
     const alive = isAlive(p);
-    const a = alive ? answers[uid] : null;
+    let a = alive ? answers[uid] : null;
+    if (a && typeof a.at !== 'number') a = null;
     const answered = !!a && a.at - qStart <= T + 1500;
     const correct = answered && a.choice === q.correct;
-    const ms = answered ? Math.min(T, Math.max(0, a.at - qStart)) : null;
+    // เวลาตอบที่มือถือส่งมา ห้ามเร็วกว่าเวลาที่จอครูได้รับจริงเกิน 2 วิ (กันแก้เวลาตอบเอาโบนัสความเร็ว)
+    const at = a && seenAt[uid] ? Math.max(a.at, seenAt[uid] - 2000) : a?.at;
+    const ms = answered ? Math.min(T, Math.max(0, at - qStart)) : null;
     const gained = correct ? Math.round(q.points * (1 - ms / T / 2)) : 0;
     const streak = correct ? (p.streak || 0) + 1 : alive ? 0 : (p.streak || 0);
     const bonus = correct && opts.streak && q.points > 0 && streak >= 2 ? Math.min((streak - 1) * 100, 500) : 0;
@@ -818,7 +857,7 @@ async function endQuestion() {
     for (const r of Object.values(res)) { const t = teams[r.team]; if (t) { r.teamRank = t.rank; r.teamScore = t.score; r.teamsOf = teams.length; } }
   }
   Object.entries(res).forEach(([uid, r]) => (upd[`results/${qi}/${uid}`] = r));
-  await DB.update(R, upd);
+  await upR(upd);
   played = qi + 1;
   const qs = { n: qi + 1, text: q.text, ok: 0, ans: 0, tot: 0 };
   for (const [uid, r] of Object.entries(res)) {
@@ -1185,7 +1224,7 @@ async function finish() {
   const awards = calcAwards(fin), stUp = {};
   for (const [u, s] of Object.entries(gstats)) if (players[u]) stUp[`players/${u}/st`] = { ok: s.ok, ans: s.ans, avg: s.ans ? Math.round(s.ms / s.ans) : 0, best: s.best };
   const bg = (p) => p.catch((e) => { console.warn('finish save', e); toast('⚠ บันทึกผลขึ้นระบบไม่สำเร็จ — โพเดียมยังแสดงได้ ลองเช็กอินเทอร์เน็ต', 5000); });
-  bg(DB.update(R, { 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) }));
+  bg(upR({ 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) }));
   let teams = opts.mode === 'team' ? teamTable(list, (p) => p.score).sort((a, b) => a.rank - b.rank) : null;
   if (opts.mode === 'vote') {
     teams = vstate.map((st, k) => ({ k, n: list.filter((p) => p.vteam === k).length, score: st.score })).filter((t) => t.n > 0 || t.score > 0)

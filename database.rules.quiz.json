@@ -13,13 +13,57 @@
           ".write": "auth != null && ((!data.exists() && auth.token.email === 'tanaphon@wangchan.ac.th' && auth.token.email_verified === true) || (data.exists() && data.child('meta/hostUid').val() === auth.uid))",
           "players": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid"
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || !data.exists() || (newData.child('score').val() === data.child('score').val() && newData.child('correct').val() === data.child('correct').val() && newData.child('streak').val() === data.child('streak').val() && newData.child('hearts').val() === data.child('hearts').val() && newData.child('outAt').val() === data.child('outAt').val() && newData.child('team').val() === data.child('team').val())",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+              },
+              "sid": {
+                ".validate": "newData.isString() && newData.val().length <= 12"
+              },
+              "score": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0)"
+              },
+              "streak": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0)"
+              },
+              "correct": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val() || (!data.exists() && newData.val() === 0)"
+              },
+              "lastGain": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "hearts": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "outAt": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "team": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "st": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid"
+              },
+              "answered": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "steals": {
+                ".validate": "root.child('quiz/rooms/' + $pin + '/meta/hostUid').val() === auth.uid || newData.val() === data.val()"
+              },
+              "bet": {
+                ".validate": "newData.child('q').isNumber() && newData.child('v').isNumber()"
+              },
+              "vteam": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7"
+              }
             }
           },
           "answers": {
             "$q": {
               "$uid": {
-                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('quiz/rooms/' + $pin + '/meta/state').val() === 'question'"
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('quiz/rooms/' + $pin + '/meta/state').val() === 'question'",
+                ".validate": "newData.hasChildren(['choice', 'at']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 4 && newData.child('at').val() === now"
               }
             }
           }
