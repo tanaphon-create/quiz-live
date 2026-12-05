@@ -132,7 +132,10 @@
             ".read": "auth != null",
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && root.child('quiz/exams/' + $pin + '/meta/state').val() === 'open' && ((!data.exists() && (!root.child('quiz/exams/' + $pin + '/meta/retakeOf').exists() || root.child('quiz/exams/' + $pin + '/allow/' + newData.child('sid').val()).exists()) && newData.child('status').val() === 'ready' && newData.child('leaves').val() === 0 && !newData.child('extra').exists() && !newData.child('startAt').exists()) || (data.exists() && newData.exists() && data.child('status').val() !== 'submitted' && (data.child('status').val() !== 'locked' || newData.child('status').val() === 'locked') && (data.child('status').val() === 'ready' || newData.child('status').val() !== 'ready') && newData.child('leaves').val() >= data.child('leaves').val() && (data.child('extra').exists() ? newData.child('extra').val() === data.child('extra').val() : !newData.child('extra').exists()) && (data.child('startAt').exists() ? newData.child('startAt').val() === data.child('startAt').val() : (!newData.child('startAt').exists() || (newData.child('startAt').val() <= now && newData.child('startAt').val() >= now - 60000))) && (newData.child('status').val() !== 'doing' || newData.child('startAt').exists())))",
-              ".validate": "newData.child('sid').isString() && newData.child('sid').val().length <= 12 && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('leaves').isNumber()"
+              ".validate": "newData.child('sid').isString() && newData.child('sid').val().length <= 12 && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('leaves').isNumber()",
+              "pos": {
+                ".validate": "newData.hasChildren(['k', 'q', 'at']) && newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('q').isString() && newData.child('at').val() === now && (!data.exists() || newData.child('k').val() > data.child('k').val())"
+              }
             }
           },
           "ans": {
@@ -140,7 +143,7 @@
             "$uid": {
               ".read": "auth != null && auth.uid === $uid",
               "$q": {
-                ".write": "auth != null && auth.uid === $uid && root.child('quiz/exams/' + $pin + '/meta/state').val() === 'open' && root.child('quiz/exams/' + $pin + '/students/' + $uid + '/status').val() === 'doing' && now <= root.child('quiz/exams/' + $pin + '/students/' + $uid + '/startAt').val() + root.child('quiz/exams/' + $pin + '/meta/duration').val() * 60000 + 15000",
+                ".write": "auth != null && auth.uid === $uid && root.child('quiz/exams/' + $pin + '/meta/state').val() === 'open' && root.child('quiz/exams/' + $pin + '/students/' + $uid + '/status').val() === 'doing' && now <= root.child('quiz/exams/' + $pin + '/students/' + $uid + '/startAt').val() + root.child('quiz/exams/' + $pin + '/meta/duration').val() * 60000 + 15000 && (!root.child('quiz/exams/' + $pin + '/meta/qSec').exists() || root.child('quiz/exams/' + $pin + '/meta/qSec').val() === 0 || (root.child('quiz/exams/' + $pin + '/students/' + $uid + '/pos/q').val() === $q && now <= root.child('quiz/exams/' + $pin + '/students/' + $uid + '/pos/at').val() + root.child('quiz/exams/' + $pin + '/meta/qSec').val() * 1000 + 8000))",
                 ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 3)"
               }
             }

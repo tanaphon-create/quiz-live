@@ -494,3 +494,9 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
   .tb-row .seg-chips { flex-basis: 100%; }
 }
 .bk-list li > .bk-act { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+
+/* จับเวลารายข้อ */
+.ex-qtime { position: relative; height: 26px; border-radius: 13px; background: var(--ex-info-s); overflow: hidden; margin: 2px 0 10px; }
+.ex-qtime i { position: absolute; inset: 0 auto 0 0; background: var(--ex-info); opacity: .28; transition: width .5s linear; }
+.ex-qtime span { position: relative; display: block; text-align: center; font: 700 .95rem/26px 'Fredoka', 'Prompt', sans-serif; color: var(--ex-info); font-variant-numeric: tabular-nums; }
+.ex-qtime.low { background: #ffe1e1; } .ex-qtime.low i { background: var(--ex-bad); opacity: .35; } .ex-qtime.low span { color: var(--ex-bad); }

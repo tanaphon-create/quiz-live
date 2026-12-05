@@ -129,7 +129,8 @@ function route() {
       $('#rList').innerHTML = [
         `ข้อสอบ <b>${meta.n} ข้อ</b> เวลา <b>${meta.duration} นาที</b> ${meta.sync ? '(<b>เริ่มพร้อมกันทุกคน</b> เมื่อครูกดเริ่ม)' : '(เริ่มนับเมื่อกดเริ่ม)'}`,
         `${meta.shuffleQ || meta.shuffleC ? 'ข้อสอบของแต่ละคน<b>สลับลำดับไม่เหมือนกัน</b>' : 'ตอบทุกข้อให้ครบ'}`,
-        `ระหว่างสอบ <b>ห้ามสลับแอป เปิดแท็บอื่น ออกจากเต็มจอ หรือรีเฟรช</b>`,
+        ...(qSec() ? [`<b>จับเวลาข้อละ ${qSec()} วินาที</b> — ทำทีละข้อ หมดเวลาจะไปข้อถัดไปเอง <b>ย้อนกลับไม่ได้</b> (รีเฟรชก็ไม่ได้เวลาเพิ่ม)`] : []),
+        `ระหว่างสอบ <b>ห้ามสลับแอป เปิดแท็บอื่น ออกจากเต็มจอ แบ่งจอ/เปิดหน้าต่างซ้อน หรือรีเฟรช</b>`,
         ...(document.fullscreenEnabled && !IOS ? ['ข้อสอบ<b>แสดงเฉพาะในโหมดเต็มจอ</b> — ออกจากเต็มจอ (เช่น จะเปิดเมนู/ปุ่ม Gemini หรือ Google Lens ของเบราว์เซอร์) ข้อสอบจะถูกซ่อนและนับว่าออกนอกจอ'] : []),
         `ออกนอกหน้าจอ ระบบจะ<b>เตือนและแจ้งครูคุมสอบ</b> (ยังทำข้อสอบต่อได้ คำตอบไม่หาย) — ออกได้ไม่เกิน <b>${meta.maxLeave} ครั้ง</b> ถ้าเกิน<b>จะถูกตัดสิทธิ์สอบ</b>`,
         ...(meta.strictBrowser ? ['ต้องทำในเบราว์เซอร์ <b>Safari (iPhone) หรือ Chrome (Android)</b> เท่านั้น — ห้ามใช้แอป Google, LINE, Facebook'] : []),
@@ -145,7 +146,7 @@ function route() {
   }
   // doing / locked
   if (routed !== 'exam') {
-    routed = 'exam'; cur = 0;
+    routed = 'exam'; cur = qSec() && me.pos ? Math.min(me.pos.k, paper.length - 1) : 0;
     $('#eTitle').textContent = meta.title; $('#eWho').textContent = `${me.name} · ${me.sid}`;
     show('exam'); renderQ(); renderGrid(); arm();
     clearInterval(timerH); timerH = setInterval(tick, 500); tick();
@@ -174,29 +175,67 @@ function renderQ() {
   $('#eQ').style.setProperty('--wm', wmURL());
   $('#eQ').innerHTML = `<div class="ex-shield-msg" aria-hidden="true">🙈 ซ่อนข้อสอบไว้ — กลับมาที่หน้านี้เพื่อทำต่อ</div>
     ${vd ? '<div class="ex-void">🚫 ข้อนี้ถูกตัดสิทธิ์ — ออกนอกหน้าจอระหว่างเปิดข้อนี้ (ได้ 0 คะแนน)</div>' : ''}
-    <div class="ex-qn">ข้อ ${cur + 1} / ${n}</div>
+    <div class="ex-qn">ข้อ ${cur + 1} / ${n}</div>${qSec() ? '<div class="ex-qtime" id="eQT"><i></i><span></span></div>' : ''}
     <h2 class="ex-qt">${esc(q.text)}</h2>${q.image ? `<img class="ex-img" src="${esc(q.image)}" alt="" draggable="false">` : ''}
     <div class="ex-ch">${(me.corder?.[qi] || []).map((ci, k) => `<button type="button" class="ex-opt${pick === ci ? ' on' : ''}" data-ci="${ci}" aria-pressed="${pick === ci}"${vd ? ' disabled' : ''}>
       <span class="lb">${LABEL[k]}</span><span>${esc(q.choices[ci])}</span></button>`).join('')}</div>`;
-  $('#prevBtn').disabled = cur === 0; $('#nextBtn').disabled = cur === n - 1;
+  $('#prevBtn').disabled = cur === 0 || !!qSec(); $('#prevBtn').hidden = !!qSec(); $('#nextBtn').disabled = cur === n - 1;
+  qTimeUi();
   const done = Object.values(ans).filter((v) => v != null).length;
   $('#eProg').style.width = (done / n) * 100 + '%';
 }
 function renderGrid() {
   if (!me) return;
-  $('#eGrid').innerHTML = `<small>ข้อที่ตอบแล้วเป็นสีเขียว · แตะเลขข้อเพื่อไปยังข้อนั้น</small><div class="ex-nums">${paper.map((_, k) =>
+  $('#eGrid').innerHTML = `<small>${qSec() ? `⏱ จับเวลาข้อละ ${qSec()} วินาที · ทำทีละข้อ ย้อนกลับไม่ได้` : 'ข้อที่ตอบแล้วเป็นสีเขียว · แตะเลขข้อเพื่อไปยังข้อนั้น'}</small><div class="ex-nums">${paper.map((_, k) =>
     `<button type="button" class="${isVoid(qIndex(k)) ? 'void' : ans['q' + qIndex(k)] != null ? 'ok' : ''}${k === cur ? ' cur' : ''}" data-go="${k}">${k + 1}</button>`).join('')}</div>`;
 }
 $('#eQ').onclick = async (e) => {
   const b = e.target.closest('[data-ci]'); if (!b || me.status !== 'doing') return;
   const qi = qIndex(cur), ci = +b.dataset.ci;
   if (isVoid(qi)) return toast('ข้อนี้ถูกตัดสิทธิ์แล้ว');
+  if (qSec() && (!me.pos || me.pos.k !== cur || qLeft() <= 0)) return toast('หมดเวลาข้อนี้แล้ว');
   ans = { ...ans, ['q' + qi]: ci }; renderQ(); renderGrid();
   try { await DB.set(`${R}/ans/${uid}/q${qi}`, ci); } catch (err) { toast('บันทึกคำตอบไม่ได้ (หมดเวลาหรือถูกล็อก)'); }
 };
-$('#eGrid').onclick = (e) => { const b = e.target.closest('[data-go]'); if (b) { cur = +b.dataset.go; renderQ(); renderGrid(); } };
-$('#prevBtn').onclick = () => { if (cur > 0) { cur--; renderQ(); renderGrid(); } };
-$('#nextBtn').onclick = () => { if (cur < paper.length - 1) { cur++; renderQ(); renderGrid(); } };
+$('#eGrid').onclick = (e) => { const b = e.target.closest('[data-go]'); if (!b) return; if (qSec()) return toast('ข้อสอบนี้จับเวลารายข้อ — ย้อนกลับ/ข้ามข้อไม่ได้'); cur = +b.dataset.go; renderQ(); renderGrid(); };
+$('#prevBtn').onclick = () => { if (qSec()) return; if (cur > 0) { cur--; renderQ(); renderGrid(); } };
+$('#nextBtn').onclick = () => {
+  if (qSec()) {
+    if (!me?.pos || cur >= paper.length - 1) return;
+    if (ans['q' + qIndex(cur)] == null && !confirm('ยังไม่ได้ตอบข้อนี้ — ไปข้อถัดไปเลยไหม? (ย้อนกลับมาไม่ได้)')) return;
+    return setPos(me.pos.k + 1);
+  }
+  if (cur < paper.length - 1) { cur++; renderQ(); renderGrid(); }
+};
+
+/* ── จับเวลารายข้อ: ทำทีละข้อ หมดเวลาไปข้อถัดไปเอง ย้อนกลับไม่ได้
+   (กันถ่ายรูปจอด้วยมือถืออีกเครื่องไปถาม AI แล้วค่อยกลับมาตอบ) เวลาเริ่มของแต่ละข้อใช้เวลาเซิร์ฟเวอร์ รีเฟรชก็ไม่ได้เวลาใหม่ ── */
+const qSec = () => Math.max(0, +meta?.qSec || 0);
+const qLeft = () => (me?.pos?.at ? me.pos.at + qSec() * 1000 - DB.now() : qSec() * 1000);
+let posBusy = false, advFrom = -1;
+async function setPos(k) {
+  if (posBusy || !me || me.status !== 'doing') return;
+  if (k >= paper.length) return submit(false);   // ครบทุกข้อแล้ว → ส่งเอง
+  if (me.pos && k <= me.pos.k) return;
+  posBusy = true;
+  try { await DB.update(`${R}/students/${uid}`, { pos: { k, q: 'q' + qIndex(k), at: TS } }); }
+  catch (e) { console.warn(e); }
+  posBusy = false;
+}
+function qTimeUi() {
+  const el = document.getElementById('eQT'); if (!el || !qSec()) return;
+  const left = Math.max(0, qLeft()), s = Math.ceil(left / 1000);
+  el.querySelector('i').style.width = (left / (qSec() * 1000)) * 100 + '%';
+  el.querySelector('span').textContent = `⏱ เหลือ ${s} วินาที`;
+  el.classList.toggle('low', s <= 10);
+}
+function qTick() {
+  if (!qSec() || !me || me.status !== 'doing' || routed !== 'exam') return;
+  if (!me.pos) { setPos(0); return; }
+  if (cur !== me.pos.k) { cur = Math.min(me.pos.k, paper.length - 1); renderQ(); renderGrid(); }
+  qTimeUi();
+  if (qLeft() <= 0 && advFrom !== me.pos.k) { advFrom = me.pos.k; setPos(me.pos.k + 1).finally(() => { if (me?.pos?.k === advFrom) advFrom = -1; }); }
+}
 
 /* ── เริ่มพร้อมกัน: หน้ารอ → นับถอยหลัง → เริ่มเอง ── */
 let syncH = null, syncDone = false;
@@ -232,6 +271,7 @@ function tick() {
   $('#eTimer').textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   $('#eTimer').classList.toggle('low', s <= 60);
   if (left <= 0 && me.status === 'doing') submit(true);
+  else qTick();
 }
 
 /* ───────── ส่งข้อสอบ ───────── */
@@ -239,13 +279,13 @@ $('#submitBtn').onclick = () => {
   const miss = [];
   paper.forEach((_, k) => { if (ans['q' + qIndex(k)] == null) miss.push(k); });
   $('#confirmTxt').innerHTML = miss.length ? `ยังไม่ได้ตอบ <b>${miss.length} ข้อ</b> จาก ${paper.length} ข้อ` : `✅ ตอบครบทั้ง ${paper.length} ข้อแล้ว`;
-  $('#cMiss').innerHTML = miss.length ? `<small>แตะเลขข้อเพื่อกลับไปตอบ</small><div class="ex-nums">${miss.map((k) => `<button type="button" data-miss="${k}">${k + 1}</button>`).join('')}</div>` : '';
+  $('#cMiss').innerHTML = miss.length && !qSec() ? `<small>แตะเลขข้อเพื่อกลับไปตอบ</small><div class="ex-nums">${miss.map((k) => `<button type="button" data-miss="${k}">${k + 1}</button>`).join('')}</div>` : '';
   $('#cStep1').hidden = false; $('#cStep2').hidden = true;
   $('#confirmDlg').showModal();
 };
 let yesH = null;
 $('#cNo').onclick = () => $('#confirmDlg').close();
-$('#cMiss').onclick = (e) => { const b = e.target.closest('[data-miss]'); if (!b) return; $('#confirmDlg').close(); cur = +b.dataset.miss; renderQ(); renderGrid(); };
+$('#cMiss').onclick = (e) => { const b = e.target.closest('[data-miss]'); if (!b || qSec()) return; $('#confirmDlg').close(); cur = +b.dataset.miss; renderQ(); renderGrid(); };
 $('#cNext').onclick = () => {
   $('#cStep1').hidden = true; $('#cStep2').hidden = false;
   const y = $('#cYes'); y.disabled = true; clearTimeout(yesH); yesH = setTimeout(() => { y.disabled = false; }, 1200);  // กันกดสองทีติดกันทะลุไปส่งเลย
@@ -291,7 +331,21 @@ function fsGate() {
   const need = !IOS && armed && me?.status === 'doing' && document.fullscreenEnabled && !fsFail && !document.fullscreenElement;
   $('#fsOv').hidden = !need; document.body.classList.toggle('ex-nofs', need);
 }
-function arm() { armed = true; grace(); history.pushState({ ex: 1 }, ''); }
+function arm() { armed = true; grace(); history.pushState({ ex: 1 }, ''); baseline(); }
+/* แบ่งจอ / หน้าต่างลอย (เช่น เปิด ChatGPT ข้าง ๆ บน iPad หรือ Android) → หน้าเว็บแคบลงทันที นับเป็นออกนอกจอ */
+// ใช้ทิศของ "ตัวเครื่อง" ไม่ใช่รูปทรงหน้าต่าง (แบ่งจอบน iPad แนวนอน หน้าต่างจะกลายเป็นแนวตั้ง แต่ตัวเครื่องยังแนวนอน)
+let baseW = 0, baseLand = false;
+const devLand = () => (screen.orientation?.type ? screen.orientation.type.startsWith('landscape') : Math.abs(window.orientation || 0) === 90);
+const baseline = () => { baseW = innerWidth; baseLand = devLand(); };
+const reOrient = () => { grace(2000); setTimeout(baseline, 1200); };
+addEventListener('orientationchange', reOrient); screen.orientation?.addEventListener?.('change', reOrient);
+addEventListener('resize', () => {
+  if (!armed || !baseW) return;
+  if (devLand() !== baseLand) { reOrient(); return; }   // หมุนเครื่อง ไม่ใช่แบ่งจอ
+  if (innerWidth >= baseW * 0.85) { if (innerWidth > baseW) baseW = innerWidth; if (!document.hidden && focused) shield(false); return; }
+  shield(true);
+  if (Date.now() >= graceUntil) violation('split');
+});
 // ช่วงเปลี่ยนเข้า/ออกเต็มจอ Android จะเสียโฟกัสแวบเดียว — ไม่นับเป็นการออกนอกจอ
 let graceUntil = 0;
 const grace = (ms = 2500) => { graceUntil = Math.max(graceUntil, Date.now() + ms); };

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="css/cute.css">
 <link rel="stylesheet" href="css/ghost.css?v=20261125b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261204f">
+<link rel="stylesheet" href="css/exam.css?v=20261206a">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
@@ -73,6 +73,9 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
         <label class="field"><span>เวลาทำข้อสอบ (นาที)</span><input class="input" type="number" id="dur" min="1" max="300" value="30" required></label>
         <label class="field"><span>ออกนอกหน้าจอได้ไม่เกิน (ครั้ง)</span><input class="input" type="number" id="maxLeave" min="1" max="20" value="2" required>
           <small class="hint">ทุกครั้งที่ออกจะเตือนทั้งนักเรียนและจอครู · เกินนี้ข้อสอบถูกล็อก</small></label>
+        <label class="field"><span>⏱ จับเวลารายข้อ (กันถ่ายจอไปถาม AI)</span><select class="input" id="qSec">
+            <option value="0">ไม่จับเวลารายข้อ (ย้อนกลับได้)</option><option value="20">ข้อละ 20 วินาที</option><option value="30">ข้อละ 30 วินาที</option><option value="45">ข้อละ 45 วินาที</option><option value="60" selected>ข้อละ 60 วินาที</option><option value="90">ข้อละ 90 วินาที</option><option value="120">ข้อละ 2 นาที</option><option value="180">ข้อละ 3 นาที</option></select>
+          <small class="hint" id="qSecHint">ทำทีละข้อ หมดเวลาไปข้อถัดไปเอง ย้อนกลับไม่ได้ — ไม่มีเวลาพอถ่ายรูปไปถาม AI ในมือถืออีกเครื่อง</small></label>
         <label class="field"><span>เกณฑ์ผ่าน (% ของคะแนนเต็ม)</span><input class="input" type="number" id="passPct" min="1" max="100" value="50" required>
           <small class="hint">ไม่ผ่านสอบแก้ตัวได้ · ทำได้เกินเกณฑ์ได้คะแนนเท่าเกณฑ์</small></label>
       </div>
@@ -140,7 +143,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 </section>
 
 <dialog class="ex-dlg wide" id="exDlg"><div id="exDlgBody"></div></dialog>
-<script type="module" src="js/exam-host.js?v=20261204d"></script>
+<script type="module" src="js/exam-host.js?v=20261206a"></script>
 <script src="js/festival.js?v=20261130a" defer></script>
 
 <!-- ═══ QR ขยายเต็มจอ ═══ -->
