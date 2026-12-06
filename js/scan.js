@@ -3,7 +3,7 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206g';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206h';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
@@ -28,7 +28,7 @@ async function start() {
   show('scan');
   paper = PID ? await DB.get(`quiz/banks/${me}/papers/${PID}`) : null;
   if (!paper) { $('#scTitle').textContent = 'ไม่พบชุดข้อสอบนี้'; $('#scSub').textContent = 'เปิดจากหน้า สอบนอกตาราง → ข้อสอบกระดาษ'; return; }
-  $('#scTitle').textContent = paper.title; $('#scSub').textContent = `${paper.className} · ${paper.n} ข้อ`;
+  $('#scTitle').textContent = paper.title; $('#scSub').textContent = `${paper.className} · ${paper.n} ข้อ${PTS() === 0.5 ? ' · หาร 2' : ''}`;
   DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = v || {}; count(); });
   DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) { cur.score = grade(cur.ans); drawResult(); } } });
   idle(); startCam();
@@ -142,7 +142,8 @@ function hint(h) { $('#scHint').innerHTML = h; }
 function guide(s) { $('#scGuide').className = 'sc-guide ' + s; }
 
 /* ───────── ผลตรวจ ───────── */
-function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i] === k ? 1 : 0), 0); }
+const PTS = () => (+paper.pts === 0.5 ? 0.5 : 1), fmtS = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i] === k ? 1 : 0), 0) * PTS(); }
 const keyed = () => paper.key.filter((k) => k >= 0).length;
 function showResult(sid, ans, still, v2) {
   const name = paper.roster?.[sid];
@@ -158,16 +159,16 @@ function showResult(sid, ans, still, v2) {
 const confirmReplace = (prev) => prev && prev.ans && prev.ans.join(',') === cur.ans.join(',');   // ผลเหมือนเดิม = ไม่ต้องถาม
 function drawResult() {
   if (!cur) return idle();
-  const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / kn) * 100) : 0, prev = results[c.sid];
+  const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / (kn * PTS())) * 100) : 0, prev = results[c.sid];
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
       <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
-      <div class="sr-score"><b>${c.score}</b><small>/ ${kn < paper.n ? kn + ' (มีเฉลย)' : paper.n} · ${pct}%</small></div></div>
+      <div class="sr-score"><b>${fmtS(c.score)}</b><small>/ ${kn < paper.n ? fmtS(kn * PTS()) + ' (มีเฉลย)' : fmtS(paper.n * PTS())} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
     ${c.unverified ? '<div class="sr-nokey">⚠️ อ่าน QR ไม่ชัด — ระบบตรวจด้วยแบบของชุดนี้ ดูให้แน่ใจว่าเป็นกระดาษของชุด “' + esc(paper.title) + '”</div>' : ''}
     ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
     ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}${clsOf(s) ? ' (' + esc(clsOf(s)) + ')' : ''}</option>`).join('')}</select></label>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
-    <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → ค → ง → ว่าง)</p>
+    <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → … → ว่าง)</p>
     <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
       return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
     <div class="sr-acts">${c.unknown ? '' : `<button class="btn ${c.saved ? 'light' : 'gold'} big" id="srSave">${c.saved ? '💾 บันทึกอีกครั้ง' : prev ? '💾 บันทึกทับ' : '💾 บันทึก'}</button>`}<button class="btn light big" id="srNext">ถัดไป ›</button></div>`;
@@ -206,6 +207,6 @@ $('#scCount').onclick = () => {
   const list = activeIds().map((s) => [s, paper.roster[s]]).sort((a, b) => clsOf(a[0]).localeCompare(clsOf(b[0]), 'th', { numeric: true }) || a[0].localeCompare(b[0]));
   $('#rosterBody').innerHTML = `<div class="sc-dhead"><b>✅ เช็คชื่อ · ${esc(paper.className)}</b><button class="btn light sm" id="rsX">ปิด ✕</button></div>
     <p class="muted">ตรวจแล้ว ${Object.keys(results).length} จาก ${list.length} คน</p>
-    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? r.score + '/' + paper.n : ''}</em></li>`; }).join('')}</ul>`;
+    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? fmtS(+r.score || 0) + '/' + fmtS(paper.n * PTS()) : ''}</em></li>`; }).join('')}</ul>`;
   $('#rosterDlg').showModal(); $('#rsX').onclick = () => $('#rosterDlg').close();
 };

@@ -1,7 +1,7 @@
 // ข้อสอบกระดาษ: แบบกระดาษคำตอบ (A4) + อ่านกระดาษคำตอบจากภาพถ่าย (OMR)
 // พิกัดทั้งหมดเป็นมิลลิเมตรบนกระดาษ A4 ตั้ง (210 × 297) — ใช้ชุดเดียวกันทั้งตอนพิมพ์และตอนสแกน
 
-export const TH = ['ก', 'ข', 'ค', 'ง'];
+export const TH = ['ก', 'ข', 'ค', 'ง', 'จ'];
 export const PAGE = { w: 210, h: 297 };
 export const MARK = { size: 10, pos: [[8, 8], [192, 8], [8, 279], [192, 279]] };   // มุมซ้ายบนของสี่เหลี่ยมดำ 4 มุม
 export const MARK_C = MARK.pos.map(([x, y]) => [x + MARK.size / 2, y + MARK.size / 2]);
@@ -76,7 +76,8 @@ export function layout3(choicesPerQ, idLen = 5) {
   const n = Math.min(MAXQ, choicesPerQ.length), il = Math.max(1, Math.min(10, idLen));
   const idX = 16, idW = ID3.pad * 2 + il * ID3.pitchX;
   const id = Array.from({ length: il }, (_, c) => ({ c, x: idX + ID3.pad + ID3.pitchX * (c + 0.5), d: Array.from({ length: 10 }, (_, d) => ({ d, y: ID3.rowY + ID3.pitchY * d })) }));
-  const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bw = 42.5, gap = 2.5, rowP = big ? 8.2 : 6.4, r = big ? 3 : 2.65, bubP = 8.2, top = 127;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
+  const nc = Math.max(2, Math.min(5, ...choicesPerQ.slice(0, n).map((c) => c || 4))), five = nc === 5;
+  const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bubP = five ? 6.9 : 8.2, bw = five ? 44 : 42.5, gap = five ? 2 : 2.5, rowP = big ? 8.2 : 6.4, r = Math.min(big ? 3 : 2.65, five ? 2.8 : 9), top = 127;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
   const blockH = (rows) => 2.6 + rows * rowP + (rows > 5 ? 2.4 : 0) + 2;
   const left = 105 - (per * bw + (per - 1) * gap) / 2, blocks = [], qs = [];
   for (let b = 0; b < B; b++) {
@@ -84,7 +85,7 @@ export function layout3(choicesPerQ, idLen = 5) {
     blocks.push({ x: bx, y: by, w: bw, h: blockH(rows), from: b * 10 + 1, to: b * 10 + rows });
     for (let i = 0; i < rows; i++) {
       const q = b * 10 + i, y = by + 2.6 + rowP * (i + 0.5) + (i >= 5 ? 2.4 : 0);
-      qs.push({ q, x0: bx, y, box: Array.from({ length: Math.max(2, Math.min(4, choicesPerQ[q] || 4)) }, (_, k) => ({ k, x: bx + 9 + bubP * (k + 0.5), y })) });
+      qs.push({ q, x0: bx, y, box: Array.from({ length: Math.max(2, Math.min(5, choicesPerQ[q] || 4)) }, (_, k) => ({ k, x: bx + 9 + bubP * (k + 0.5), y })) });
     }
   }
   const bottom = Math.max(top, ...blocks.map((k) => k.y + k.h));
@@ -92,8 +93,8 @@ export function layout3(choicesPerQ, idLen = 5) {
 }
 const termTxt = (t) => (t === '3' ? 'ภาคเรียนฤดูร้อน' : `ภาคเรียนที่ ${t || '......'}`);
 const dot = (fill, extra = '') => `<svg viewBox="0 0 10 10" class="s3-eg"><circle cx="5" cy="5" r="4.2" fill="${fill}" stroke="#555" stroke-width=".6"/>${extra}</svg>`;
-export function sheetHtml3({ title, subject, className, term, year, minutes, indicators, code, nch, idLen }) {
-  const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n));
+export function sheetHtml3({ title, subject, subjCode, className, term, year, minutes, indicators, code, nch, idLen, pts = 1 }) {
+  const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n)), full = L.n * pts, num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   const marks = MARK.pos.map(([x, y]) => `<div style="position:absolute;left:${x}mm;top:${y}mm;width:${MARK.size}mm;height:${MARK.size}mm;background:#000"></div>`).join('');
   const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 3}mm;top:${ID3.boxY}mm"></div>`
     + c.d.map((d) => `<div class="s3-ib" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm">${d.d}</div>`).join('')).join('');
@@ -104,17 +105,17 @@ export function sheetHtml3({ title, subject, className, term, year, minutes, ind
   const ix = L.idX + L.idW + 4, iw = 194 - ix;
   const foot = L.bottom < 236 ? `<div class="s3-foot" style="top:252mm">
       <div><span>ลงชื่อนักเรียน</span><i style="width:42mm"></i></div>
-      <div class="s3-score"><b>สำหรับครู</b><span>คะแนนที่ได้</span><i style="width:13mm"></i><span>/ ${L.n}</span><span style="margin-left:2.5mm">ผู้ตรวจ</span><i style="width:26mm"></i></div></div>` : '';
+      <div class="s3-score"><b>สำหรับครู</b><span>คะแนนที่ได้</span><i style="width:13mm"></i><span>/ ${num(full)}</span><span style="margin-left:2.5mm">ผู้ตรวจ</span><i style="width:26mm"></i></div></div>` : '';
   return `<section class="sheet">${marks}${qrSvg(code)}
-    <div class="s3-hd"><small>กระดาษคำตอบ</small><h1>${esc(subject || title)}</h1>
-      <div class="s3-ex">${subject ? esc(title) + ' · ' : ''}${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}</div>
+    <div class="s3-hd"><small>กระดาษคำตอบ</small><h1><span>รายวิชา</span> ${subject ? esc(subject) : '<u style="width:60mm"></u>'} <span class="s3-code"><span>รหัส</span> ${subjCode ? esc(subjCode) : '<u style="width:24mm"></u>'}</span></h1>
+      <div class="s3-ex">${esc(title)} · ${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}</div>
       ${indicators ? `<div class="s3-ind"><b>ตัวชี้วัด</b> ${esc(indicators)}</div>` : ''}</div>
     <div class="s3-rule"></div>
     <div class="s3-info"><span>ชื่อ - สกุล</span><i style="flex:1"></i><span>ชั้น</span><i style="width:24mm"></i><span>เลขที่</span><i style="width:16mm"></i></div>
     <div class="s3-idbox" style="left:${L.idX}mm;top:${ID3.top}mm;width:${L.idW}mm;height:${ID3.h}mm"><b>เลขประจำตัวนักเรียน</b></div>
     ${idCols}${idLab}
     <div class="s3-how" style="left:${ix}mm;top:${ID3.top}mm;width:${iw}mm;height:${ID3.h}mm"><b>คำชี้แจง</b>
-      <ol><li>ข้อสอบเป็นแบบปรนัย ${nc} ตัวเลือก จำนวน <b>${L.n} ข้อ</b> ข้อละ 1 คะแนน (คะแนนเต็ม ${L.n} คะแนน)${minutes ? ` เวลา <b>${+minutes} นาที</b>` : ''}</li>
+      <ol><li>ข้อสอบเป็นแบบปรนัย ${nc} ตัวเลือก จำนวน <b>${L.n} ข้อ</b> ${pts === 1 ? 'ข้อละ 1 คะแนน' : 'ข้อละ 0.5 คะแนน (คะแนนรวม ÷ 2)'} (คะแนนเต็ม ${num(full)} คะแนน)${minutes ? ` เวลา <b>${+minutes} นาที</b>` : ''}</li>
       <li>เขียน ชื่อ - สกุล ชั้น และเลขที่ ให้ครบถ้วน</li>
       <li>เขียนเลขประจำตัวนักเรียนในช่องสี่เหลี่ยม แล้ว<b>ฝนวงกลมตัวเลขให้ตรงกันทุกหลัก</b></li>
       <li>เลือกคำตอบที่ถูกต้องที่สุดเพียงคำตอบเดียว แล้ว<b>ฝนวงกลมให้เต็มวง</b> ด้วยดินสอ 2B หรือปากกาสีน้ำเงิน/ดำ</li>
@@ -130,7 +131,7 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .qn{position:absolute;width:12mm;font-size:11pt;font-weight:700;text-align:left}
 .bb{position:absolute;border:0.3mm solid #9a9a9a;border-radius:50%}
 .s3-hd{position:absolute;left:22mm;top:9.5mm;width:144mm;line-height:1.35}.s3-hd small{display:block;font-size:9pt;letter-spacing:.06em;color:#555}
-.s3-hd h1{margin:0.4mm 0 0.6mm;font-size:16pt;line-height:1.3}.s3-ex{font-size:11.5pt}
+.s3-hd h1{margin:0.4mm 0 0.6mm;font-size:16pt;line-height:1.3}.s3-hd h1>span:first-child,.s3-code>span{font-size:11.5pt;font-weight:400;color:#333}.s3-code{margin-left:4mm;white-space:nowrap}.s3-hd h1 u{display:inline-block;border-bottom:0.3mm dotted #000;height:5mm;vertical-align:-1mm}.s3-ex{font-size:11.5pt}
 .s3-ind{margin-top:1mm;font-size:9.5pt;line-height:1.45;max-height:13.5mm;overflow:hidden;color:#222}.s3-ind b{display:inline-block;margin-right:1.5mm;padding:0 1.6mm;border:0.25mm solid #555;border-radius:1mm;font-size:8.5pt}
 .s3-rule{position:absolute;left:16mm;top:49.6mm;width:178mm;border-top:0.9mm solid #000}
 .s3-info{position:absolute;left:16mm;top:52.5mm;width:178mm;display:flex;align-items:flex-end;gap:2mm;font-size:12pt;font-weight:700;white-space:nowrap}.s3-info i{border-bottom:0.3mm dotted #000;height:6mm}.s3-info span+i{margin-right:2mm}
