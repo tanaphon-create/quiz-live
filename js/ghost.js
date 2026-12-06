@@ -38,6 +38,8 @@ const POSES = {
   umbrella:{ arms: [DOWN_L, { to: [142, 102], front: true }], eyes: 'happy', mouth: 'smile', prop: 'umbrella', fx: 'drops' },
   night:   { arms: [{ to: [42, 80] }, DOWN_R], eyes: 'sleep', mouth: 'small', acc: 'cap', prop: 'starstick', fx: 'night' },
   santa:   { arms: [DOWN_L, { to: [150, 150], front: true }], eyes: 'happy', mouth: 'open', acc: 'santa', prop: 'gift', fx: 'snow' },
+  thai:    { arms: [{ to: [76, 156], front: true }, { to: [124, 156], front: true }], eyes: 'happy', mouth: 'smile', acc: 'sabai', prop: 'malai', fx: 'petals' },
+  thaiM:   { arms: [DOWN_L, { to: [172, 70], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', acc: 'pakaoma', fx: 'petals' },
   soldier: { arms: [{ to: [38, 92] }, { to: [146, 72], front: true }], eyes: 'open', mouth: 'smile', acc: 'helmet', prop: 'warflag', fx: 'peace' },
 };
 
@@ -101,6 +103,28 @@ function acc(kind) {
       <path d="M78 30 C96 18 120 16 136 26" stroke="#FFB3C6" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>
       <rect x="46" y="52" width="108" height="18" rx="9" fill="#fff" stroke="${INK}" stroke-width="4"/>
       <circle cx="171" cy="80" r="11" fill="#fff" stroke="${INK}" stroke-width="4"/></g>`;
+    case 'sabai': {
+      // สไบเฉียงสีชมพูบานเย็น ขอบทอง ลายดอกทองตรงกลาง (เฉียงจากไหล่ซ้ายลงสะโพกขวา ใต้ปาก)
+      const pts = [.14, .3, .46, .62, .78].map((t) => [49 + 102 * t, 127 + 26 * t]);
+      return `<g><path d="M49 116 Q100 126 151 142 L151 162 Q100 146 49 138 Z" fill="#E8457A" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M50 120 Q100 130 150 146 M50 134 Q100 142 150 158" stroke="#F7C948" stroke-width="2.2" fill="none"/>
+        ${pts.map(([x, y]) => `<path d="M${x} ${y - 4.5} L${x + 4} ${y} L${x} ${y + 4.5} L${x - 4} ${y} Z" fill="#F7C948"/><circle cx="${x}" cy="${y}" r="1.4" fill="#B8124F"/>`).join('')}
+        <path d="M150 142 Q160 150 156 166 Q152 174 146 170 Q150 160 145 150 Z" fill="#E8457A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M148 156 Q152 162 149 168" stroke="#F7C948" stroke-width="1.8" fill="none"/>
+        <g transform="translate(142 56) rotate(18)">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-8" rx="5.6" ry="9" transform="rotate(${a})" fill="#fff" stroke="${INK}" stroke-width="2.4"/>`).join('')}
+          ${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-4.5" rx="2.6" ry="4.5" transform="rotate(${a})" fill="#FFD54A"/>`).join('')}<circle r="2.6" fill="#F5A623"/></g>
+        <g transform="translate(160 72)"><circle r="5" fill="#FF8FB1" stroke="${INK}" stroke-width="2"/><circle r="1.8" fill="#fff"/></g></g>`;
+    }
+    case 'pakaoma': {
+      // ผ้าขาวม้าลายตาราง (แดง-เขียว-ขาว) พาดเฉียงจากไหล่ขวา + ผ้าโพกหัวผูกปม
+      const id = PFX + 'pk' + (++uid);
+      return `<g><defs><pattern id="${id}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+          <rect width="12" height="12" fill="#D7263D"/><rect width="6" height="6" fill="#1E8C5A"/><rect x="6" y="6" width="6" height="6" fill="#F2A541"/>
+          <path d="M0 6 H12 M6 0 V12" stroke="#fff" stroke-width="1.2" opacity=".85"/></pattern></defs>
+        <path d="M151 116 Q100 126 49 142 L49 162 Q100 146 151 138 Z" fill="url(#${id})" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M52 146 L44 170 L52 168 L56 176 L60 150 Z" fill="url(#${id})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M56 58 Q100 38 144 58 L146 70 Q100 52 54 70 Z" fill="url(#${id})" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M146 62 Q160 52 166 60 Q158 66 150 66 Z M146 66 Q156 76 150 84 Q146 76 144 70 Z" fill="url(#${id})" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="146" cy="65" r="5" fill="#D7263D" stroke="${INK}" stroke-width="2.5"/></g>`;
+    }
     default: return '';
   }
 }
@@ -135,6 +159,12 @@ function prop(kind) {
       <path d="M0 -26 Q-14 -4 -23 14 M0 -26 Q14 -4 23 14" stroke="#2C7FD0" stroke-width="3" fill="none"/><path d="M-46 14 Q-30 -20 0 -26 Q30 -20 46 14" stroke="#9FD8FF" stroke-width="3" fill="none" opacity=".7"/><circle cx="0" cy="-27" r="4" fill="${INK}"/></g></g>`;
     case 'warflag': return `<g><path d="M38 120 L38 10" stroke="#8C6B3E" stroke-width="5" stroke-linecap="round"/><circle cx="38" cy="9" r="4.5" fill="#D9B44A" stroke="${INK}" stroke-width="2"/>
       <path d="M36 14 Q22 8 8 15 L8 44 Q22 37 36 43 Z" fill="#6B7F3A" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><polygon points="${starPts(22, 28, 8)}" fill="#F6F1DE"/></g>`;
+    case 'malai': {
+      const ring = [...Array(16)].map((_, i) => { const a = Math.PI * 2 * i / 16; return `<circle cx="${(100 + 26 * Math.cos(a)).toFixed(1)}" cy="${(153 + 9 * Math.sin(a)).toFixed(1)}" r="5" fill="#fff" stroke="#C9C2E6" stroke-width="1.4"/>`; }).join('');
+      const tassel = [0, 1, 2, 3].map((i) => `<circle cx="100" cy="${170 + i * 5.5}" r="${3.6 - i * .3}" fill="${i % 2 ? '#FFD54A' : '#fff'}" stroke="#C9C2E6" stroke-width="1"/>`).join('');
+      return `<g>${ring}<g transform="translate(100 162)"><circle r="7.5" fill="#E8243F" stroke="#9A0F2A" stroke-width="2"/><path d="M-4 -1 Q0 -6 4 -1 Q0 3 -4 -1 Z M-5 2 Q0 7 5 2" stroke="#9A0F2A" stroke-width="1.6" fill="none"/>
+        <path d="M-9 -2 Q-14 -6 -12 2 Z M9 -2 Q14 -6 12 2 Z" fill="#3FA34D"/></g>${tassel}<path d="M96 190 L100 197 L104 190" stroke="#E8243F" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+    }
     case 'gift': return `<g transform="translate(150 152)"><rect x="-24" y="-20" width="48" height="38" rx="8" fill="#7FE0B0" stroke="${INK}" stroke-width="4"/><rect x="-5" y="-20" width="10" height="38" fill="#FFF3B0"/><rect x="-24" y="-5" width="48" height="9" fill="#FFF3B0"/><circle cx="-14" cy="-12" r="2.4" fill="#fff" opacity=".8"/>
       <path d="M0 -21 C-14 -36 -26 -24 -12 -20 Z M0 -21 C14 -36 26 -24 12 -20 Z" fill="#FF8FB1" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
     case 'starstick': return `<g><path d="M42 82 L32 30" stroke="#B07A4A" stroke-width="4" stroke-linecap="round"/><circle cx="30" cy="24" r="17" fill="#FFE27A" opacity=".35"/><polygon points="${starPts(30, 24, 13)}" fill="#FFD23D" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;
@@ -155,13 +185,14 @@ function fx(kind) {
       <path d="M-3 3 C-2 -11 9 -17 17 -15 C13 -8 9 -2 5 4 Z" fill="#fff"/><path d="M-16 -2 L-21 0 L-16 1.5 Z" fill="#FFB23D" stroke-width="1.2"/>
       <circle cx="-12" cy="-3" r="1.2" fill="${INK}" stroke="none"/>
       <path d="M-20 1 Q-24 6 -21 11" fill="none" stroke="#3FAE5C" stroke-width="2"/><ellipse cx="-24" cy="5" rx="2.6" ry="1.4" fill="#5CC46F" stroke="none" transform="rotate(-40 -24 5)"/><ellipse cx="-18" cy="8" rx="2.6" ry="1.4" fill="#5CC46F" stroke="none" transform="rotate(30 -18 8)"/></g></g>`;
+    case 'petals': return `<g class="gh-fx">${[[26, 46, '#FF8FB1', 20], [182, 34, '#FFD54A', -30], [20, 128, '#fff', 40], [186, 120, '#FF8FB1', -10], [36, 178, '#FFD54A', 60]].map(([x, y, c, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.5" ry="7.5" transform="rotate(${r} ${x} ${y})" fill="${c}" stroke="${INK}" stroke-width="1.5"/>`).join('')}</g>`;
     case 'snow': return `<g class="gh-fx" fill="#9FD0FF">${[[28, 40, 5], [184, 30, 4], [20, 120, 4], [188, 112, 5], [40, 170, 3]].map(([x, y, r]) => `<g transform="translate(${x} ${y})" stroke="#9FD0FF" stroke-width="2" stroke-linecap="round"><path d="M0 ${-r * 1.6} V${r * 1.6} M${-r * 1.4} ${-r * .8} L${r * 1.4} ${r * .8} M${-r * 1.4} ${r * .8} L${r * 1.4} ${-r * .8}"/></g>`).join('')}</g>`;
     case 'night': return `<g class="gh-fx"><path transform="translate(176 34)" d="M4 -12 A13 13 0 1 0 12 7 A9 9 0 1 1 4 -12 Z" fill="#FFE27A"/><polygon points="${starPts(150, 18, 5)}" fill="#C9B8FF"/><polygon points="${starPts(190, 76, 4)}" fill="#C9B8FF"/></g>`;
     default: return '';
   }
 }
 
-/** ผีน้อย Ghost Class — pose: hello|wave|cheer|book|game|board|bell|target|search|sleepy|love|peek|krathong|summer|umbrella|night|soldier|santa */
+/** ผีน้อย Ghost Class — pose: hello|wave|cheer|book|game|board|bell|target|search|sleepy|love|peek|krathong|summer|umbrella|night|soldier|santa|thai|thaiM */
 export function ghost(pose = 'hello', { cls = '' } = {}) {
   const p = POSES[pose] || POSES.hello; const id = PFX + 'b' + (++uid);
   const body = `<path d="M100 30 C133 30 152 56 152 98 L152 160 Q146 173 136 165 Q127 157 118 168 Q109 179 100 168 Q91 157 82 168 Q73 179 64 165 Q54 157 48 160 L48 98 C48 56 67 30 100 30 Z" fill="url(#${id})" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;

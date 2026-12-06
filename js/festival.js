@@ -7,7 +7,7 @@
   const DB_URL = 'https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app';
   const PATH = '/quiz/site/festival.json';
   const KEY = 'gc_fest';
-  const VER = '20261125a';
+  const VER = '20261206t';
   const SRC = document.currentScript && document.currentScript.src;
   const ART = Promise.all([import(new URL('ghost.js?v=' + VER, SRC || location.href).href), import(new URL('krathong-art.js?v=' + VER, SRC || location.href).href).catch(() => null)])
     .then(([g, k]) => ({ ...g, kt: k })).catch(() => null);
@@ -44,6 +44,10 @@
       hub: ['Merry Christmas! 🎄', 'ซานต้าผีน้อยมาแล้ว 🎅', 'หิมะตกแล้ว~ ❄️', 'ของขวัญคือความตั้งใจเรียน 🎁'],
       play: ['Ho ho ho! ตอบเลย 🎅', 'ตอบถูกได้ของขวัญ 🎁', 'หิมะตกแล้ว พร้อมยัง? ❄️'],
       hello: '🎄 Merry Christmas · สุขสันต์วันคริสต์มาส ⛄', playHello: '🎅 คริสต์มาสนี้ ตอบไว ตอบถูก! 🎁' },
+    thai: { name: 'ผ้าไทย ชุดไทย', emoji: '🏵️', greet: '🏵️ สวัสดีค่ะ · ธีมผ้าไทย ชุดไทย 🌸', tag: '🏵️ ธีมผ้าไทย', pose: 'thai', windows: [],
+      hub: ['สวัสดีจ้า 🙏', 'วันนี้ใส่ชุดไทยมาเรียน 🌸', 'ผ้าไทยสวยงามที่สุด ✨', 'มาลัยมะลิหอมจัง~'],
+      play: ['สวัสดีจ้า พร้อมตอบยัง? 🙏', 'ตอบถูกได้พวงมาลัย 🌼', 'ชุดไทยสวย ใจก็สู้! ✨'],
+      hello: '🙏 สวัสดีค่ะ · ร่วมใส่ผ้าไทย อนุรักษ์ความเป็นไทย 🌸', playHello: '🏵️ ชุดไทยสวย ๆ ตอบไว ตอบถูก! 🌼' },
     plain: { name: 'เรียบง่าย', emoji: '🤍', greet: '🤍 ธีมเรียบง่าย สบายตา', tag: '🤍 ธีมเรียบง่าย', pose: 'hello', windows: [], calm: true,
       hub: ['วันนี้สอนอะไรดี?', 'พร้อมแล้ว เริ่มได้เลย', 'ตั้งใจเรียนนะ'], play: ['พร้อมยัง?', 'ตั้งใจตอบนะ'],
       hello: '', playHello: '' },
@@ -274,7 +278,59 @@
     <path d="M560 60 L560 40 L570 40 L572 28 Q584 20 586 10 L588 0 L590 10 Q592 20 604 28 L606 40 L616 40 L616 60 Z M630 60 L630 46 L690 46 L700 38 L620 38 L630 46 Z" fill="#3B2F7A"/><path d="M0 54 L1200 52 L1200 60 L0 60 Z" fill="#3B2F7A"/>
     ${[[100, 44], [220, 40], [330, 48], [588, 30], [660, 50], [900, 40], [1050, 38], [1150, 42]].map(([x, y], i) => `<circle class="gf-shl" style="--w:${-i * .6}s" cx="${x}" cy="${y}" r="3" fill="#FFC86B"/>`).join('')}</svg>`;
 
+  /* ── ธีมผ้าไทย: ลายผ้าซิ่นตีนจก (แถบบน/ล่าง) · ลายประจำยามทั่วพื้น · พวงมาลัย · ดอกไม้โปรย · ผีน้อยใส่ชุดไทย ── */
+  const thaiBand = (id, h, rows = 1) => `<svg viewBox="0 0 48 ${30 * rows}" preserveAspectRatio="none" aria-hidden="true" style="width:100%;height:${h}"><defs>
+      <pattern id="${id}a" width="48" height="30" patternUnits="userSpaceOnUse"><rect width="48" height="30" fill="#8E1B3A"/><rect y="0" width="48" height="3" fill="#E7B53C"/><rect y="27" width="48" height="3" fill="#E7B53C"/>
+        <path d="M24 6 L34 15 L24 24 L14 15 Z" fill="none" stroke="#E7B53C" stroke-width="2"/><path d="M24 10 L29 15 L24 20 L19 15 Z" fill="#1F8A84"/><circle cx="24" cy="15" r="1.6" fill="#FFE9A8"/>
+        <path d="M0 15 L5 10 L10 15 L5 20 Z M38 15 L43 10 L48 15 L43 20 Z" fill="#E7B53C"/><path d="M0 4 L6 8 L12 4 L18 8 L24 4 L30 8 L36 4 L42 8 L48 4" stroke="#FFD98A" stroke-width="1" fill="none"/></pattern>
+      <pattern id="${id}b" width="48" height="30" patternUnits="userSpaceOnUse"><rect width="48" height="30" fill="#2B2F7A"/><rect y="0" width="48" height="3" fill="#E7B53C"/>
+        <path d="M0 30 L6 20 L12 30 L18 20 L24 30 L30 20 L36 30 L42 20 L48 30 Z" fill="#E7B53C"/><path d="M6 24 L9 30 L3 30 Z M18 24 L21 30 L15 30 Z M30 24 L33 30 L27 30 Z M42 24 L45 30 L39 30 Z" fill="#C2185B"/>
+        <path d="M24 5 L30 11 L24 17 L18 11 Z" fill="#E8457A"/><path d="M0 11 L4 7 L8 11 L4 15 Z M40 11 L44 7 L48 11 L44 15 Z" fill="#E8457A"/><circle cx="24" cy="11" r="1.6" fill="#FFE9A8"/></pattern></defs>
+      <rect width="48" height="30" fill="url(#${id}a)"/>${rows > 1 ? `<rect y="30" width="48" height="30" fill="url(#${id}b)"/>` : ''}</svg>`;
+  // ลายประจำยาม (ดอกสี่กลีบ) เป็นลายผ้าจาง ๆ ทั่วพื้น
+  const pjy = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><g fill="none" stroke="#C99A2E" stroke-width="1.6">
+    <g transform="translate(48 48)"><path d="M0 -15 C6 -8 6 -3 0 0 C-6 -3 -6 -8 0 -15Z M15 0 C8 6 3 6 0 0 C3 -6 8 -6 15 0Z M0 15 C-6 8 -6 3 0 0 C6 3 6 8 0 15Z M-15 0 C-8 -6 -3 -6 0 0 C-3 6 -8 6 -15 0Z"/><circle r="3"/><path d="M0 -21 L4 -17 M0 -21 L-4 -17"/></g>
+    <path d="M0 0 L6 6 M96 0 L90 6 M0 96 L6 90 M96 96 L90 90"/><circle cx="0" cy="0" r="4"/><circle cx="96" cy="0" r="4"/><circle cx="0" cy="96" r="4"/><circle cx="96" cy="96" r="4"/></g>
+    <g fill="#C2185B" opacity=".55"><circle cx="48" cy="48" r="1.6"/><path d="M48 2 L51 5 L48 8 L45 5Z M48 88 L51 91 L48 94 L45 91Z M2 48 L5 45 L8 48 L5 51Z M88 48 L91 45 L94 48 L91 51Z"/></g></svg>`);
+  const malai = `<svg viewBox="0 0 60 150" aria-hidden="true"><path d="M30 0 V14" stroke="#B07A2A" stroke-width="2"/>
+    ${[...Array(11)].map((_, i) => `<circle cx="${30 + Math.sin(i * .9) * 2}" cy="${18 + i * 7}" r="5.2" fill="#fff" stroke="#D9D0EE" stroke-width="1.2"/>`).join('')}
+    <circle cx="30" cy="98" r="10" fill="#E8243F" stroke="#9A0F2A" stroke-width="2"/><path d="M25 97 Q30 90 35 97 Q30 102 25 97Z" fill="none" stroke="#9A0F2A" stroke-width="1.6"/>
+    <path d="M19 96 Q12 92 14 102 Z M41 96 Q48 92 46 102 Z" fill="#3FA34D"/>
+    ${[0, 1, 2, 3, 4].map((i) => `<circle cx="30" cy="${112 + i * 6}" r="${4 - i * .35}" fill="${i % 2 ? '#FFC93D' : '#fff'}" stroke="#D9D0EE" stroke-width="1"/>`).join('')}
+    <path d="M24 140 L30 149 L36 140" stroke="#E8243F" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M27 141 L30 136 L33 141" fill="#FFC93D"/></svg>`;
+  const plumeria = (c1, c2) => `<svg viewBox="-12 -12 24 24" aria-hidden="true">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-5.5" rx="3.8" ry="6.2" transform="rotate(${a})" fill="${c1}"/>`).join('')}<circle r="2.6" fill="${c2}"/></svg>`;
+  const thaiFlowers = (n) => [...Array(n)].map((_, i) => `<i class="gf-flk gf-fl" style="left:${(7 + i * 41) % 96}%;--s:${16 + (i % 3) * 6}px;--d:${16 + (i % 4) * 4}s;--w:${-(i * 2.9).toFixed(1)}s;--x:${(i % 2 ? 1 : -1) * (24 + (i % 3) * 12)}px">${[plumeria('#fff', '#FFD54A'), plumeria('#FF9CC0', '#FFF1A8'), plumeria('#FFC93D', '#F5A623')][i % 3]}</i>`).join('');
+  const thaiScene = (phone, art, big = false) => `<div class="gf-pjy"></div><div class="gf-tband top">${thaiBand('gfTb' + (big ? 'i' : 'p'), '100%')}</div>
+    <div class="gf-mal" style="left:${phone ? '3vw' : '5vw'}">${malai}</div><div class="gf-mal" style="right:${phone ? '3vw' : '5vw'};--sw:4.6s">${malai}</div>
+    ${thaiFlowers(N(phone, 5, big ? 14 : 9))}
+    <div class="gf-tband bot">${thaiBand('gfBb' + (big ? 'i' : 'p'), '100%', 2)}</div>
+    ${art ? `<div class="gf-tg" style="left:${phone ? '1vw' : '2vw'};width:${phone ? '70px' : big ? 'clamp(110px,17vmin,180px)' : 'clamp(84px,9vw,140px)'}">${art.ghost('thai')}</div>
+    ${phone && !big ? '' : `<div class="gf-tg" style="right:${phone ? '1vw' : '2vw'};width:${phone ? '70px' : big ? 'clamp(110px,17vmin,180px)' : 'clamp(84px,9vw,140px)'};--sw:3.4s">${art.ghost('thaiM')}</div>`}` : ''}`;
+  const THAI_CSS = `
+  .gf-pjy{position:absolute;inset:0;background:url("data:image/svg+xml,${pjy}") 0 0/96px 96px;opacity:.16}
+  .gf-tband{position:absolute;left:0;right:0;filter:drop-shadow(0 2px 3px rgba(80,20,40,.25))}.gf-tband svg{display:block}
+  .gf-tband.top{top:0;height:14px}.gf-tband.bot{bottom:0;height:clamp(26px,5vh,46px)}
+  .gf-mal{position:absolute;top:10px;width:clamp(26px,3.2vw,40px);transform-origin:50% 0;animation:gf-sway var(--sw,4s) ease-in-out infinite alternate}.gf-mal svg{display:block;width:100%}
+  .gf-fl{filter:drop-shadow(0 1px 2px rgba(120,60,20,.35))}.gf-fl svg{animation-duration:9s}
+  .gf-tg{position:absolute;bottom:clamp(14px,3vh,30px)}.gf-tg svg{display:block;width:100%;transform-origin:50% 100%;animation:gf-sway var(--sw,3s) ease-in-out infinite alternate}
+  html[data-fest="thai"] .lk-tag{background:linear-gradient(90deg,#8E1B3A,#C2185B);color:#FFE9A8}`;
+  const THAI_ICSS = `
+  #intro.fx-thai{background:radial-gradient(ellipse at 50% 38%,#FFF8EA 0%,#FFEBD0 45%,#F9D3C4 78%,#EDB9B4 100%)!important}
+  #intro.fx-thai .gf-tband.top{height:clamp(18px,3vh,28px)}#intro.fx-thai .gf-tband.bot{height:clamp(40px,9vh,80px)}#intro.fx-thai .gf-tg{bottom:clamp(30px,8vh,74px)}
+  #intro.fx-thai .gf-mal{top:clamp(16px,3vh,26px);width:clamp(34px,5vmin,54px)}
+  #intro.fx-thai :is(.in-title,.intro-title) span{color:#9B1B4A;-webkit-text-stroke:4px #FFF6E0;paint-order:stroke fill;text-shadow:0 5px 0 #E7B53C,0 10px 22px rgba(120,40,30,.3)}
+  #intro.fx-thai :is(.in-title,.intro-title) span:nth-child(2n){color:#C98A00;text-shadow:0 5px 0 #8E1B3A,0 10px 22px rgba(120,40,30,.3)}
+  #intro.fx-thai :is(.in-sub,.intro-tag,.intro-hint){color:#5A1A2E}
+  #intro.fx-thai .fx-hello{display:inline-block;margin-top:6px;padding:5px 16px;border-radius:99px;color:#FFE9A8;font-weight:700;background:linear-gradient(90deg,#8E1B3A,#C2185B 50%,#8E1B3A);box-shadow:0 0 0 2px #E7B53C,0 4px 12px rgba(120,20,50,.35)}
+  #intro.fx-thai :is(.in-go,.intro-go){color:#fff;background:linear-gradient(135deg,#C2185B,#8E1B3A);box-shadow:0 0 0 3px #E7B53C,0 8px 0 #5E0F27,0 14px 34px rgba(140,30,60,.45)}
+  #intro.fx-thai .in-skip{background:rgba(142,27,58,.12);color:#5A1A2E}
+  #intro.fx-thai .hill{background:radial-gradient(ellipse at 50% 30%,rgba(255,220,150,.55),rgba(255,220,150,.12) 60%,transparent 72%)}`;
+
   const SCENES = {
+    thai(phone, art) {
+      return { back: `<div class="gf-tint" style="background:linear-gradient(180deg,rgba(255,214,150,.20),rgba(255,236,210,.10) 45%,rgba(232,69,122,.10))"></div>${thaiScene(phone, art)}`,
+        front: '', ft: ['#C2185B', '#D4A017'] };
+    },
     loykrathong(phone, art) {
       const ks = [...Array(N(phone, 3, 5))].map((_, i) => `<div class="gf-k" style="--d:${36 + i * 7}s;--w:${-(i * 13)}s;--l:${(8 + i * 18)}vw">${kSvg(art, i)}<i class="gf-kref"></i></div>`).join('');
       return { back: `<div class="gf-tint" style="background:linear-gradient(180deg,rgba(60,50,170,.20),rgba(124,92,255,.12) 40%,rgba(255,170,120,.10) 70%,rgba(60,110,220,.20))"></div><div class="gf-moon"></div>${stars(N(phone, 8, 16), 'gf-spark')}${lanterns(N(phone, 5, 9))}
@@ -319,7 +375,7 @@
 
   function render(f, art) {
     if (!art) return;
-    if (!document.getElementById('gcFestCss')) { const st = document.createElement('style'); st.id = 'gcFestCss'; st.textContent = CSS; document.head.append(st); }
+    if (!document.getElementById('gcFestCss')) { const st = document.createElement('style'); st.id = 'gcFestCss'; st.textContent = CSS + THAI_CSS; document.head.append(st); }
     const phone = innerWidth < 700, sc = SCENES[f](phone, art);
     const el = document.createElement('div'); el.id = 'gcFest'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = sc.back; document.body.prepend(el);
     const fr = document.createElement('div'); fr.id = 'gcFestFront'; fr.setAttribute('aria-hidden', 'true'); fr.innerHTML = sc.front; document.body.append(fr);
@@ -437,6 +493,7 @@
     if (f === 'rain') return `${clouds(N(phone, 4, 7), '#EEF2F9', .95)}${[...Array(N(phone, 40, 80))].map((_, i) => `<i class="gf-drop" style="left:${((i * 41) % 104)}%;--d:${(.7 + (i % 5) * .12).toFixed(2)}s;--w:${-(i * .19).toFixed(2)}s"></i>`).join('')}<div class="gf-puddle"></div>${[...Array(N(phone, 5, 9))].map((_, i) => `<i class="gf-rip" style="left:${(6 + i * 29) % 92}%;--b:${8 + (i % 3) * 14}px;--w:${-(i * .6).toFixed(1)}s"></i>`).join('')}`;
     if (f === 'war') return `<i class="gf-beam" style="left:8%;--w:-1s"></i><i class="gf-beam" style="left:70%;--w:-5s;animation-direction:alternate-reverse"></i>${clouds(N(phone, 2, 4), '#EFEADB', .9)}${[...Array(N(phone, 2, 3))].map((_, i) => `<div class="gf-plane" style="top:${10 + i * 12}%;--d:${14 + i * 5}s;--w:${-(i * 4)}s">${plane}</div>`).join('')}<div class="gf-hills">${hills}</div><div class="gf-flag" style="left:5%">${flag('#C2410C')}</div><div class="gf-flag" style="right:6%">${flag('#6B7F3A')}</div><div class="gf-tank" style="--d:30s;--w:-8s;--l:20vw">${tank}</div>`;
     if (f === 'mono') return `<div class="gf-grain"></div>${scratches(N(phone, 3, 5))}`;
+    if (f === 'thai') return thaiScene(phone, art, true);
     if (f === 'christmas') return `<i class="gf-aur"></i><i class="gf-aur a2"></i><i class="gf-glow"></i>${stars(N(phone, 18, 34), 'gf-star', 50)}${xmasScene(phone, true)}`;
     return '';
   }
@@ -453,8 +510,8 @@
     }
     try { localStorage.setItem('gc_fx_intro_' + f, '1'); } catch (e) {}
     undoIntro();
-    if (!document.getElementById('gcFestCss')) { const st = document.createElement('style'); st.id = 'gcFestCss'; st.textContent = CSS; document.head.append(st); }
-    if (!document.getElementById('gcFxCss')) { const st = document.createElement('style'); st.id = 'gcFxCss'; st.textContent = ICSS; document.head.append(st); }
+    if (!document.getElementById('gcFestCss')) { const st = document.createElement('style'); st.id = 'gcFestCss'; st.textContent = CSS + THAI_CSS; document.head.append(st); }
+    if (!document.getElementById('gcFxCss')) { const st = document.createElement('style'); st.id = 'gcFxCss'; st.textContent = ICSS + THAI_ICSS; document.head.append(st); }
     const hub = intro.classList.contains('gc-intro'), phone = innerWidth < 700;
     const layer = document.createElement('div'); layer.className = 'fx-layer'; layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML = introScene(f, phone, art);
