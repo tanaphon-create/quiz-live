@@ -1,8 +1,9 @@
-// สแกนตรวจข้อสอบกระดาษ (มือถือครู): กล้อง → อ่าน QR (ใคร/ชุดไหน) + วงที่ระบาย → ตรวจกับเฉลย → บันทึก · เช็คชื่อว่าใครส่งแล้ว
+// สแกนตรวจข้อสอบกระดาษ (มือถือครู): กล้อง → อ่าน QR (ชุดไหน) + เลขประจำตัวที่ฝน + ช่องที่กากบาท → ตรวจกับเฉลย → บันทึก · เช็คชื่อว่าใครส่งแล้ว
+// รองรับกระดาษแบบเก่าด้วย (QR รายคน GCP1 + ระบายวงกลม)
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, toGray } from './omr.js?v=20261130a';
+import { TH, readSheet, readSheet2, idLenOf, cropMM, toGray } from './omr.js?v=20261206d';
 
 const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
 let DB, me = '', paper = null, results = {}, stream = null, loopT = null, busy = false;
@@ -64,19 +65,27 @@ function analyse(src, sw, sh, still) {
   const g = toGray(src, sw, sh, 1600);
   const q = window.jsQR?.(new Uint8ClampedArray(g.rgba.buffer), g.w, g.h, { inversionAttempts: 'dontInvert' });
   if (!q) { if (!cur) hint('ส่องกระดาษคำตอบให้เห็น <b>QR และสี่เหลี่ยมดำครบ 4 มุม</b>'); guide(''); return null; }
-  const m = /^GCP1:([^:]+):(\d+)$/.exec(q.data || '');
+  const m = /^GCP1:([^:]+):(\d+)$/.exec(q.data || '') || /^GCP2:([^:]+)$/.exec(q.data || '');
   if (!m) { hint('QR นี้ไม่ใช่กระดาษคำตอบของ Ghost Class'); guide('bad'); return null; }
   if (m[1] !== PID) { hint('⚠️ กระดาษนี้เป็นของ <b>ชุดข้อสอบอื่น</b> — เปิดหน้าสแกนของชุดนั้นแทน'); guide('bad'); return null; }
   const L = q.location, corners = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map((c) => [c.x, c.y]);
-  const r = readSheet(g.gray, g.w, g.h, corners, paper.nch);
+  const v2 = !m[2];
+  const r = v2 ? readSheet2(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, corners, paper.nch);
   if (!r.ok) { hint(`เห็นสี่เหลี่ยมดำ ${r.marks || 0}/4 มุม — ถอยกล้องออกให้เห็น <b>ครบทั้งแผ่น</b>`); guide('half'); return null; }
   guide('ok');
-  const sid = m[2], sig = sid + '|' + r.answers.join(',');
+  const sid = v2 ? matchId(r.id) : m[2], sig = (sid || '?' + r.idRaw) + '|' + r.answers.join(',');
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
   if (same < 2) { hint('อ่านแล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
-  showResult(sid, r.answers, still);
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
   return r;
+}
+// เลขที่ฝน → เลขในรายชื่อ (ยอมให้ต่างกันที่เลข 0 นำหน้า)
+function matchId(id) {
+  if (!id) return '';
+  if (paper.roster?.[id]) return id;
+  const z = id.replace(/^0+/, '');
+  return Object.keys(paper.roster || {}).find((k) => k.replace(/^0+/, '') === z) || '';
 }
 function hint(h) { $('#scHint').innerHTML = h; }
 function guide(s) { $('#scGuide').className = 'sc-guide ' + s; }
@@ -84,12 +93,12 @@ function guide(s) { $('#scGuide').className = 'sc-guide ' + s; }
 /* ───────── ผลตรวจ ───────── */
 function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i] === k ? 1 : 0), 0); }
 const keyed = () => paper.key.filter((k) => k >= 0).length;
-function showResult(sid, ans, still) {
+function showResult(sid, ans, still, v2) {
   const name = paper.roster?.[sid];
-  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name };
+  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null };
   sfx.pop(); if (navigator.vibrate) navigator.vibrate(50);
   drawResult();
-  if (cur.unknown) { hint('⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); return; }
+  if (cur.unknown) { hint(v2 ? '⚠️ อ่านเลขประจำตัวที่ฝนไม่ได้/ไม่อยู่ในห้องนี้ — <b>เลือกชื่อนักเรียน</b> แล้วบันทึก' : '⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); lockUntil = Date.now() + 600000; return; }
   const prev = results[sid];
   if ($('#scAuto').checked && (!prev || confirmReplace(prev))) save();
   else hint(prev ? 'แผ่นนี้เคยตรวจแล้ว — กด “บันทึกทับ” ถ้าต้องการแก้' : 'ตรวจแล้ว — กด “บันทึก”');
@@ -100,15 +109,23 @@ function drawResult() {
   if (!cur) return idle();
   const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / kn) * 100) : 0, prev = results[c.sid];
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
-      <div class="sr-who"><b>${esc(c.name || 'ไม่พบชื่อในห้องนี้')}</b><small>เลขประจำตัว ${esc(c.sid)} · ${esc(paper.className)}</small></div>
+      <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))} · ${esc(paper.className)}</small></div>
       <div class="sr-score"><b>${c.score}</b><small>/ ${kn < paper.n ? kn + ' (มีเฉลย)' : paper.n} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
+    ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
+    ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}</option>`).join('')}</select></label>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
     <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → ค → ง → ว่าง)</p>
     <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
       return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
     <div class="sr-acts">${c.unknown ? '' : `<button class="btn ${c.saved ? 'light' : 'gold'} big" id="srSave">${c.saved ? '💾 บันทึกอีกครั้ง' : prev ? '💾 บันทึกทับ' : '💾 บันทึก'}</button>`}<button class="btn light big" id="srNext">ถัดไป ›</button></div>`;
   $('#srSave') && ($('#srSave').onclick = save);
+  if (c.crop) $('#scResult .sr-crop').append(c.crop);
+  $('#srPick') && ($('#srPick').onchange = (e) => {
+    const s = e.target.value; if (!s) return;
+    c.sid = s; c.name = paper.roster[s]; c.unknown = false; c.saved = false; c.picked = true; sfx.tap(); drawResult();
+    hint(results[s] ? 'คนนี้เคยตรวจแล้ว — กด “บันทึกทับ” ถ้าต้องการแก้' : 'เลือกแล้ว — กด “บันทึก”');
+  });
   $('#srNext').onclick = () => { cur = null; lastSig = ''; same = 0; lockUntil = 0; idle(); };   // แผ่นที่เพิ่งบันทึกยังค้างในกล้องได้ ไม่บันทึกซ้ำ
   $('#scResult').querySelector('.sr-grid').onclick = (e) => {
     const b = e.target.closest('[data-q]'); if (!b) return;
@@ -122,13 +139,13 @@ async function save() {
   unlock();
   const c = cur;
   try {
-    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}) });
-    c.saved = true; savedSig = c.sid + '|' + c.ans.join(','); sfx.correct(); drawResult(); hint('✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย');
+    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}) });
+    c.saved = true; savedSig = lastSig; lockUntil = Date.now() + 1800; sfx.correct(); drawResult(); hint('✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย');
   } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต', 4000); }
 }
 function idle() {
   const left = Object.keys(paper?.roster || {}).filter((s) => !results[s]).length;
-  $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านชื่อจาก QR ตรวจกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
+  $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจช่องที่กากบาทกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
 }
 
 /* ───────── รายชื่อ / เช็คชื่อ ───────── */
