@@ -511,3 +511,10 @@ body.ex-snap .ex-shield-msg { display: grid; place-items: center; position: abso
 #aiOv { display: none; }
 body.ex-aiblock #aiOv { display: grid; }
 body.ex-aiblock .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
+.pp-cls { margin: 4px 0 10px; } .pp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 4px; }
+.pp-chip { position: relative; cursor: pointer; } .pp-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.pp-chip span { display: inline-block; padding: 5px 12px; border-radius: 99px; border: 1.5px solid #CBD5E1; background: #fff; font-weight: 600; font-size: .9rem; transition: .15s; }
+.pp-chip span small { opacity: .6; font-weight: 400; } .pp-chip input:checked + span { background: #4F46E5; border-color: #4F46E5; color: #fff; }
+.pp-chip input:focus-visible + span { outline: 2px solid #4F46E5; outline-offset: 2px; }
+.pp-cls .pp-chip input:checked + span { background: #4F46E5 !important; border-color: #4F46E5 !important; color: #fff !important; }
+.pp-cls .pp-chip input:checked + span::before { content: '✓ '; }

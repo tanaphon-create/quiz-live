@@ -18,9 +18,9 @@ function keyGrid(key, nch, id) {
 const subjOf = (s) => String(s?.subject || '').trim() || 'ไม่ระบุวิชา';
 /* ── รายชื่อ: ทุกห้องที่สอน (จากสมุดคะแนน) · นักเรียนเขียนชั้นเอง ระบบรู้ห้องจากเลขประจำตัว ── */
 const ALL_CLS = 'ทุกห้องที่สอน';
-function allRoster() {
+function allRoster(sel) {
   const roster = {}, rosterCls = {}, cmap = {};
-  for (const c of classes || []) {
+  for (const c of (classes || []).filter((c) => !sel || sel.includes(c.id))) {
     cmap[c.id] = String(c.name || '').slice(0, 40);
     for (const s of c.students || []) { const k = String(s.code || '').replace(/\D/g, ''); if (k) { roster[k] = String(s.name || '').slice(0, 60); rosterCls[k] = c.id; } }
   }
@@ -28,11 +28,27 @@ function allRoster() {
 }
 const clsIdOf = (p, sid) => p.rosterCls?.[sid] ?? p.classId ?? '';
 const clsNameOf = (p, sid) => p.classes?.[clsIdOf(p, sid)] || (p.rosterCls ? '' : p.className) || '';
-// นักเรียนในห้องที่มีคนส่งแล้ว (ยังไม่มีใครส่ง = ทุกคน) เรียงตามห้อง แล้วเลขประจำตัว
+// ชุดที่เลือกห้องไว้ = ทุกคนในห้องที่เลือก · ชุดเก่า (ทุกห้อง): เฉพาะห้องที่มีคนส่งแล้ว — เรียงตามห้อง แล้วเลขประจำตัว
 function activeRoster(p) {
   const res = p.results || {}, act = new Set(Object.keys(res).map((s) => clsIdOf(p, s))), all = Object.entries(p.roster || {});
-  const list = act.size ? all.filter(([s]) => act.has(clsIdOf(p, s))) : all;
+  const list = p.clsSel || !act.size ? all : all.filter(([s]) => act.has(clsIdOf(p, s)));
   return list.sort((a, b) => clsNameOf(p, a[0]).localeCompare(clsNameOf(p, b[0]), 'th', { numeric: true }) || a[0].localeCompare(b[0]));
+}
+/* ── เลือกห้องที่เข้าสอบ: ระบบใช้ตรวจ/เช็คชื่อ/บันทึกคะแนน · ไม่พิมพ์บนกระดาษ (นักเรียนเขียนชั้นเอง) ── */
+const clsLabel = (sel) => (!classes?.length || sel.length === classes.length ? ALL_CLS : sel.map((id) => classes.find((c) => c.id === id)?.name || id).join(', '));
+function clsPick(pre, sel = []) {
+  if (!classes?.length) return `<p class="hint pp-roster">${rosterInfo()}</p>`;
+  const on = new Set(sel), n = classes.filter((c) => on.has(c.id)).reduce((t, c) => t + (c.students || []).length, 0);
+  return `<div class="field pp-cls" id="${pre}Cls"><span>🏫 ห้องที่เข้าสอบชุดนี้ <small class="muted">(ระบบใช้ตรวจ เช็คชื่อ และบันทึกคะแนน — ไม่แสดงบนกระดาษ)</small></span>
+    <div class="pp-chips">${classes.map((c) => `<label class="pp-chip"><input type="checkbox" data-cls="${esc(c.id)}" ${on.has(c.id) ? 'checked' : ''}><span>${esc(c.name)} <small>${(c.students || []).length}</small></span></label>`).join('')}
+    <button type="button" class="btn light sm" data-clsall="${pre}">${on.size === classes.length ? 'ล้าง' : 'เลือกทุกห้อง'}</button></div>
+    <small class="muted" data-clsn>${on.size ? `เลือก ${on.size} ห้อง · ${n} คน` : '⚠️ ยังไม่ได้เลือกห้อง'}</small></div>`;
+}
+const readPick = (pre) => [...document.querySelectorAll(`#${pre}Cls [data-cls]:checked`)].map((i) => i.dataset.cls);
+function pickCount(box) {
+  const sel = [...box.querySelectorAll('[data-cls]:checked')].map((i) => i.dataset.cls), n = classes.filter((c) => sel.includes(c.id)).reduce((t, c) => t + (c.students || []).length, 0);
+  box.querySelector('[data-clsn]').textContent = sel.length ? `เลือก ${sel.length} ห้อง · ${n} คน` : '⚠️ ยังไม่ได้เลือกห้อง';
+  box.querySelector('[data-clsall]').textContent = sel.length === classes.length ? 'ล้าง' : 'เลือกทุกห้อง';
 }
 const rosterInfo = () => { if (classes === null) return 'กำลังโหลดรายชื่อจากสมุดคะแนน…'; if (!classes.length) return '⚠️ โหลดรายชื่อจากสมุดคะแนนไม่ได้'; const n = classes.reduce((t, c) => t + (c.students || []).length, 0); return `👥 ใช้รายชื่อ <b>ทุกห้องที่สอน</b> ${classes.length} ห้อง · ${n} คน (จากสมุดคะแนน) — นักเรียนเขียนชั้นเอง ระบบรู้ห้องจากเลขประจำตัว`; };
 /* ── หัวกระดาษ: ประเภทการสอบ · วิชา · ภาคเรียน/ปีการศึกษา · เวลา · ตัวชี้วัด ── */
@@ -86,12 +102,12 @@ function draw() {
       </div>
       <label class="field"><span>🔑 เฉลย — พิมพ์เร็ว (ก ข ค ง จ หรือ 1 2 3 4 5 · ขีด - = ยังไม่ใส่) หรือกดเลือกด้านล่าง</span><input class="input pp-ktxt" id="ppKeyTxt" value="${esc(keyTxt(draft.key))}" autocomplete="off" spellcheck="false"></label>
       ${keyGrid(draft.key, Array(draft.n).fill(draft.nc), 'new')}
-      <p class="hint pp-roster">${rosterInfo()}</p>
+      ${clsPick('pp', saved.cls)}
       <div class="row end"><button class="btn gold" id="ppCreate" ${classes?.length ? '' : 'disabled'}>＋ สร้างกระดาษคำตอบ</button></div>` : `
       <div class="ex-grid2" style="grid-template-columns:1fr">
         <label class="field"><span>ชุดข้อสอบ (จากคลังข้อสอบ)</span><select class="input" id="ppSet" required>${subs.map((g) => `<optgroup label="📘 ${esc(g)}">${sets.filter((s) => subjOf(s) === g).map((s) => `<option value="${esc(s.id)}">${esc(s.title)} (${s.questions.filter(usableQ).length} ข้อ)</option>`).join('')}</optgroup>`).join('') || '<option value="">— ยังไม่มีชุดข้อสอบ —</option>'}</select></label>
       </div>
-      <p class="hint pp-roster">${rosterInfo()}</p>
+      ${clsPick('pp', saved.cls)}
       ${headFields(saved.head, 'pp', true)}
       <p class="hint">ข้อสอบไม่เกิน ${MAXQ} ข้อ · กระดาษคำตอบ A4 แบบเดียวกันทั้งห้อง</p>
       <div class="row end"><button class="btn gold" id="ppCreate" ${sets.length && classes?.length ? '' : 'disabled'}>＋ สร้าง</button></div>`}
@@ -103,11 +119,12 @@ function draw() {
 async function createSheet() {
   readDraft();
   if (!classes?.length) return toast('โหลดรายชื่อจากสมุดคะแนนไม่ได้ — ลองรีเฟรช');
+  const sel = readPick('pp'); if (!sel.length) { document.getElementById('ppCls')?.scrollIntoView({ block: 'center' }); return toast('เลือกห้องที่เข้าสอบอย่างน้อย 1 ห้อง'); }
   const head = readHead(), title = head.title || `สอบ ${draft.n} ข้อ`, miss = draft.key.filter((k) => k < 0).length;
   if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ\nสร้างไปก่อนได้ — พิมพ์กระดาษคำตอบได้เลย แล้วกด “🔑 แก้เฉลย” ภายหลัง (ข้อที่ยังไม่มีเฉลยจะยังไม่นับคะแนน)`)) return;
-  const R = allRoster(), roster = R.roster;
+  const R = allRoster(sel), roster = R.roster;
   const pid = 'p' + Date.now().toString(36);
-  const rec = { ...head, title, sheetOnly: true, sheetV: 3, idLen: idLenOf({ roster }), classId: '', className: ALL_CLS, ...R, n: draft.n, key: draft.key.slice(), nch: Array(draft.n).fill(draft.nc), createdAt: Date.now() };
+  const rec = { ...head, title, sheetOnly: true, sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: draft.n, key: draft.key.slice(), nch: Array(draft.n).fill(draft.nc), createdAt: Date.now() };
   $('#ppCreate').disabled = true;
   try { await X.DB.set(`quiz/banks/${X.me()}/papers/${pid}`, rec); papers[pid] = rec; view.open = pid; saved = {}; draft = { n: 20, nc: 4, key: Array(20).fill(-1) }; draw(); toast('สร้างแล้ว — กด “🖨 พิมพ์กระดาษคำตอบ” ได้เลย (แผ่นเดียวกันทั้งห้อง)', 4000); }
   catch (err) { console.error(err); toast('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง'); $('#ppCreate').disabled = false; }
@@ -115,14 +132,21 @@ async function createSheet() {
 /* ── แก้หัวกระดาษ (ชุดที่สร้างไว้แล้ว) ── */
 function openHeadDlg(pid, p) {
   let dlg = document.getElementById('ppHeadDlg');
-  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'ppHeadDlg'; dlg.className = 'ex-dlg pp-kdlg'; document.body.append(dlg); }
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'ppHeadDlg'; dlg.className = 'ex-dlg pp-kdlg'; document.body.append(dlg); dlg.addEventListener('click', onClick); dlg.addEventListener('change', onChange); }
   dlg.innerHTML = `<h3>✏️ หัวกระดาษคำตอบ · ${esc(p.className)}</h3><p class="muted">แก้แล้วกด “🖨 พิมพ์กระดาษคำตอบ” ใหม่ — ผลที่สแกนไปแล้วไม่เปลี่ยน</p>
     ${headFields(p, 'hd')}
+    ${clsPick('hd', p.clsSel || (p.className === ALL_CLS ? (classes || []).map((c) => c.id) : p.classId ? [p.classId] : []))}
     <div class="row end"><button type="button" class="btn light" id="hdX">ยกเลิก</button><button type="button" class="btn gold" id="hdSave">💾 บันทึก</button></div>`;
   dlg.querySelector('#hdX').onclick = () => dlg.close();
   dlg.querySelector('#hdSave').onclick = async () => {
     const h = readHead('hd'); if (!h.title) h.title = p.title;
     const up = { ...h }, re = ptsOf(h) !== ptsOf(p);
+    if (classes?.length && document.getElementById('hdCls')) {
+      const sel = readPick('hd'); if (!sel.length) return toast('เลือกห้องที่เข้าสอบอย่างน้อย 1 ห้อง');
+      const R = allRoster(sel), out = Object.keys(p.results || {}).filter((s) => !R.roster[s]);
+      if (out.length && !confirm(`มีผลสแกนของนักเรียนนอกห้องที่เลือก ${out.length} คน — ผลยังเก็บไว้ แต่จะไม่แสดง/ไม่บันทึกลงสมุดคะแนน\nดำเนินการต่อ?`)) return;
+      Object.assign(h, R, { clsSel: sel, className: clsLabel(sel) }); Object.assign(up, h);
+    }
     if (re) for (const [sid, r] of Object.entries(p.results || {})) up[`results/${sid}/score`] = scoreOf(h, p.key, r.ans);
     try { await X.DB.update(`quiz/banks/${X.me()}/papers/${pid}`, up); Object.assign(p, h); if (re) for (const [sid, r] of Object.entries(p.results || {})) r.score = up[`results/${sid}/score`]; dlg.close(); draw(); toast('💾 บันทึกหัวกระดาษแล้ว'); }
     catch (err) { console.error(err); toast('บันทึกไม่สำเร็จ ลองใหม่'); }
@@ -193,13 +217,16 @@ function detail(pid, p) {
 }
 function onChange(e) {
   const t = e.target;
+  if (t.dataset?.cls != null) { pickCount(t.closest('.pp-cls')); return; }
   if (t.id === 'ppN' || t.id === 'ppNC') { readDraft(); draft.n = Math.max(1, Math.min(MAXQ, +$('#ppN').value || 1)); draft.nc = +$('#ppNC').value || 4; draft.key = Array.from({ length: draft.n }, (_, i) => (draft.key[i] != null && draft.key[i] < draft.nc ? draft.key[i] : -1)); draw(); }
   if (t.id === 'ppKeyTxt') { draft.key = parseKey(t.value, draft.n, Array(draft.n).fill(draft.nc)); readDraft(); draw(); }
   if (t.id === 'kdTxt' && keyEdit) { keyEdit.key = parseKey(t.value, keyEdit.p.n, keyEdit.p.nch); drawKeyDlg(); }
 }
 let saved = {};
-function readDraft() { saved = { head: $('#ppTitle') ? readHead() : saved.head }; }
+function readDraft() { saved = { head: $('#ppTitle') ? readHead() : saved.head, cls: document.getElementById('ppCls') ? readPick('pp') : saved.cls }; }
 async function onClick(e) {
+  const ca = e.target.closest('[data-clsall]');
+  if (ca) { const box = document.getElementById(ca.dataset.clsall + 'Cls'), all = box.querySelectorAll('[data-cls]'), on = [...all].every((i) => i.checked); all.forEach((i) => { i.checked = !on; }); pickCount(box); return; }
   const md = e.target.closest('[data-ppmode]'); if (md) { readDraft(); mode = md.dataset.ppmode; draw(); return; }
   const kq = e.target.closest('[data-kq]');
   if (kq) {
@@ -229,10 +256,11 @@ async function create() {
   if (!classes?.length) return toast('โหลดรายชื่อจากสมุดคะแนนไม่ได้ — ลองรีเฟรช');
   const qs = set.questions.filter(usableQ).slice(0, MAXQ);
   const questions = qs.map((q) => { const ch = (q.choices || []).slice(0, q.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')); while (ch.length > 2 && !ch[ch.length - 1].trim()) ch.pop(); return { text: String(q.text), choices: ch }; });
-  const R = allRoster(), roster = R.roster;
+  const sel = readPick('pp'); if (!sel.length) { document.getElementById('ppCls')?.scrollIntoView({ block: 'center' }); return toast('เลือกห้องที่เข้าสอบอย่างน้อย 1 ห้อง'); }
+  const R = allRoster(sel);
   const pid = 'p' + Date.now().toString(36);
   const head = readHead();
-  const rec = { ...head, title: head.title || set.title, subject: head.subject || set.subject || '', sheetV: 3, idLen: idLenOf({ roster }), setId: set.id, classId: '', className: ALL_CLS, ...R, n: qs.length, key: qs.map((q) => Math.min(+q.correct || 0, (q.type === 'tf' ? 2 : 4) - 1)), nch: questions.map((q) => Math.min(5, q.choices.length)), questions, createdAt: Date.now() };
+  const rec = { ...head, title: head.title || set.title, subject: head.subject || set.subject || '', sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), setId: set.id, classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: qs.length, key: qs.map((q) => Math.min(+q.correct || 0, (q.type === 'tf' ? 2 : 4) - 1)), nch: questions.map((q) => Math.min(5, q.choices.length)), questions, createdAt: Date.now() };
   $('#ppCreate').disabled = true;
   try { await X.DB.set(`quiz/banks/${X.me()}/papers/${pid}`, rec); papers[pid] = rec; view.open = pid; draw(); drawQr(pid); toast('สร้างแล้ว — พิมพ์ข้อสอบและกระดาษคำตอบได้เลย', 4000); }
   catch (err) { console.error(err); toast('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง'); $('#ppCreate').disabled = false; }
@@ -267,7 +295,7 @@ function csv(p) {
 async function saveBook(pid, p) {
   const res = Object.values(p.results || {}), miss = keyMissing(p), max = (p.n - miss) * ptsOf(p);
   if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ — บันทึกคะแนนเต็ม ${max} ไปก่อนไหม? (ใส่เฉลยครบแล้วบันทึกซ้ำได้ ช่องเดิมจะอัปเดต)`)) return;
-  const groups = {}; for (const r of res) { const c = clsIdOf(p, r.sid); if (c) (groups[c] ||= []).push(r); }
+  const groups = {}; for (const r of res) { const c = p.roster?.[r.sid] != null && clsIdOf(p, r.sid); if (c) (groups[c] ||= []).push(r); }
   const nCls = Object.keys(groups).length; if (!nCls) return toast('ยังไม่มีผลที่บันทึกได้');
   const name = prompt(`ชื่อช่องคะแนนในสมุดคะแนน (${nCls > 1 ? `แยกบันทึกลง ${nCls} ห้อง: ${Object.keys(groups).map((c) => p.classes?.[c] || p.className).join(', ')}` : `“${p.classes?.[Object.keys(groups)[0]] || p.className}”`})\n(บันทึกซ้ำจะอัปเดตช่องเดิม · ${res.length} คน · เต็ม ${max})`, `สอบ ${p.title}`);
   if (name == null) return;

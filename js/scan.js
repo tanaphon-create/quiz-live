@@ -6,7 +6,7 @@ import { $, esc, show, toast } from './ui.js';
 import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206h';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
-const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
+const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls || paper.clsSel) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
 
 const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
 let DB, me = '', paper = null, results = {}, stream = null, loopT = null, busy = false;
