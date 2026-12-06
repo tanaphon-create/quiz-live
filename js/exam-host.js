@@ -11,7 +11,7 @@ import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subj
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
-const seenLeaves = {}, seenStatus = {}, feed = [];
+const seenLeaves = {}, seenStatus = {}, seenSnaps = {}, feed = [];
 let autoAt = 0, autoHold = false, revealing = false, allowMap = {};
 const AUTO_MS = 15000;   // ส่งครบแล้ว → ประกาศคะแนนอัตโนมัติใน 15 วิ (ครูกด “รอก่อน” ได้)
 
@@ -133,9 +133,6 @@ function quizInfo() {
   if (!q) { $('#quizInfo').textContent = ''; return; }
   const all = q.questions.length, ok = q.questions.filter(usable).length, pass = passOf({ passPct: +$('#passPct').value || 50 }, ok);
   $('#quizInfo').textContent = `${ok} ข้อ (ข้อละ 1 คะแนน) · ผ่านเมื่อได้ ${pass} คะแนนขึ้นไป` + (all > ok ? ` · ข้ามข้อที่ยังไม่สมบูรณ์ ${all - ok} ข้อ` : '');
-  const qs = +$('#qSec').value || 0, need = Math.ceil((qs * ok) / 60), dur = +$('#dur').value || 0;
-  $('#qSecHint').innerHTML = !qs ? 'ไม่จับเวลารายข้อ: ทำข้อไหนก่อนก็ได้ ย้อนกลับแก้ได้ (เหมาะกับข้อสอบที่ต้องคิดนาน แต่กันการถาม AI ด้วยมือถืออีกเครื่องได้น้อยกว่า)'
-    : `ทำทีละข้อ หมดเวลาไปข้อถัดไปเอง ย้อนกลับไม่ได้ · ${ok} ข้อ ใช้เวลาสูงสุด ${need} นาที` + (dur && need > dur ? ` <b style="color:var(--ex-bad)">— มากกว่าเวลาสอบ ${dur} นาที ควรเพิ่มเวลาสอบเป็น ${need} นาที</b>` : '');
 }
 function drawBank() {
   renderBank($('#bank'), sets, {
@@ -145,7 +142,7 @@ function drawBank() {
   });
 }
 async function saveSet(s) { await DB.set(`quiz/banks/${me}/examSets/${s.id}`, JSON.parse(JSON.stringify(s))); sets[s.id] = s; }
-$('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo; $('#qSec').onchange = quizInfo; $('#dur').oninput = quizInfo;
+$('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo;
 
 let roomsData = null, roomUi = { subject: 'all', status: 'all' };
 async function renderOpenList() {
@@ -217,7 +214,7 @@ $('#setupForm').onsubmit = async (e) => {
   try {
     const p = await newPin();
     const m = { hostUid: me, title: q.title, subject: String(q.subject || '').trim(), state: 'open', n: qs.length, duration: Math.max(1, +$('#dur').value || 30), maxLeave: Math.max(1, +$('#maxLeave').value || 1),
-      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, qSec: Math.max(0, +$('#qSec').value || 0), voidOnLeave: false, sync: $('#syncStart').checked, showScore: $('#showScore').checked, createdAt: Date.now() };
+      passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, sync: $('#syncStart').checked, showScore: $('#showScore').checked, createdAt: Date.now() };
     const paper = qs.map((x) => ({ type: x.type, text: x.text, image: x.image || '', choices: (x.choices || []).slice(0, x.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')) }));
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
     const rec = { title: q.title, subject: m.subject, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
@@ -262,7 +259,7 @@ function stop() { unsubs.forEach((u) => typeof u === 'function' && u()); unsubs 
 function openProctor(p) {
   stop();
   pin = p; key = exams[p]?.key || []; students = {}; ans = {}; results = {}; feed.length = 0; family = null; autoAt = 0; autoHold = false; revealing = false;
-  Object.keys(seenLeaves).forEach((k) => delete seenLeaves[k]); Object.keys(seenStatus).forEach((k) => delete seenStatus[k]);
+  Object.keys(seenLeaves).forEach((k) => delete seenLeaves[k]); Object.keys(seenStatus).forEach((k) => delete seenStatus[k]); Object.keys(seenSnaps).forEach((k) => delete seenSnaps[k]);
   sessionStorage.setItem('gc_exam_pin', p);
   const url = new URL('take.html', location.href); url.search = '?pin=' + p;
   $('#pUrl').textContent = url.host + url.pathname;
@@ -285,7 +282,7 @@ function renderHead() {
   const pass = passOf(meta, meta.n);
   $('#pState').textContent = meta.state !== 'open' ? (meta.revealed ? '📢 เฉลยแล้ว' : '⚪ ปิดห้องสอบแล้ว')
     : meta.sync && !meta.startedAt ? `⏳ รอครูกดเริ่ม · ${meta.duration} นาที` : meta.sync ? (meta.startedAt > DB.now() ? `🚦 กำลังนับถอยหลัง…` : `⏱ เหลือ ${mmss(syncLeft())} (เวลาร่วม)`) : `🟢 เปิดสอบ · ${meta.duration} นาที`;
-  $('#pRule').innerHTML = `${meta.n} ข้อ · ${meta.duration} นาที · ผ่าน ${pass} คะแนน (${meta.passPct ?? 50}%)<br>ออกนอกจอได้ ${meta.maxLeave} ครั้ง · ${meta.shuffleQ ? 'สุ่มข้อ' : 'ไม่สุ่มข้อ'} · ${meta.shuffleC ? 'สุ่มตัวเลือก' : 'ไม่สุ่มตัวเลือก'}${meta.voidOnLeave ? ' · 🛡️ ออกนอกจอ = ตัดสิทธิ์ข้อนั้น' : ''}${meta.qSec ? ` · ⏱ ข้อละ ${meta.qSec} วิ ย้อนกลับไม่ได้` : ''}`
+  $('#pRule').innerHTML = `${meta.n} ข้อ · ${meta.duration} นาที · ผ่าน ${pass} คะแนน (${meta.passPct ?? 50}%)<br>ออกนอกจอได้ ${meta.maxLeave} ครั้ง · ${meta.shuffleQ ? 'สุ่มข้อ' : 'ไม่สุ่มข้อ'} · ${meta.shuffleC ? 'สุ่มตัวเลือก' : 'ไม่สุ่มตัวเลือก'}${meta.voidOnLeave ? ' · 🛡️ ออกนอกจอ = ตัดสิทธิ์ข้อนั้น' : ''}`
     + (meta.round ? '<br><b>เข้าได้เฉพาะคนในรายชื่อ · แก้ตัว: ได้ไม่เกินเกณฑ์ผ่าน · ซ่อม: ได้คะแนนตามจริง</b>' : '');
   $('#closeBtn').hidden = $('#addTime').hidden = meta.state !== 'open';
 }
@@ -298,7 +295,7 @@ const deadlineOf = (s) => (s.startAt && baseOf(s) ? baseOf(s) + (meta?.duration 
 const syncLeft = () => (meta?.sync && meta?.startedAt ? meta.startedAt + (meta.duration || 0) * 60000 - DB.now() : null);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const nameOf = (s) => `${esc(s.name || '-')} <small>(${esc(s.sid || '-')})</small>`;
-const KIND = { hidden: 'สลับแอป/แท็บ', blur: 'คลิกออกนอกหน้าต่าง/เปิดแอปทับ', focus: 'มีแอปเปิดทับหน้าจอ', fullscreen: 'ออกจากเต็มจอ', reload: 'รีเฟรช/ปิดหน้า', split: 'แบ่งจอ/เปิดหน้าต่างซ้อน' };
+const KIND = { hidden: 'สลับแอป/แท็บ', blur: 'คลิกออกนอกหน้าต่าง/เปิดแอปทับ', focus: 'มีแอปเปิดทับหน้าจอ', fullscreen: 'ออกจากเต็มจอ', reload: 'รีเฟรช/ปิดหน้า', split: 'แบ่งจอ/เปิดหน้าต่างซ้อน', capture: 'กดปุ่มแคปหน้าจอ' };
 // ข้อที่ถูกตัดสิทธิ์: เก็บสำเนาไว้ฝั่งครูด้วย (นักเรียนแก้ไม่ได้)
 const voidsOf = (u) => ({ ...(exams[pin]?.voids?.[u] || {}), ...(students[u]?.voids || {}) });
 const voidCount = (u) => Object.keys(voidsOf(u)).length;
@@ -325,6 +322,9 @@ function detect(first) {
       if (!over) { sfx.urgent(); warnBanner(s, L); }
     }
     seenLeaves[u] = L;
+    const sn = s.snaps || 0, sn0 = seenSnaps[u] ?? (first ? sn : 0);
+    if (!first && sn > sn0 && s.status === 'doing') log(`📸 <b>${nameOf(s)}</b> กดปุ่มเสียง (อาจกำลังแคปหน้าจอ — ระบบซ่อนข้อสอบไว้ 2 วินาที) ครั้งที่ ${sn}`, 'warn');
+    seenSnaps[u] = sn;
     const st0 = seenStatus[u] ?? (first ? s.status : null);
     if (!first && st0 !== s.status) {
       if (s.status === 'locked') { log(`🔒 <b>${nameOf(s)}</b> ออกนอกจอเกินกำหนด — ถูกล็อก`, 'bad'); sfx.wrong(); flash(s); }
@@ -394,7 +394,7 @@ function render() {
     return `<tr class="r-${sc}${s.away && s.status === 'doing' ? ' r-away' : ''}">
       <td>${esc(s.sid)}</td><td><b>${esc(s.name)}</b>${meta.round ? (allowMap[s.sid] === 'makeup' ? ' <span class="chip doing">ซ่อม</span>' : ' <span class="chip warn">แก้ตัว</span>') : ''}${s.online === false && s.status !== 'submitted' ? ' <small class="off">ออฟไลน์</small>' : ''}</td>
       <td><span class="chip ${sc}">${st}</span>${s.away && s.status === 'doing' ? ' <span class="chip warn">👀 ออกนอกจออยู่</span>' : ''}</td>
-      <td><div class="ex-bar"><i style="width:${(done / n) * 100}%"></i></div><small>${done}/${n}${meta.qSec && s.pos && s.status === 'doing' ? ` · อยู่ข้อ ${s.pos.k + 1}` : ''}</small></td>
+      <td><div class="ex-bar"><i style="width:${(done / n) * 100}%"></i></div><small>${done}/${n}</small></td>
       <td class="lv ${L > lim ? 'over' : L ? 'some' : ''}">${L}/${lim}${voidCount(u) ? `<br><small title="ข้อที่ถูกตัดสิทธิ์เพราะออกนอกจอ">🚫 ตัด ${voidCount(u)} ข้อ</small>` : ''}</td>
       <td>${s.status === 'submitted' ? '-' : dl ? fmt(dl - now) : '-'}</td>
       <td>${r ? `<b>${r.score}</b>/${r.total}` : '-'}${meta.round && r && r.score > pass && allowMap[s.sid] !== 'makeup' ? ` <small>→ ได้ ${pass}</small>` : ''}</td>
@@ -411,7 +411,7 @@ $('#pRows').onclick = async (e) => {
     try {
       await DB.update(`quiz/exams/${pin}`, { [`students/${u3}`]: null, [`ans/${u3}`]: null, [`results/${u3}`]: null });
       if (exams[pin]?.voids?.[u3]) { delete exams[pin].voids[u3]; Promise.resolve(DB.remove(`quiz/banks/${me}/exams/${pin}/voids/${u3}`)).catch(() => {}); }
-      delete seenLeaves[u3]; delete seenStatus[u3];
+      delete seenLeaves[u3]; delete seenStatus[u3]; delete seenSnaps[u3];
       log(`↺ ล้างสิทธิ์ <b>${nameOf(s)}</b> — เข้าห้องสอบใหม่ได้`, 'ok');
     } catch (err) { console.error(err); toast('ล้างสิทธิ์ไม่สำเร็จ ลองอีกครั้ง'); }
     return;

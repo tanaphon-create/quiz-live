@@ -204,7 +204,9 @@
 }
 
 /* กัน AI: ลายน้ำชื่อ-เลขประจำตัว · ซ่อนโจทย์เมื่อออกนอกจอ · ข้อที่ถูกตัดสิทธิ์ */
-.ex-student .card.ex-q { position: relative; background-image: var(--wm, none); background-repeat: repeat; }
+.ex-student .card.ex-q { position: relative; }
+/* ลายน้ำทับบนข้อสอบ (อยู่หน้าข้อความ แต่กดทะลุได้) — ครอปภาพแคปยังไงก็ติดชื่อ */
+.ex-student .card.ex-q::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background-image: var(--wm, none); background-repeat: repeat; pointer-events: none; z-index: 2; }
 .ex-q .ex-opt:not(.on) { background-color: rgba(255,255,255,.82); }
 .ex-shield-msg { display: none; }
 body.ex-shield .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
@@ -495,8 +497,9 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 }
 .bk-list li > .bk-act { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 
-/* จับเวลารายข้อ */
-.ex-qtime { position: relative; height: 26px; border-radius: 13px; background: var(--ex-info-s); overflow: hidden; margin: 2px 0 10px; }
-.ex-qtime i { position: absolute; inset: 0 auto 0 0; background: var(--ex-info); opacity: .28; transition: width .5s linear; }
-.ex-qtime span { position: relative; display: block; text-align: center; font: 700 .95rem/26px 'Fredoka', 'Prompt', sans-serif; color: var(--ex-info); font-variant-numeric: tabular-nums; }
-.ex-qtime.low { background: #ffe1e1; } .ex-qtime.low i { background: var(--ex-bad); opacity: .35; } .ex-qtime.low span { color: var(--ex-bad); }
+
+/* กดปุ่มเสียง/ปุ่มแคป → ซ่อนข้อสอบชั่วคราว ภาพที่แคปได้เป็นจอว่าง */
+body.ex-snap .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
+body.ex-snap .ex-shield-msg { display: grid; place-items: center; position: absolute; inset: 0; font-weight: 700; color: var(--ex-ink2); padding: 20px; text-align: center; }
+/* สั่งพิมพ์/บันทึกเป็น PDF ระหว่างสอบ = หน้าว่าง */
+@media print { .ex-student .ex-q, .ex-student #eGrid { display: none !important; } .ex-student::before { content: 'ห้ามพิมพ์หรือบันทึกข้อสอบ'; } }
