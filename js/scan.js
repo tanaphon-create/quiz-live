@@ -3,7 +3,7 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, idLenOf, cropMM, toGray } from './omr.js?v=20261206d';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray } from './omr.js?v=20261206e';
 
 const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
 let DB, me = '', paper = null, results = {}, stream = null, loopT = null, busy = false;
@@ -65,19 +65,20 @@ function analyse(src, sw, sh, still) {
   const g = toGray(src, sw, sh, 1600);
   const q = window.jsQR?.(new Uint8ClampedArray(g.rgba.buffer), g.w, g.h, { inversionAttempts: 'dontInvert' });
   if (!q) { if (!cur) hint('ส่องกระดาษคำตอบให้เห็น <b>QR และสี่เหลี่ยมดำครบ 4 มุม</b>'); guide(''); return null; }
-  const m = /^GCP1:([^:]+):(\d+)$/.exec(q.data || '') || /^GCP2:([^:]+)$/.exec(q.data || '');
+  const m = /^GCP1:([^:]+):(\d+)$/.exec(q.data || '') || /^GCP([23]):([^:]+)$/.exec(q.data || '');
   if (!m) { hint('QR นี้ไม่ใช่กระดาษคำตอบของ Ghost Class'); guide('bad'); return null; }
-  if (m[1] !== PID) { hint('⚠️ กระดาษนี้เป็นของ <b>ชุดข้อสอบอื่น</b> — เปิดหน้าสแกนของชุดนั้นแทน'); guide('bad'); return null; }
+  const ver = m[0].startsWith('GCP1') ? 1 : +m[1], pid = ver === 1 ? m[1] : m[2];
+  if (pid !== PID) { hint('⚠️ กระดาษนี้เป็นของ <b>ชุดข้อสอบอื่น</b> — เปิดหน้าสแกนของชุดนั้นแทน'); guide('bad'); return null; }
   const L = q.location, corners = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map((c) => [c.x, c.y]);
-  const v2 = !m[2];
-  const r = v2 ? readSheet2(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, corners, paper.nch);
+  const v2 = ver > 1;   // แผ่นเดียวทั้งห้อง (2 = กากบาท, 3 = ฝนวงกลม)
+  const r = ver === 3 ? readSheet3(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : ver === 2 ? readSheet2(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, corners, paper.nch);
   if (!r.ok) { hint(`เห็นสี่เหลี่ยมดำ ${r.marks || 0}/4 มุม — ถอยกล้องออกให้เห็น <b>ครบทั้งแผ่น</b>`); guide('half'); return null; }
   guide('ok');
   const sid = v2 ? matchId(r.id) : m[2], sig = (sid || '?' + r.idRaw) + '|' + r.answers.join(',');
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
   if (same < 2) { hint('อ่านแล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
-  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
   return r;
 }
 // เลขที่ฝน → เลขในรายชื่อ (ยอมให้ต่างกันที่เลข 0 นำหน้า)
@@ -145,7 +146,7 @@ async function save() {
 }
 function idle() {
   const left = Object.keys(paper?.roster || {}).filter((s) => !results[s]).length;
-  $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจช่องที่กากบาทกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
+  $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจคำตอบที่ฝนกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
 }
 
 /* ───────── รายชื่อ / เช็คชื่อ ───────── */

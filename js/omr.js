@@ -70,36 +70,58 @@ export function layout2(choicesPerQ, idLen = 5) {
   const id = Array.from({ length: Math.max(1, Math.min(10, idLen)) }, (_, c) => ({ c, x: ID2.x + ID2.pitchX * (c + 0.5), d: Array.from({ length: 10 }, (_, d) => ({ d, y: ID2.rowY + ID2.pitchY * d })) }));
   return { n, cols, rows, top, pitch, colW, left, box, qs, id, idLen: id.length };
 }
-const SV = '<svg viewBox="0 0 10 10" class="exb">';
-const svgX = () => `${SV}<rect x=".5" y=".5" width="9" height="9" fill="#fff" stroke="#888" stroke-width=".6"/><path d="M2.4 2.4 7.6 7.6M7.6 2.4 2.4 7.6" stroke="#1d3fbf" stroke-width="1.3" stroke-linecap="round"/></svg>`;
-const svgFill = () => `${SV}<rect x=".5" y=".5" width="9" height="9" fill="#1d3fbf" stroke="#888" stroke-width=".6"/></svg>`;
-const svgBad = () => `${SV}<rect x=".5" y=".5" width="9" height="9" fill="#fff" stroke="#888" stroke-width=".6"/><path d="M3 5.4 4.6 7 7.4 3" fill="none" stroke="#1d3fbf" stroke-width="1.2" stroke-linecap="round"/></svg>`;
-export function sheetHtml2({ title, subject, className, code, nch, idLen }) {
-  const L = layout2(nch, idLen);
+/* ═════════ แบบที่ 3 (ใช้ตอนนี้): แผ่นเดียวกันทั้งห้อง · หัวกระดาษเต็ม · ฝนวงกลมคำตอบ (วงใหญ่ แบ่งเป็นชุดละ 10 ข้อ) ═════════ */
+export const ID3 = { top: 61, h: 55, pad: 6.5, pitchX: 6, boxY: 68.5, boxH: 6.5, rowY: 80, pitchY: 3.6, r: 1.5 };
+export function layout3(choicesPerQ, idLen = 5) {
+  const n = Math.min(MAXQ, choicesPerQ.length), il = Math.max(1, Math.min(10, idLen));
+  const idX = 16, idW = ID3.pad * 2 + il * ID3.pitchX;
+  const id = Array.from({ length: il }, (_, c) => ({ c, x: idX + ID3.pad + ID3.pitchX * (c + 0.5), d: Array.from({ length: 10 }, (_, d) => ({ d, y: ID3.rowY + ID3.pitchY * d })) }));
+  const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bw = 42.5, gap = 2.5, rowP = big ? 8.2 : 6.6, r = big ? 3 : 2.7, bubP = 8.2, top = 121;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
+  const blockH = (rows) => 2.6 + rows * rowP + (rows > 5 ? 2.4 : 0) + 2;
+  const left = 105 - (per * bw + (per - 1) * gap) / 2, blocks = [], qs = [];
+  for (let b = 0; b < B; b++) {
+    const rows = Math.min(10, n - b * 10), bx = left + (b % 4) * (bw + gap), by = top + Math.floor(b / 4) * (blockH(10) + 4);
+    blocks.push({ x: bx, y: by, w: bw, h: blockH(rows), from: b * 10 + 1, to: b * 10 + rows });
+    for (let i = 0; i < rows; i++) {
+      const q = b * 10 + i, y = by + 2.6 + rowP * (i + 0.5) + (i >= 5 ? 2.4 : 0);
+      qs.push({ q, x0: bx, y, box: Array.from({ length: Math.max(2, Math.min(4, choicesPerQ[q] || 4)) }, (_, k) => ({ k, x: bx + 9 + bubP * (k + 0.5), y })) });
+    }
+  }
+  const bottom = Math.max(top, ...blocks.map((k) => k.y + k.h));
+  return { n, qs, blocks, id, idLen: il, idX, idW, r, rowP, idR: ID3.r, bottom };
+}
+const termTxt = (t) => (t === '3' ? 'ภาคเรียนฤดูร้อน' : `ภาคเรียนที่ ${t || '......'}`);
+const dot = (fill, extra = '') => `<svg viewBox="0 0 10 10" class="s3-eg"><circle cx="5" cy="5" r="4.2" fill="${fill}" stroke="#555" stroke-width=".6"/>${extra}</svg>`;
+export function sheetHtml3({ title, subject, className, term, year, minutes, indicators, code, nch, idLen }) {
+  const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n));
   const marks = MARK.pos.map(([x, y]) => `<div style="position:absolute;left:${x}mm;top:${y}mm;width:${MARK.size}mm;height:${MARK.size}mm;background:#000"></div>`).join('');
-  const idW = L.idLen * ID2.pitchX;
-  const idBox = L.id.map((c) => `<div class="wb" style="left:${c.x - ID2.pitchX / 2 + 0.3}mm;top:${ID2.boxY}mm;width:${ID2.pitchX - 0.6}mm;height:${ID2.boxH}mm"></div>`
-    + c.d.map((d) => `<div class="ib" style="left:${c.x - ID2.r}mm;top:${d.y - ID2.r}mm;width:${ID2.r * 2}mm;height:${ID2.r * 2}mm"></div>`).join('')).join('');
-  const idLab = Array.from({ length: 10 }, (_, d) => `<div class="dl" style="left:${ID2.label}mm;top:${ID2.rowY + ID2.pitchY * d - 2}mm">${d}</div><div class="dl" style="left:${ID2.x + idW + 0.6}mm;top:${ID2.rowY + ID2.pitchY * d - 2}mm">${d}</div>`).join('');
-  const zebra = [];
-  for (let c = 0; c < L.cols; c++) for (let r = 1; r < L.rows; r += 2) zebra.push(`<div class="zb" style="left:${L.left + c * L.colW}mm;top:${L.top + L.pitch * r}mm;width:${L.colW - 1.5}mm;height:${L.pitch}mm"></div>`);
-  const rows = L.qs.map((q) => `<div class="qn2" style="left:${q.x0}mm;top:${q.y - 2.6}mm">${q.q + 1}</div>`
-    + q.box.map((b) => `<div class="lt2" style="left:${b.lx}mm;top:${q.y - 2.6}mm">${TH[b.k]}</div><div class="bx" style="left:${b.x - L.box / 2}mm;top:${b.y - L.box / 2}mm;width:${L.box}mm;height:${L.box}mm"></div>`).join('')).join('');
-  const hx = 104;   // กล่องวิธีตอบ
+  const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 2.7}mm;top:${ID3.boxY}mm"></div>`
+    + c.d.map((d) => `<div class="s3-ib" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm"></div>`).join('')).join('');
+  const idLab = Array.from({ length: 10 }, (_, d) => `<div class="s3-dl" style="left:${L.idX + 1}mm;top:${ID3.rowY + ID3.pitchY * d - 1.8}mm">${d}</div><div class="s3-dl" style="left:${L.idX + L.idW - 5}mm;top:${ID3.rowY + ID3.pitchY * d - 1.8}mm">${d}</div>`).join('');
+  const blocks = L.blocks.map((b) => `<div class="s3-blk" style="left:${b.x}mm;top:${b.y}mm;width:${b.w}mm;height:${b.h}mm"></div>${b.to - b.from >= 5 ? `<div class="s3-sep" style="left:${b.x + 2}mm;top:${b.y + 2.6 + 5 * L.rowP + 1.2}mm;width:${b.w - 4}mm"></div>` : ''}`).join('');
+  const rows = L.qs.map((q) => `<div class="s3-qn" style="left:${q.x0 + 0.8}mm;top:${q.y - 2.5}mm">${q.q + 1}</div>`
+    + q.box.map((b) => `<div class="s3-bb" style="left:${b.x - L.r}mm;top:${b.y - L.r}mm;width:${2 * L.r}mm;height:${2 * L.r}mm;line-height:${2 * L.r - 0.6}mm">${TH[b.k]}</div>`).join('')).join('');
+  const ix = L.idX + L.idW + 4, iw = 194 - ix;
+  const foot = L.bottom < 236 ? `<div class="s3-foot" style="top:252mm">
+      <div><span>ลงชื่อนักเรียน</span><i style="width:42mm"></i></div>
+      <div class="s3-score"><b>สำหรับครู</b><span>คะแนนที่ได้</span><i style="width:13mm"></i><span>/ ${L.n}</span><span style="margin-left:2.5mm">ผู้ตรวจ</span><i style="width:26mm"></i></div></div>` : '';
   return `<section class="sheet">${marks}${qrSvg(code)}
-    <div class="hd2"><b>กระดาษคำตอบ · ${esc(title)}</b><br><span>${subject ? esc(subject) + ' · ' : ''}${className ? 'ห้อง ' + esc(className) + ' · ' : ''}${L.n} ข้อ</span></div>
-    <div class="nm2">ชื่อ-นามสกุล <i style="width:92mm"></i> เลขที่ <i style="width:14mm"></i></div>
-    <div class="idt" style="left:${ID2.label}mm;top:${ID2.boxY - 6}mm">เลขประจำตัวนักเรียน</div>
-    ${idBox}${idLab}
-    <div class="how" style="left:${hx}mm;top:37mm">
-      <b>วิธีตอบ</b>
-      <ol><li>เขียนเลขประจำตัวในช่องบน แล้ว<b>ฝนวงกลม</b>เลขเดียวกันทุกหลัก (หลักละ 1 วง)</li>
-      <li>ตอบโดย<b>กากบาท ✕</b> ในช่องสี่เหลี่ยม ข้อละ 1 ช่อง</li>
-      <li>เปลี่ยนคำตอบ: <b>ระบายช่องเดิมให้ทึบ</b> แล้วกากบาทช่องใหม่</li></ol>
-      <div class="exr"><span>${svgX()} ตอบ</span><span>${svgFill()} ยกเลิก</span><span>${svgBad()} อ่านไม่ได้</span></div>
-      <small>ปากกาน้ำเงิน/ดำ · ห้ามเขียนทับสี่เหลี่ยมดำและ QR · ห้ามพับ</small>
-    </div>
-    ${zebra.join('')}${rows}</section>`;
+    <div class="s3-hd"><small>กระดาษคำตอบ</small><h1>${esc(subject || title)}</h1>
+      <div class="s3-ex">${subject ? esc(title) + ' · ' : ''}${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}${className ? ' · ชั้น ' + esc(className) : ''}</div>
+      ${indicators ? `<div class="s3-ind"><b>ตัวชี้วัด</b> ${esc(indicators)}</div>` : ''}</div>
+    <div class="s3-rule"></div>
+    <div class="s3-info"><span>ชื่อ - สกุล</span><i style="flex:1"></i><span>ชั้น</span><i style="width:24mm"></i><span>เลขที่</span><i style="width:16mm"></i></div>
+    <div class="s3-idbox" style="left:${L.idX}mm;top:${ID3.top}mm;width:${L.idW}mm;height:${ID3.h}mm"><b>เลขประจำตัวนักเรียน</b></div>
+    ${idCols}${idLab}
+    <div class="s3-how" style="left:${ix}mm;top:${ID3.top}mm;width:${iw}mm;height:${ID3.h}mm"><b>คำชี้แจง</b>
+      <ol><li>ข้อสอบเป็นแบบปรนัย ${nc} ตัวเลือก จำนวน <b>${L.n} ข้อ</b> ข้อละ 1 คะแนน (คะแนนเต็ม ${L.n} คะแนน)${minutes ? ` เวลา <b>${+minutes} นาที</b>` : ''}</li>
+      <li>เขียน ชื่อ - สกุล ชั้น และเลขที่ ให้ครบถ้วน</li>
+      <li>เขียนเลขประจำตัวนักเรียนในช่องสี่เหลี่ยม แล้ว<b>ฝนวงกลมตัวเลขให้ตรงกันทุกหลัก</b></li>
+      <li>เลือกคำตอบที่ถูกต้องที่สุดเพียงคำตอบเดียว แล้ว<b>ฝนวงกลมให้เต็มวง</b> ด้วยดินสอ 2B หรือปากกาสีน้ำเงิน/ดำ</li>
+      <li>หากต้องการเปลี่ยนคำตอบ ให้ลบรอยเดิมให้สะอาดก่อน แล้วจึงฝนคำตอบใหม่</li>
+      <li>ห้ามขีดเขียนบนสี่เหลี่ยมดำและคิวอาร์โค้ด ห้ามพับหรือทำให้กระดาษยับ</li></ol>
+      <div class="s3-egs"><span>ตัวอย่าง</span><span class="ok">${dot('#222')} ถูกต้อง</span><span class="no">ไม่ถูกต้อง ${dot('#fff', '<path d="M2.6 5.2 4.4 7 7.6 3" fill="none" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M3 3 7 7M7 3 3 7" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M5 .8A4.2 4.2 0 0 1 5 9.2Z" fill="#222"/>')}${dot('#fff', '<circle cx="5" cy="5" r="1.3" fill="#222"/>')}</span></div></div>
+    ${blocks}${rows}${foot}</section>`;
 }
 export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'Sarabun','IBM Plex Sans Thai Looped',sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;background:#fff}
@@ -107,19 +129,25 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .lt{position:absolute;width:4mm;text-align:center;font-size:10.5pt;font-weight:700;color:#333}
 .qn{position:absolute;width:12mm;font-size:11pt;font-weight:700;text-align:left}
 .bb{position:absolute;border:0.3mm solid #9a9a9a;border-radius:50%}
-.hd2{position:absolute;left:22mm;top:11mm;width:144mm;font-size:12pt;line-height:1.5}.hd2 b{font-size:14pt}.hd2 span{color:#222}
-.nm2{position:absolute;left:22mm;top:27mm;width:144mm;font-size:12pt;white-space:nowrap}.nm2 i{display:inline-block;border-bottom:0.3mm dotted #000;height:5mm;vertical-align:bottom}
-.idt{position:absolute;font-size:10.5pt;font-weight:700;white-space:nowrap}
-.wb{position:absolute;border:0.35mm solid #555;border-radius:1mm}
-.ib{position:absolute;border:0.25mm solid #a8a8a8;border-radius:50%}
-.dl{position:absolute;width:4mm;font-size:8pt;line-height:4mm;color:#555;text-align:center}
-.how{position:absolute;width:62mm;font-size:9.4pt;line-height:1.38;border:0.3mm solid #888;border-radius:2.5mm;padding:1.6mm 2.8mm 1.8mm}.how>b{font-size:11pt}
-.how ol{margin:0.6mm 0 0;padding-left:4.2mm}.how li{margin:0 0 0.4mm}.how small{display:block;font-size:8.2pt;color:#333;margin-top:0.6mm}
-.exr{display:flex;gap:3.2mm;margin-top:1mm;font-size:9pt;align-items:center}.exr span{display:flex;align-items:center;gap:1.2mm;white-space:nowrap}.exb{width:4.6mm;height:4.6mm;flex:none}
-.zb{position:absolute;background:#f1f1f1;border-radius:1mm}
-.qn2{position:absolute;width:6.4mm;font-size:10.5pt;line-height:5.2mm;font-weight:700;text-align:right}
-.lt2{position:absolute;width:3.4mm;font-size:10pt;line-height:5.2mm;text-align:center;color:#222}
-.bx{position:absolute;border:0.3mm solid #8a8a8a;background:#fff}
+.s3-hd{position:absolute;left:22mm;top:9.5mm;width:144mm;line-height:1.35}.s3-hd small{display:block;font-size:9pt;letter-spacing:.06em;color:#555}
+.s3-hd h1{margin:0.4mm 0 0.6mm;font-size:16pt;line-height:1.3}.s3-ex{font-size:11.5pt}
+.s3-ind{margin-top:1mm;font-size:9.5pt;line-height:1.45;max-height:13.5mm;overflow:hidden;color:#222}.s3-ind b{display:inline-block;margin-right:1.5mm;padding:0 1.6mm;border:0.25mm solid #555;border-radius:1mm;font-size:8.5pt}
+.s3-rule{position:absolute;left:16mm;top:50mm;width:178mm;border-top:0.4mm solid #000}
+.s3-info{position:absolute;left:16mm;top:52.5mm;width:178mm;display:flex;align-items:flex-end;gap:2mm;font-size:12pt;font-weight:700;white-space:nowrap}.s3-info i{border-bottom:0.3mm dotted #000;height:6mm}.s3-info span+i{margin-right:2mm}
+.s3-idbox{position:absolute;border:0.35mm solid #555;border-radius:2.5mm;text-align:center;padding-top:1mm;font-size:9.5pt;line-height:1.3}
+.s3-wb{position:absolute;width:5.4mm;height:6.5mm;border:0.3mm solid #555;border-radius:0.8mm}
+.s3-ib{position:absolute;width:3mm;height:3mm;border:0.25mm solid #8f8f8f;border-radius:50%}
+.s3-dl{position:absolute;width:4mm;font-size:7.5pt;line-height:3.6mm;color:#444;text-align:center}
+.s3-how{position:absolute;border:0.35mm solid #555;border-radius:2.5mm;padding:1.4mm 3mm;font-size:9.3pt;line-height:1.42}.s3-how>b{font-size:11pt}
+.s3-how ol{margin:0.4mm 0 0;padding-left:4.6mm}.s3-how li{margin:0}
+.s3-egs{position:absolute;left:3mm;right:3mm;bottom:1.6mm;display:flex;align-items:center;gap:2.4mm;font-size:9pt;white-space:nowrap}.s3-egs>span{display:flex;align-items:center;gap:0.8mm}.s3-egs>span:first-child{font-weight:700}.s3-egs .no{margin-left:2mm}
+.s3-eg{width:3.8mm;height:3.8mm;flex:none}
+.s3-blk{position:absolute;border:0.3mm solid #8a8a8a;border-radius:2.2mm}
+.s3-sep{position:absolute;border-top:0.25mm dashed #b5b5b5}
+.s3-qn{position:absolute;width:6.6mm;font-size:11pt;line-height:5mm;font-weight:700;text-align:right}
+.s3-bb{position:absolute;border:0.3mm solid #666;border-radius:50%;text-align:center;font-size:8.5pt;color:#a8a8a8}
+.s3-foot{position:absolute;left:16mm;width:178mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt;white-space:nowrap}.s3-foot>div{display:flex;align-items:flex-end;gap:1.6mm}.s3-foot i{border-bottom:0.3mm dotted #000;height:6mm}
+.s3-score{border:0.35mm solid #555;border-radius:2.5mm;padding:2mm 3mm}.s3-score b{margin-right:2mm}
 .copies .sheet.extra{display:none}
 .paper{width:210mm;padding:16mm 18mm;font-size:13pt;line-height:1.6;page-break-after:always}.paper h1{font-size:17pt;margin:0 0 2mm}.paper .q{margin:0 0 4mm;break-inside:avoid}.paper .ch{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm;margin-left:7mm}
 @media screen{body{background:#888}.sheet,.paper{margin:10px auto;box-shadow:0 2px 12px rgba(0,0,0,.4);background:#fff}.bar{position:sticky;top:0;z-index:9;background:#2B2350;color:#fff;padding:10px 16px;font:600 15px sans-serif;display:flex;gap:12px;align-items:center}.bar button{font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#FFC23D;cursor:pointer}}
@@ -170,39 +198,51 @@ function locate(gray, w, h, qr) {
       if (ty > 0 && dark[t - w] && !lab[t - w]) { lab[t - w] = nl; stack.push(t - w); }
       if (ty < h - 1 && dark[t + w] && !lab[t + w]) { lab[t + w] = nl; stack.push(t + w); }
     }
-    const a = area / (s0 * s0); if (a < 0.3 || a > 3.2) continue;
+    const a = area / (s0 * s0); if (a < 0.25 || a > 4) continue;
     const mx = sx / area, my = sy / area, vxx = sxx / area - mx * mx, vyy = syy / area - my * my, vxy = sxy / area - mx * my;
     const tr = vxx + vyy, det = vxx * vyy - vxy * vxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det)), l1 = tr / 2 + disc, l2 = tr / 2 - disc;
     if (l2 <= 0 || l1 / l2 > 2.6) continue;                     // ยาวเกิน = ไม่ใช่สี่เหลี่ยม
     const solid = area / (12 * Math.sqrt(det)); if (solid < 0.78 || solid > 1.2) continue;   // ทึบ (วงแหวน/ตัวหนังสือจะต่ำกว่า)
-    cands.push({ x: mx, y: my, a });
+    cands.push({ x: mx, y: my, a, area });
   }
-  const toMM = homography(qr, QR_C), found = [], used = new Set();
-  for (let i = 0; i < 4; i++) {
-    let best = null;
-    cands.forEach((c, j) => { if (used.has(j)) return; const [u, v] = toMM(c.x, c.y), d = Math.hypot(u - MARK_C[i][0], v - MARK_C[i][1]); if (d < 70 && (!best || d < best.d)) best = { ...c, d, j }; });
-    if (best) used.add(best.j);
-    found.push(best);
-  }
-  // มุมล่างอยู่ไกลจาก QR → ถ่ายเอียงมาก ๆ ตำแหน่งที่ทำนายคลาดได้มาก: หาก้อนที่เหลือใน "ส่วนสี่" เดียวกันของแผ่นแทน
-  for (let i = 0; i < 4; i++) {
-    if (found[i]) continue;
-    let best = null;
-    cands.forEach((c, j) => {
-      if (used.has(j)) return; const [u, v] = toMM(c.x, c.y);
-      if ((u < PAGE.w / 2) !== (MARK_C[i][0] < PAGE.w / 2) || (v < PAGE.h / 2) !== (MARK_C[i][1] < PAGE.h / 2)) return;
-      const d = Math.hypot(u - MARK_C[i][0], v - MARK_C[i][1]); if (!best || d < best.d) best = { ...c, d, j };
+  const toMM = homography(qr, QR_C), cm = cands.map((c) => { const [u, v] = toMM(c.x, c.y); return { ...c, u, v }; });
+  // ตรวจ: มุม 4 มุมที่เลือกต้องทำนายตำแหน่ง QR ได้ตรง (ไม่งั้นแปลว่าเลือกก้อนผิด)
+  const tryPick = (found) => {
+    if (found.some((f) => !f) || new Set(found).size < 4) return null;
+    const H = homography(MARK_C, found.map((f) => [f.x, f.y])); if (!H) return null;
+    const err = Math.max(...QR_C.map(([x, y], i) => { const [px, py] = H(x, y); return Math.hypot(px - qr[i][0], py - qr[i][1]); })) / scale;
+    if (!(err < 6)) return null;
+    // ขนาดก้อนต้องเท่ากับสี่เหลี่ยม 10 มม. ตามมุมมองภาพ (วงคำตอบที่ฝนทึบเล็กกว่ามาก → ไม่ผ่าน)
+    const okSize = found.every((f, i) => {
+      const [x, y] = MARK.pos[i], q = [[x, y], [x + MARK.size, y], [x + MARK.size, y + MARK.size], [x, y + MARK.size]].map(([u, v]) => H(u, v));
+      const qa = Math.abs(q.reduce((acc, [x1, y1], j) => { const [x2, y2] = q[(j + 1) % 4]; return acc + x1 * y2 - x2 * y1; }, 0)) / 2;
+      return f.area / qa > 0.6 && f.area / qa < 1.6;
     });
-    if (best) { used.add(best.j); found[i] = best; }
+    return okSize ? H : null;
+  };
+  // วิธีที่ 1: ก้อนที่ใกล้ตำแหน่งที่ QR ทำนายที่สุด (มุมไกลจาก QR อาจคลาด → เติมด้วยก้อนที่ใกล้สุดใน "ส่วนสี่" เดียวกัน)
+  const near = [0, 1, 2, 3].map((i) => {
+    let best = null;
+    cm.forEach((c) => { const d = Math.hypot(c.u - MARK_C[i][0], c.v - MARK_C[i][1]); if (d < 70 && (!best || d < best.d)) best = { ...c, d }; });
+    if (!best) cm.forEach((c) => {
+      if ((c.u < PAGE.w / 2) !== (MARK_C[i][0] < PAGE.w / 2) || (c.v < PAGE.h / 2) !== (MARK_C[i][1] < PAGE.h / 2)) return;
+      const d = Math.hypot(c.u - MARK_C[i][0], c.v - MARK_C[i][1]); if (!best || d < best.d) best = { ...c, d };
+    });
+    return best && cands[cm.findIndex((c) => c.x === best.x && c.y === best.y)];
+  });
+  // วิธีที่ 2: มุมบน 2 มุม (ใกล้ QR) เชื่อถือได้ → มุมล่างคือก้อนที่อยู่ "ลึกลงไป" มากที่สุดฝั่งซ้าย/ขวา (สี่เหลี่ยมดำอยู่ล่างสุดของแผ่นเสมอ)
+  let ext = [null, null, null, null];
+  if (near[0] && near[1]) {
+    const [tl, tr] = near, rx = tr.x - tl.x, ry = tr.y - tl.y, len = Math.hypot(rx, ry) || 1, ux = rx / len, uy = ry / len;
+    const qc = [qr.reduce((t, c) => t + c[0], 0) / 4, qr.reduce((t, c) => t + c[1], 0) / 4];
+    let dx = -uy, dy = ux; if ((qc[0] - tl.x) * dx + (qc[1] - tl.y) * dy < 0) { dx = -dx; dy = -dy; }
+    const pick = (left) => { let best = null; cands.forEach((c) => { if (c === tl || c === tr) return; const sx = ((c.x - tl.x) * ux + (c.y - tl.y) * uy) / len, t = (c.x - tl.x) * dx + (c.y - tl.y) * dy; if (t < len * 0.5 || sx < -0.6 || sx > 1.6 || (sx < 0.5) !== left) return; if (!best || t > best.t) best = { c, t }; }); return best?.c || null; };
+    ext = [tl, tr, pick(true), pick(false)];
   }
-  const nMark = found.filter(Boolean).length;
-  if (nMark < 4) return { ok: false, why: 'marks', marks: nMark };   // ไม่เห็นครบ 4 มุม = ไม่ตรวจ (กันอ่านผิด)
-  const H = homography(MARK_C, found.map((f) => [f.x, f.y]));
-  if (!H) return { ok: false, why: 'homography' };
-  // ตรวจซ้ำ: มุม 4 มุมที่เลือกต้องทำนายตำแหน่ง QR ได้ตรง (ไม่งั้นแปลว่าเลือกก้อนผิด)
-  const err = Math.max(...QR_C.map(([x, y], i) => { const [px, py] = H(x, y); return Math.hypot(px - qr[i][0], py - qr[i][1]); })) / scale;
-  if (!(err < 6)) return { ok: false, why: 'marks', marks: 3 };
-  return { ok: true, H, meanAt, marks: nMark };
+  const nMark = Math.max(near.filter(Boolean).length, ext.filter(Boolean).length);
+  const H = tryPick(near) || tryPick(ext);
+  if (!H) return { ok: false, why: 'marks', marks: Math.min(3, nMark) };   // ไม่เห็นครบ 4 มุม = ไม่ตรวจ (กันอ่านผิด)
+  return { ok: true, H, meanAt, marks: 4 };
 }
 export function readSheet(gray, w, h, qr, nch) {
   const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
@@ -230,11 +270,9 @@ export function readSheet(gray, w, h, qr, nch) {
 }
 
 
-/* อ่านแบบที่ 2: สัดส่วน "หมึก" ในช่อง (ไม่นับเส้นขอบที่พิมพ์) → กากบาท ≈ 0.15–0.6 · ระบายทึบ ≈ 0.8+ · ว่าง ≈ 0 */
-export function readSheet2(gray, w, h, qr, nch, idLen) {
-  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
-  const { H, meanAt } = loc, L = layout2(nch, idLen);
-  const ink = (cx, cy, half, round) => {
+/* อ่านสัดส่วน "หมึก" ในช่อง/วง (ไม่นับเส้นขอบที่พิมพ์) */
+function inkReader(gray, w, h, H, meanAt) {
+  return (cx, cy, half, round) => {
     let d = 0, c = 0; const st = 0.25;
     for (let v = -half; v <= half + 1e-9; v += st) for (let u = -half; u <= half + 1e-9; u += st) {
       if (round && u * u + v * v > half * half) continue;
@@ -244,6 +282,23 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
     }
     return c ? d / c : 0;
   };
+}
+// เลขประจำตัว: หลักละ 1 วง (ฝนทึบ หรือกากบาทในวงก็ได้) · ฝนชิดซ้าย/ขวาได้ แต่ห้ามเว้นหลักตรงกลาง
+function readId(ink, L, r) {
+  const idFill = [], digits = [];
+  for (const col of L.id) {
+    const f = col.d.map((d) => ink(col.x, d.y, r - 0.45, true)), ord = f.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
+    idFill.push(f.map((v) => Math.round(v * 100) / 100));
+    digits.push(ord[0][0] < 0.22 ? '' : ord[1][0] >= 0.22 && ord[1][0] > ord[0][0] * 0.55 ? '?' : String(ord[0][1]));
+  }
+  const first = digits.findIndex((x) => x), last = digits.length - 1 - [...digits].reverse().findIndex((x) => x);
+  const inner = first < 0 ? [] : digits.slice(first, last + 1);
+  return { id: inner.includes('?') || inner.includes('') ? '' : inner.join(''), idRaw: digits.map((x) => x || '_').join(''), idFill };
+}
+/* แบบที่ 2 (กากบาท ✕): กากบาท ≈ 0.15–0.6 · ระบายทึบ (=ยกเลิก) ≈ 0.8+ · ว่าง ≈ 0 */
+export function readSheet2(gray, w, h, qr, nch, idLen) {
+  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
+  const { H } = loc, L = layout2(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
   const MARK_MIN = 0.05, SOLID = 0.8;
   const answers = [], fills = [];
   for (const q of L.qs) {
@@ -253,21 +308,31 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
     const solids = adj.map((v, k) => [v, k]).filter(([v]) => v >= SOLID);
     let a = -1;
     if (xs.length === 1) a = xs[0][1];
-    else if (xs.length > 1) a = xs[1][0] < 0.16 && xs[1][0] < xs[0][0] * 0.35 ? xs[0][1] : -2;   // จุดเปื้อนเล็ก ๆ ไม่นับ
-    else if (solids.length === 1) a = solids[0][1];      // ระบายทึบช่องเดียว (ไม่ได้กากบาท) = ถือเป็นคำตอบ
+    else if (xs.length > 1) a = xs[1][0] < 0.16 && xs[1][0] < xs[0][0] * 0.35 ? xs[0][1] : -2;
+    else if (solids.length === 1) a = solids[0][1];
     else if (solids.length > 1) a = -2;
     answers.push(a); fills.push(f.map((v) => Math.round(v * 100) / 100));
   }
-  // เลขประจำตัว: หลักละ 1 วง (ฝนทึบ หรือกากบาทในวงก็ได้)
-  const idFill = [], digits = [];
-  for (const col of L.id) {
-    const f = col.d.map((d) => ink(col.x, d.y, ID2.r - 0.45, true)), ord = f.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
-    idFill.push(f.map((v) => Math.round(v * 100) / 100));
-    digits.push(ord[0][0] < 0.22 ? '' : ord[1][0] >= 0.22 && ord[1][0] > ord[0][0] * 0.55 ? '?' : String(ord[0][1]));
+  return { ok: true, answers, fills, ...readId(ink, L, ID2.r), marks: loc.marks, H };
+}
+/* แบบที่ 3 (ฝนวงกลม): ฝนเต็มวง ≈ 0.7–1 · วงว่าง (มีตัวอักษรจาง ๆ) ≈ 0–0.15 · รอยลบไม่สะอาด = จางกว่าวงที่ฝนชัด */
+export function readSheet3(gray, w, h, qr, nch, idLen) {
+  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
+  const { H } = loc, L = layout3(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
+  const answers = [], fills = [];
+  for (const q of L.qs) {
+    const f = q.box.map((b) => ink(b.x, b.y, L.r - 0.55, true));
+    const base = Math.min(...f), adj = f.map((v) => Math.max(0, v - Math.min(base, 0.25)));
+    const on = adj.map((v, k) => [v, k]).filter(([v]) => v >= 0.3).sort((a, b) => b[0] - a[0]);
+    let a = !on.length ? -1 : on.length === 1 || on[1][0] < on[0][0] * 0.6 ? on[0][1] : -2;
+    if (a === -1) {   // ไม่มีวงที่ฝนชัด แต่มีวงเดียวที่มีรอยชัดกว่าวงอื่นมาก (เช่น กากบาทในวง) → นับให้
+      const ord = adj.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
+      if (ord[0][0] >= 0.17 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];
+    }
+    answers.push(a);
+    fills.push(f.map((v) => Math.round(v * 100) / 100));
   }
-  const first = digits.findIndex((x) => x), last = digits.length - 1 - [...digits].reverse().findIndex((x) => x);
-  const inner = first < 0 ? [] : digits.slice(first, last + 1);   // ฝนชิดซ้าย/ขวาได้ แต่ห้ามเว้นหลักตรงกลาง
-  return { ok: true, answers, fills, id: inner.includes('?') || inner.includes('') ? '' : inner.join(''), idRaw: digits.map((x) => x || '_').join(''), idFill, marks: loc.marks, H };
+  return { ok: true, answers, fills, ...readId(ink, L, L.idR), marks: loc.marks, H };
 }
 /* ตัดภาพส่วน ชื่อ + เลขประจำตัวที่เขียน (ยืดให้ตรง) ไว้ให้ครูดูยืนยัน */
 export function cropMM(gray, w, h, H, x0, y0, x1, y1, ppm = 4) {
