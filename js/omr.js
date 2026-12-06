@@ -132,7 +132,7 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .s3-hd{position:absolute;left:22mm;top:9.5mm;width:144mm;line-height:1.35}.s3-hd small{display:block;font-size:9pt;letter-spacing:.06em;color:#555}
 .s3-hd h1{margin:0.4mm 0 0.6mm;font-size:16pt;line-height:1.3}.s3-ex{font-size:11.5pt}
 .s3-ind{margin-top:1mm;font-size:9.5pt;line-height:1.45;max-height:13.5mm;overflow:hidden;color:#222}.s3-ind b{display:inline-block;margin-right:1.5mm;padding:0 1.6mm;border:0.25mm solid #555;border-radius:1mm;font-size:8.5pt}
-.s3-rule{position:absolute;left:16mm;top:50mm;width:178mm;border-top:0.4mm solid #000}
+.s3-rule{position:absolute;left:16mm;top:49.6mm;width:178mm;border-top:0.9mm solid #000}
 .s3-info{position:absolute;left:16mm;top:52.5mm;width:178mm;display:flex;align-items:flex-end;gap:2mm;font-size:12pt;font-weight:700;white-space:nowrap}.s3-info i{border-bottom:0.3mm dotted #000;height:6mm}.s3-info span+i{margin-right:2mm}
 .s3-idbox{position:absolute;border:0.35mm solid #555;border-radius:2.5mm;text-align:center;padding-top:1mm;font-size:9.5pt;line-height:1.3}
 .s3-wb{position:absolute;width:6mm;height:7.5mm;border:0.3mm solid #555;border-radius:0.8mm}
@@ -245,7 +245,7 @@ function locate(gray, w, h, qr) {
   return { ok: true, H, meanAt, marks: 4 };
 }
 export function readSheet(gray, w, h, qr, nch) {
-  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
+  const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
   const { H, marks: nMark } = loc;
   // 2) อ่านความเข้มในวงกลมแต่ละวง เทียบกับกระดาษรอบ ๆ
   const L = layout(nch);
@@ -298,7 +298,7 @@ function readId(ink, L, r) {
 }
 /* แบบที่ 2 (กากบาท ✕): กากบาท ≈ 0.15–0.6 · ระบายทึบ (=ยกเลิก) ≈ 0.8+ · ว่าง ≈ 0 */
 export function readSheet2(gray, w, h, qr, nch, idLen) {
-  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
+  const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
   const { H } = loc, L = layout2(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
   const MARK_MIN = 0.05, SOLID = 0.8;
   const answers = [], fills = [];
@@ -318,7 +318,7 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
 }
 /* แบบที่ 3 (ฝนวงกลม): ฝนเต็มวง ≈ 0.7–1 · วงว่าง (มีตัวอักษรจาง ๆ) ≈ 0–0.15 · รอยลบไม่สะอาด = จางกว่าวงที่ฝนชัด */
 export function readSheet3(gray, w, h, qr, nch, idLen) {
-  const loc = locate(gray, w, h, qr); if (!loc.ok) return loc;
+  const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
   const { H } = loc, L = layout3(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
   const answers = [], fills = [];
   for (const q of L.qs) {
@@ -335,6 +335,112 @@ export function readSheet3(gray, w, h, qr, nch, idLen) {
   }
   return { ok: true, answers, fills, ...readId(ink, L, L.idR), marks: loc.marks, H };
 }
+
+/* ───────── หากระดาษจาก "สี่เหลี่ยมดำ 4 มุม" ก่อน (ไม่ต้องอ่าน QR ได้ก่อน) ─────────
+   กล้องมือถือ: ทั้งแผ่นอยู่ในภาพ QR จะเล็ก/เบลอ อ่านไม่ออก → หา 4 มุม (ก้อนดำใหญ่ ชัดกว่า) → รู้ทิศจากตำแหน่ง QR
+   → ค่อยอ่าน QR จากภาพที่ยืดตรงแล้ว (ดู readQrAt) */
+export function findSheet(gray, w, h) {
+  const integ = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let t = 0; for (let x = 0; x < w; x++) { t += gray[y * w + x]; integ[(y + 1) * (w + 1) + x + 1] = integ[y * (w + 1) + x + 1] + t; } }
+  const rad = Math.max(8, Math.round(Math.max(w, h) * 0.03));
+  const meanAt = (x, y) => {
+    const x0 = Math.max(0, x - rad), y0 = Math.max(0, y - rad), x1 = Math.min(w, x + rad + 1), y1 = Math.min(h, y + rad + 1);
+    return (integ[y1 * (w + 1) + x1] - integ[y0 * (w + 1) + x1] - integ[y1 * (w + 1) + x0] + integ[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  const dark = new Uint8Array(w * h), lab = new Int32Array(w * h), cands = [], minA = (Math.max(w, h) * 0.011) ** 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const g = gray[y * w + x]; dark[y * w + x] = g < meanAt(x, y) * 0.72 && g < 150 ? 1 : 0; }
+  let nl = 0; const stack = [];
+  for (let s0 = 0; s0 < dark.length; s0++) {
+    if (!dark[s0] || lab[s0]) continue;
+    nl++; lab[s0] = nl; stack.push(s0); let area = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, edge = false;
+    while (stack.length) {
+      const t = stack.pop(), tx = t % w, ty = (t / w) | 0; area++; sx += tx; sy += ty; sxx += tx * tx; syy += ty * ty; sxy += tx * ty;
+      if (tx === 0 || ty === 0 || tx === w - 1 || ty === h - 1) edge = true;
+      if (tx > 0 && dark[t - 1] && !lab[t - 1]) { lab[t - 1] = nl; stack.push(t - 1); }
+      if (tx < w - 1 && dark[t + 1] && !lab[t + 1]) { lab[t + 1] = nl; stack.push(t + 1); }
+      if (ty > 0 && dark[t - w] && !lab[t - w]) { lab[t - w] = nl; stack.push(t - w); }
+      if (ty < h - 1 && dark[t + w] && !lab[t + w]) { lab[t + w] = nl; stack.push(t + w); }
+    }
+    if (edge || area < minA) continue;
+    const mx = sx / area, my = sy / area, vxx = sxx / area - mx * mx, vyy = syy / area - my * my, vxy = sxy / area - mx * my;
+    const tr = vxx + vyy, det = vxx * vyy - vxy * vxy, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det)), l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+    if (l2 <= 0 || l1 / l2 > 2.6) continue;
+    const solid = area / (12 * Math.sqrt(det)); if (solid < 0.78 || solid > 1.2) continue;
+    cands.push({ x: mx, y: my, area });
+  }
+  cands.sort((a, b) => b.area - a.area);
+  const top = cands.slice(0, 10), pageCW = [MARK_C[0], MARK_C[1], MARK_C[3], MARK_C[2]], toIdx = [0, 1, 3, 2];
+  const sq = (H, i) => { const [x, y] = MARK.pos[i], q = [[x, y], [x + MARK.size, y], [x + MARK.size, y + MARK.size], [x, y + MARK.size]].map(([u, v]) => H(u, v)); return Math.abs(q.reduce((a, [x1, y1], j) => { const [x2, y2] = q[(j + 1) % 4]; return a + x1 * y2 - x2 * y1; }, 0)) / 2; };
+  const px = (H, u, v) => { const [x, y] = H(u, v), xi = Math.round(x), yi = Math.round(y); return xi >= 0 && yi >= 0 && xi < w && yi < h ? gray[yi * w + xi] : -1; };
+  // ความเป็น QR: ในกรอบ QR มีจุดดำ ~ครึ่งหนึ่ง (ตำแหน่งอื่นของแผ่นมีน้อยกว่ามาก)
+  const qrScore = (H) => {
+    const ring = []; for (let u = 166; u <= 200; u += 1.5) for (const v of [19.5, 50.5]) { const g = px(H, u, v); if (g >= 0) ring.push(g); }
+    for (let v = 19.5; v <= 50.5; v += 1.5) for (const u of [167.5, 198.5]) { const g = px(H, u, v); if (g >= 0) ring.push(g); }
+    if (ring.length < 20) return 0; ring.sort((a, b) => a - b); const white = ring[Math.floor(ring.length * 0.7)];
+    let d = 0, c = 0; for (let v = QR.y + 0.4; v < QR.y + QR.size; v += 0.6) for (let u = QR.x + 0.4; u < QR.x + QR.size; u += 0.6) { const g = px(H, u, v); if (g < 0) continue; c++; if (g < white * 0.62) d++; }
+    return c ? d / c : 0;
+  };
+  // เส้นดำหนาใต้หัวกระดาษ (แบบที่ 3, y = 50 มม.): ถ้ามุมที่เลือกถูก เส้นต้องอยู่ตรงตำแหน่งและตรงเป็นแนวเดียว
+  const ruleOk = (H) => {
+    let dk = 0, c = 0; const ys = [];
+    for (let u = 22; u <= 188; u += 2) {
+      let mn = 256, mv = 0; for (let v = 48.4; v <= 52; v += 0.3) { const g = px(H, u, v); if (g >= 0 && g < mn) { mn = g; mv = v; } }
+      const wt = Math.max(px(H, u, 44), px(H, u, 45.5), px(H, u, 47)); if (mn > 255 || wt < 0) continue;
+      c++; if (mn < wt * 0.68) { dk++; ys.push(mv); }
+    }
+    if (!c || dk / c < 0.75) return false;
+    const m = ys.reduce((a, b) => a + b, 0) / ys.length, sd = Math.sqrt(ys.reduce((a, b) => a + (b - m) ** 2, 0) / ys.length);
+    return sd < 0.75;
+  };
+  let best = null;
+  const n = top.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
+    const pts = [top[a], top[b], top[c], top[d]];
+    if (pts[0].area / pts[3].area > 2.3) continue;   // มุมทั้ง 4 ขนาดใกล้กัน (วงที่ฝนเล็กกว่ามุมราว 3–4 เท่า)
+    const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4, cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
+    const cw = pts.slice().sort((p1, p2) => Math.atan2(p1.y - cy, p1.x - cx) - Math.atan2(p2.y - cy, p2.x - cx));
+    let sgn = 0, convex = true;
+    for (let i = 0; i < 4; i++) { const p0 = cw[i], p1 = cw[(i + 1) % 4], p2 = cw[(i + 2) % 4], cr = (p1.x - p0.x) * (p2.y - p1.y) - (p1.y - p0.y) * (p2.x - p1.x); if (!sgn) sgn = Math.sign(cr); else if (Math.sign(cr) !== sgn) convex = false; }
+    if (!convex) continue;
+    const tot = pts.reduce((t, p) => t + p.area, 0);
+    if (best && tot < best.tot * 0.6) continue;
+    for (let r = 0; r < 4; r++) {
+      const img = [0, 1, 2, 3].map((t) => cw[(r + t) % 4]), H = homography(pageCW, img.map((p) => [p.x, p.y])); if (!H) continue;
+      const byIdx = []; img.forEach((p, t) => { byIdx[toIdx[t]] = p; });
+      if (!byIdx.every((p, i) => { const k = p.area / sq(H, i); return k > 0.5 && k < 1.8; })) continue;
+      const qs = qrScore(H); if (qs < 0.28) continue;
+      const rule = ruleOk(H), sc = tot * (1 + qs) * (rule ? 3 : 1);
+      if (!best || sc > best.sc) best = { sc, tot, H, pts: byIdx, qs, rule };
+    }
+  }
+  if (!best) return { ok: false, marks: Math.min(3, cands.filter((c) => c.area > (top[0]?.area || 0) * 0.35).length), cands: top };
+  return { ok: true, H: best.H, meanAt, marks: 4, rule: best.rule, pts: best.pts.map((p) => [p.x, p.y]), cands: top };
+}
+/* อ่าน QR จากภาพต้นฉบับ (ความละเอียดเต็ม) เฉพาะบริเวณ QR แล้ว "ยืดให้ตรง" ก่อนส่งให้ jsQR — อ่านได้แม้ QR ในภาพเล็ก/เอียง */
+export function readQrAt(src, sw, sh, H, k = 1) {
+  if (!window.jsQR) return null;
+  const Hs = (u, v) => { const [x, y] = H(u, v); return [x * k, y * k]; };
+  const m0 = 4, x0 = QR.x - m0, y0 = QR.y - m0, sz = QR.size + 2 * m0;
+  const quad = [[x0, y0], [x0 + sz, y0], [x0 + sz, y0 + sz], [x0, y0 + sz]].map(([u, v]) => Hs(u, v));
+  const bx = Math.max(0, Math.floor(Math.min(...quad.map((q) => q[0])))), by = Math.max(0, Math.floor(Math.min(...quad.map((q) => q[1]))));
+  const bw = Math.min(sw, Math.ceil(Math.max(...quad.map((q) => q[0])))) - bx, bh = Math.min(sh, Math.ceil(Math.max(...quad.map((q) => q[1])))) - by;
+  if (bw < 20 || bh < 20) return null;
+  const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(src, bx, by, bw, bh, 0, 0, bw, bh);
+  const d = g.getImageData(0, 0, bw, bh).data;
+  for (const ppm of [8, 5]) {
+    const N = Math.round(sz * ppm), out = new Uint8ClampedArray(N * N * 4);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const [x, y] = Hs(x0 + (i + 0.5) / ppm, y0 + (j + 0.5) / ppm), xi = Math.round(x) - bx, yi = Math.round(y) - by, o = (j * N + i) * 4;
+      const v = xi >= 0 && yi >= 0 && xi < bw && yi < bh ? (d[(yi * bw + xi) * 4] * 77 + d[(yi * bw + xi) * 4 + 1] * 150 + d[(yi * bw + xi) * 4 + 2] * 29) >> 8 : 255;
+      out[o] = out[o + 1] = out[o + 2] = v; out[o + 3] = 255;
+    }
+    const q = window.jsQR(out, N, N, { inversionAttempts: 'dontInvert' });
+    if (q?.data) return q.data;
+  }
+  return null;
+}
+
 /* ตัดภาพส่วน ชื่อ + เลขประจำตัวที่เขียน (ยืดให้ตรง) ไว้ให้ครูดูยืนยัน */
 export function cropMM(gray, w, h, H, x0, y0, x1, y1, ppm = 4) {
   const cw = Math.round((x1 - x0) * ppm), ch = Math.round((y1 - y0) * ppm);
@@ -355,5 +461,5 @@ export function toGray(src, sw, sh, max = 1600) {
   const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(src, 0, 0, w, h);
   const d = g2.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h);
   for (let i = 0, j = 0; j < gray.length; i += 4, j++) gray[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-  return { gray, w, h, rgba: d };
+  return { gray, w, h, rgba: d, k: 1 / k };
 }

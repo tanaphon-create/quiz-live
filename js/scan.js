@@ -3,7 +3,7 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray } from './omr.js?v=20261206f';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206g';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
@@ -38,19 +38,23 @@ function count() { $('#scCount').textContent = `✅ ${Object.keys(results).lengt
 /* ───────── กล้อง ───────── */
 async function startCam() {
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    // ขอความละเอียดสูง (QR/วงคำตอบเล็ก) + โฟกัสอัตโนมัติต่อเนื่อง
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } }, audio: false })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }));
     const v = $('#scVideo'); v.srcObject = stream; await v.play();
     const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {};
+    if (caps.focusMode?.includes?.('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     if (caps.torch) { $('#scTorch').hidden = false; let on = false; $('#scTorch').onclick = () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }; }
     $('#scOff').hidden = true; loop();
   } catch (e) { console.warn(e); $('#scOff').hidden = false; }
 }
-function stopCam() { clearTimeout(loopT); stream?.getTracks().forEach((t) => t.stop()); stream = null; }
+function stopCam() { clearTimeout(loopT); stream?.getTracks().forEach((t) => t.stop()); stream = null; clearOverlay(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if (paper && !stream) startCam(); });
 function loop() {
   clearTimeout(loopT);
   loopT = setTimeout(async () => {
     const v = $('#scVideo');
+    if (v.videoWidth && !busy && Date.now() <= lockUntil) clearOverlay();
     if (v.videoWidth && !busy && Date.now() > lockUntil) { busy = true; try { analyse(v, v.videoWidth, v.videoHeight, false); } catch (e) { console.warn(e); } busy = false; }
     loop();
   }, 220);
@@ -60,30 +64,73 @@ $('#scFile').onchange = async (e) => {
   const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
   if (!img.naturalWidth) return toast('เปิดรูปไม่ได้');
   const r = analyse(img, img.naturalWidth, img.naturalHeight, true);
-  if (!r) toast('อ่านรูปนี้ไม่ได้ — ถ่ายให้เห็นสี่เหลี่ยมดำครบ 4 มุมและ QR ชัด ๆ', 4000);
+  if (!r) toast('อ่านรูปนี้ไม่ได้ — ถ่ายให้เห็นสี่เหลี่ยมดำครบ 4 มุม ชัด ๆ', 4000);
 };
 
-/* ───────── อ่าน 1 ภาพ ───────── */
+/* ───────── อ่าน 1 ภาพ ─────────
+   1) หาสี่เหลี่ยมดำ 4 มุมก่อน (เห็นชัดแม้ถือกล้องไกล) → 2) อ่าน QR จากภาพที่ยืดตรงแล้ว (ความละเอียดเต็ม)
+   สำรอง: หา QR ทั้งภาพแบบเดิม · ถ้าเจอกระดาษแต่อ่าน QR ไม่ได้หลายเฟรม → อ่านต่อด้วยแบบของชุดนี้ (มีคำเตือน) */
+let frameN = 0, qrMiss = 0;
 function analyse(src, sw, sh, still) {
-  const g = toGray(src, sw, sh, 1600);
-  const q = window.jsQR?.(new Uint8ClampedArray(g.rgba.buffer), g.w, g.h, { inversionAttempts: 'dontInvert' });
-  if (!q) { if (!cur) hint('ส่องกระดาษคำตอบให้เห็น <b>QR และสี่เหลี่ยมดำครบ 4 มุม</b>'); guide(''); return null; }
-  const m = /^GCP1:([^:]+):(\d+)$/.exec(q.data || '') || /^GCP([23]):([^:]+)$/.exec(q.data || '');
-  if (!m) { hint('QR นี้ไม่ใช่กระดาษคำตอบของ Ghost Class'); guide('bad'); return null; }
-  const ver = m[0].startsWith('GCP1') ? 1 : +m[1], pid = ver === 1 ? m[1] : m[2];
+  frameN++;
+  const g = toGray(src, sw, sh, still ? 1800 : 1440);
+  const f = findSheet(g.gray, g.w, g.h);
+  let qtxt = null, whole = null;
+  if (f.ok) qtxt = readQrAt(src, sw, sh, f.H, g.k);
+  const v3q = /^GCP3:/.test(qtxt || '') || (!qtxt && paper.sheetV === 3);
+  if (f.ok && v3q && !f.rule) f.ok = false, f.marks = 3;   // มุมที่เจออาจผิด (เช่น วงคำตอบที่ฝน) → ไม่อ่าน
+  if (f.ok && !qtxt && paper.sheetV !== 3) f.weak = true;
+  if (!qtxt && (still || !f.ok && frameN % 3 === 0)) {
+    whole = window.jsQR?.(new Uint8ClampedArray(g.rgba.buffer), g.w, g.h, { inversionAttempts: 'dontInvert' }) || null;
+    qtxt = whole?.data || null;
+  }
+  if (!still) overlay(f, g, sw, sh, !!qtxt);
+  if (!f.ok && !whole) {
+    if (!cur) hint(f.marks ? `เห็นสี่เหลี่ยมดำ ${f.marks}/4 มุม — ถอยกล้องให้เห็น <b>ครบทั้งแผ่น</b>` : 'ส่องกระดาษคำตอบให้เห็น <b>สี่เหลี่ยมดำครบ 4 มุม</b>');
+    guide(f.marks ? 'half' : ''); return null;
+  }
+  const m = qtxt && (/^GCP1:([^:]+):(\d+)$/.exec(qtxt) || /^GCP([23]):([^:]+)$/.exec(qtxt));
+  if (qtxt && !m) { hint('QR นี้ไม่ใช่กระดาษคำตอบของ Ghost Class'); guide('bad'); return null; }
+  let ver, pid, unverified = false;
+  if (m) { ver = m[0].startsWith('GCP1') ? 1 : +m[1]; pid = ver === 1 ? m[1] : m[2]; qrMiss = 0; }
+  else {
+    qrMiss++;
+    if (paper.sheetV !== 3 || !f.ok || (!still && qrMiss < 6)) { if (!cur) hint('✅ เจอกระดาษแล้ว — กำลังอ่าน QR… <b>ถือนิ่ง ๆ</b> หรือขยับเข้าใกล้อีกนิด'); guide('half'); return null; }
+    ver = paper.sheetV; pid = PID; unverified = true;
+  }
   if (pid !== PID) { hint('⚠️ กระดาษนี้เป็นของ <b>ชุดข้อสอบอื่น</b> — เปิดหน้าสแกนของชุดนั้นแทน'); guide('bad'); return null; }
-  const L = q.location, corners = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map((c) => [c.x, c.y]);
+  let arg = f;
+  if (!f.ok) { const L = whole.location; arg = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map((c) => [c.x, c.y]); }
   const v2 = ver > 1;   // แผ่นเดียวทั้งห้อง (2 = กากบาท, 3 = ฝนวงกลม)
-  const r = ver === 3 ? readSheet3(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : ver === 2 ? readSheet2(g.gray, g.w, g.h, corners, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, corners, paper.nch);
+  const r = ver === 3 ? readSheet3(g.gray, g.w, g.h, arg, paper.nch, idLenOf(paper)) : ver === 2 ? readSheet2(g.gray, g.w, g.h, arg, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, arg, paper.nch);
   if (!r.ok) { hint(`เห็นสี่เหลี่ยมดำ ${r.marks || 0}/4 มุม — ถอยกล้องออกให้เห็น <b>ครบทั้งแผ่น</b>`); guide('half'); return null; }
   guide('ok');
   const sid = v2 ? matchId(r.id) : m[2], sig = (sid || '?' + r.idRaw) + '|' + r.answers.join(',');
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
-  if (same < 2) { hint('อ่านแล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
+  if (same < 2) { hint('✅ อ่านได้แล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
-  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
   return r;
 }
+/* กรอบบนภาพกล้อง: เห็นว่าระบบจับอะไรได้แล้ว (เขียว = เจอทั้งแผ่น · ส้ม = เจอบางมุม) */
+function overlay(f, g, sw, sh, qrOk) {
+  const cv = $('#scOv'), cam = $('#scCam'); if (!cv || !cam) return;
+  const ew = cam.clientWidth, eh = cam.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  if (cv.width !== Math.round(ew * dpr) || cv.height !== Math.round(eh * dpr)) { cv.width = Math.round(ew * dpr); cv.height = Math.round(eh * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, ew, eh);
+  const s = Math.max(ew / sw, eh / sh), ox = (ew - sw * s) / 2, oy = (eh - sh * s) / 2, P = ([x, y]) => [ox + x * g.k * s, oy + y * g.k * s];
+  const poly = (pts, stroke, fill, lw = 3, dash = []) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...P(p)) : c.moveTo(...P(p)))); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.setLineDash(dash); c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); c.setLineDash([]); };
+  if (f.ok && !f.weak) {
+    const H = f.H, rect = (x, y, w2, h2) => [[x, y], [x + w2, y], [x + w2, y + h2], [x, y + h2]].map(([u, v]) => H(u, v));
+    poly(rect(0, 0, 210, 297), '#22C55E', 'rgba(34,197,94,.10)', 4);
+    for (const [x, y] of [[8, 8], [192, 8], [8, 279], [192, 279]]) poly(rect(x - 1.5, y - 1.5, 13, 13), '#22C55E', 'rgba(34,197,94,.35)', 3);
+    poly(rect(168, 20, 30, 30), qrOk ? '#22C55E' : '#F5A524', null, 3, qrOk ? [] : [6, 5]);
+  } else {
+    const big = (f.cands || []).filter((k) => k.area > (f.cands[0]?.area || 0) * 0.35).slice(0, 4);
+    for (const k of big) { const r = Math.sqrt(k.area) * 0.8; poly([[k.x - r, k.y - r], [k.x + r, k.y - r], [k.x + r, k.y + r], [k.x - r, k.y + r]], '#F5A524', 'rgba(245,165,36,.25)', 3); }
+  }
+}
+function clearOverlay() { const cv = $('#scOv'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
 // เลขที่ฝน → เลขในรายชื่อ (ยอมให้ต่างกันที่เลข 0 นำหน้า)
 function matchId(id) {
   if (!id) return '';
@@ -99,7 +146,7 @@ function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i]
 const keyed = () => paper.key.filter((k) => k >= 0).length;
 function showResult(sid, ans, still, v2) {
   const name = paper.roster?.[sid];
-  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null };
+  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null, unverified: !!v2?.unverified };
   sfx.pop(); if (navigator.vibrate) navigator.vibrate(50);
   drawResult();
   if (cur.unknown) { hint(v2 ? '⚠️ อ่านเลขประจำตัวที่ฝนไม่ได้/ไม่อยู่ในห้องนี้ — <b>เลือกชื่อนักเรียน</b> แล้วบันทึก' : '⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); lockUntil = Date.now() + 600000; return; }
@@ -116,6 +163,7 @@ function drawResult() {
       <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
       <div class="sr-score"><b>${c.score}</b><small>/ ${kn < paper.n ? kn + ' (มีเฉลย)' : paper.n} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
+    ${c.unverified ? '<div class="sr-nokey">⚠️ อ่าน QR ไม่ชัด — ระบบตรวจด้วยแบบของชุดนี้ ดูให้แน่ใจว่าเป็นกระดาษของชุด “' + esc(paper.title) + '”</div>' : ''}
     ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
     ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}${clsOf(s) ? ' (' + esc(clsOf(s)) + ')' : ''}</option>`).join('')}</select></label>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
