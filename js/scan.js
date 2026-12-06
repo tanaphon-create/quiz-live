@@ -3,7 +3,10 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray } from './omr.js?v=20261206e';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray } from './omr.js?v=20261206f';
+const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
+// นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
+const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
 
 const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
 let DB, me = '', paper = null, results = {}, stream = null, loopT = null, busy = false;
@@ -30,7 +33,7 @@ async function start() {
   DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) { cur.score = grade(cur.ans); drawResult(); } } });
   idle(); startCam();
 }
-function count() { $('#scCount').textContent = `✅ ${Object.keys(results).length}/${Object.keys(paper.roster || {}).length}`; }
+function count() { $('#scCount').textContent = `✅ ${Object.keys(results).length}/${activeIds().length}`; if (!cur) idle(); }
 
 /* ───────── กล้อง ───────── */
 async function startCam() {
@@ -78,7 +81,7 @@ function analyse(src, sw, sh, still) {
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
   if (same < 2) { hint('อ่านแล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
-  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
   return r;
 }
 // เลขที่ฝน → เลขในรายชื่อ (ยอมให้ต่างกันที่เลข 0 นำหน้า)
@@ -110,11 +113,11 @@ function drawResult() {
   if (!cur) return idle();
   const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / kn) * 100) : 0, prev = results[c.sid];
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
-      <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))} · ${esc(paper.className)}</small></div>
+      <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
       <div class="sr-score"><b>${c.score}</b><small>/ ${kn < paper.n ? kn + ' (มีเฉลย)' : paper.n} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
     ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
-    ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}</option>`).join('')}</select></label>` : ''}
+    ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}${clsOf(s) ? ' (' + esc(clsOf(s)) + ')' : ''}</option>`).join('')}</select></label>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
     <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → ค → ง → ว่าง)</p>
     <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
@@ -145,16 +148,16 @@ async function save() {
   } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต', 4000); }
 }
 function idle() {
-  const left = Object.keys(paper?.roster || {}).filter((s) => !results[s]).length;
+  const left = paper ? activeIds().filter((s) => !results[s]).length : 0;
   $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจคำตอบที่ฝนกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
 }
 
 /* ───────── รายชื่อ / เช็คชื่อ ───────── */
 $('#scCount').onclick = () => {
   if (!paper) return;
-  const list = Object.entries(paper.roster || {});
+  const list = activeIds().map((s) => [s, paper.roster[s]]).sort((a, b) => clsOf(a[0]).localeCompare(clsOf(b[0]), 'th', { numeric: true }) || a[0].localeCompare(b[0]));
   $('#rosterBody').innerHTML = `<div class="sc-dhead"><b>✅ เช็คชื่อ · ${esc(paper.className)}</b><button class="btn light sm" id="rsX">ปิด ✕</button></div>
     <p class="muted">ตรวจแล้ว ${Object.keys(results).length} จาก ${list.length} คน</p>
-    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? r.score + '/' + paper.n : ''}</em></li>`; }).join('')}</ul>`;
+    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? r.score + '/' + paper.n : ''}</em></li>`; }).join('')}</ul>`;
   $('#rosterDlg').showModal(); $('#rsX').onclick = () => $('#rosterDlg').close();
 };

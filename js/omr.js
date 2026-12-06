@@ -71,12 +71,12 @@ export function layout2(choicesPerQ, idLen = 5) {
   return { n, cols, rows, top, pitch, colW, left, box, qs, id, idLen: id.length };
 }
 /* ═════════ แบบที่ 3 (ใช้ตอนนี้): แผ่นเดียวกันทั้งห้อง · หัวกระดาษเต็ม · ฝนวงกลมคำตอบ (วงใหญ่ แบ่งเป็นชุดละ 10 ข้อ) ═════════ */
-export const ID3 = { top: 61, h: 55, pad: 6.5, pitchX: 6, boxY: 68.5, boxH: 6.5, rowY: 80, pitchY: 3.6, r: 1.5 };
+export const ID3 = { top: 61, h: 62, pad: 6.5, pitchX: 7.2, boxY: 67.5, boxH: 7.5, rowY: 80.5, pitchY: 4.4, r: 2.05 };
 export function layout3(choicesPerQ, idLen = 5) {
   const n = Math.min(MAXQ, choicesPerQ.length), il = Math.max(1, Math.min(10, idLen));
   const idX = 16, idW = ID3.pad * 2 + il * ID3.pitchX;
   const id = Array.from({ length: il }, (_, c) => ({ c, x: idX + ID3.pad + ID3.pitchX * (c + 0.5), d: Array.from({ length: 10 }, (_, d) => ({ d, y: ID3.rowY + ID3.pitchY * d })) }));
-  const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bw = 42.5, gap = 2.5, rowP = big ? 8.2 : 6.6, r = big ? 3 : 2.7, bubP = 8.2, top = 121;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
+  const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bw = 42.5, gap = 2.5, rowP = big ? 8.2 : 6.4, r = big ? 3 : 2.65, bubP = 8.2, top = 127;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
   const blockH = (rows) => 2.6 + rows * rowP + (rows > 5 ? 2.4 : 0) + 2;
   const left = 105 - (per * bw + (per - 1) * gap) / 2, blocks = [], qs = [];
   for (let b = 0; b < B; b++) {
@@ -95,9 +95,9 @@ const dot = (fill, extra = '') => `<svg viewBox="0 0 10 10" class="s3-eg"><circl
 export function sheetHtml3({ title, subject, className, term, year, minutes, indicators, code, nch, idLen }) {
   const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n));
   const marks = MARK.pos.map(([x, y]) => `<div style="position:absolute;left:${x}mm;top:${y}mm;width:${MARK.size}mm;height:${MARK.size}mm;background:#000"></div>`).join('');
-  const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 2.7}mm;top:${ID3.boxY}mm"></div>`
-    + c.d.map((d) => `<div class="s3-ib" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm"></div>`).join('')).join('');
-  const idLab = Array.from({ length: 10 }, (_, d) => `<div class="s3-dl" style="left:${L.idX + 1}mm;top:${ID3.rowY + ID3.pitchY * d - 1.8}mm">${d}</div><div class="s3-dl" style="left:${L.idX + L.idW - 5}mm;top:${ID3.rowY + ID3.pitchY * d - 1.8}mm">${d}</div>`).join('');
+  const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 3}mm;top:${ID3.boxY}mm"></div>`
+    + c.d.map((d) => `<div class="s3-ib" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm">${d.d}</div>`).join('')).join('');
+  const idLab = Array.from({ length: 10 }, (_, d) => `<div class="s3-dl" style="left:${L.idX + 1}mm;top:${ID3.rowY + ID3.pitchY * d - 2}mm">${d}</div><div class="s3-dl" style="left:${L.idX + L.idW - 5}mm;top:${ID3.rowY + ID3.pitchY * d - 2}mm">${d}</div>`).join('');
   const blocks = L.blocks.map((b) => `<div class="s3-blk" style="left:${b.x}mm;top:${b.y}mm;width:${b.w}mm;height:${b.h}mm"></div>${b.to - b.from >= 5 ? `<div class="s3-sep" style="left:${b.x + 2}mm;top:${b.y + 2.6 + 5 * L.rowP + 1.2}mm;width:${b.w - 4}mm"></div>` : ''}`).join('');
   const rows = L.qs.map((q) => `<div class="s3-qn" style="left:${q.x0 + 0.8}mm;top:${q.y - 2.5}mm">${q.q + 1}</div>`
     + q.box.map((b) => `<div class="s3-bb" style="left:${b.x - L.r}mm;top:${b.y - L.r}mm;width:${2 * L.r}mm;height:${2 * L.r}mm;line-height:${2 * L.r - 0.6}mm">${TH[b.k]}</div>`).join('')).join('');
@@ -107,7 +107,7 @@ export function sheetHtml3({ title, subject, className, term, year, minutes, ind
       <div class="s3-score"><b>สำหรับครู</b><span>คะแนนที่ได้</span><i style="width:13mm"></i><span>/ ${L.n}</span><span style="margin-left:2.5mm">ผู้ตรวจ</span><i style="width:26mm"></i></div></div>` : '';
   return `<section class="sheet">${marks}${qrSvg(code)}
     <div class="s3-hd"><small>กระดาษคำตอบ</small><h1>${esc(subject || title)}</h1>
-      <div class="s3-ex">${subject ? esc(title) + ' · ' : ''}${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}${className ? ' · ชั้น ' + esc(className) : ''}</div>
+      <div class="s3-ex">${subject ? esc(title) + ' · ' : ''}${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}</div>
       ${indicators ? `<div class="s3-ind"><b>ตัวชี้วัด</b> ${esc(indicators)}</div>` : ''}</div>
     <div class="s3-rule"></div>
     <div class="s3-info"><span>ชื่อ - สกุล</span><i style="flex:1"></i><span>ชั้น</span><i style="width:24mm"></i><span>เลขที่</span><i style="width:16mm"></i></div>
@@ -135,9 +135,9 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .s3-rule{position:absolute;left:16mm;top:50mm;width:178mm;border-top:0.4mm solid #000}
 .s3-info{position:absolute;left:16mm;top:52.5mm;width:178mm;display:flex;align-items:flex-end;gap:2mm;font-size:12pt;font-weight:700;white-space:nowrap}.s3-info i{border-bottom:0.3mm dotted #000;height:6mm}.s3-info span+i{margin-right:2mm}
 .s3-idbox{position:absolute;border:0.35mm solid #555;border-radius:2.5mm;text-align:center;padding-top:1mm;font-size:9.5pt;line-height:1.3}
-.s3-wb{position:absolute;width:5.4mm;height:6.5mm;border:0.3mm solid #555;border-radius:0.8mm}
-.s3-ib{position:absolute;width:3mm;height:3mm;border:0.25mm solid #8f8f8f;border-radius:50%}
-.s3-dl{position:absolute;width:4mm;font-size:7.5pt;line-height:3.6mm;color:#444;text-align:center}
+.s3-wb{position:absolute;width:6mm;height:7.5mm;border:0.3mm solid #555;border-radius:0.8mm}
+.s3-ib{position:absolute;width:4.1mm;height:4.1mm;border:0.28mm solid #777;border-radius:50%;text-align:center;font-size:7pt;line-height:3.6mm;color:#a8a8a8}
+.s3-dl{position:absolute;width:4mm;font-size:8.5pt;line-height:4mm;color:#333;font-weight:700;text-align:center}
 .s3-how{position:absolute;border:0.35mm solid #555;border-radius:2.5mm;padding:1.4mm 3mm;font-size:9.3pt;line-height:1.42}.s3-how>b{font-size:11pt}
 .s3-how ol{margin:0.4mm 0 0;padding-left:4.6mm}.s3-how li{margin:0}
 .s3-egs{position:absolute;left:3mm;right:3mm;bottom:1.6mm;display:flex;align-items:center;gap:2.4mm;font-size:9pt;white-space:nowrap}.s3-egs>span{display:flex;align-items:center;gap:0.8mm}.s3-egs>span:first-child{font-weight:700}.s3-egs .no{margin-left:2mm}
@@ -287,7 +287,8 @@ function inkReader(gray, w, h, H, meanAt) {
 function readId(ink, L, r) {
   const idFill = [], digits = [];
   for (const col of L.id) {
-    const f = col.d.map((d) => ink(col.x, d.y, r - 0.45, true)), ord = f.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
+    const f0 = col.d.map((d) => ink(col.x, d.y, r - 0.45, true)), b0 = Math.min(0.2, ...f0), f = f0.map((v) => Math.max(0, v - b0));
+    const ord = f.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
     idFill.push(f.map((v) => Math.round(v * 100) / 100));
     digits.push(ord[0][0] < 0.22 ? '' : ord[1][0] >= 0.22 && ord[1][0] > ord[0][0] * 0.55 ? '?' : String(ord[0][1]));
   }
@@ -327,7 +328,7 @@ export function readSheet3(gray, w, h, qr, nch, idLen) {
     let a = !on.length ? -1 : on.length === 1 || on[1][0] < on[0][0] * 0.6 ? on[0][1] : -2;
     if (a === -1) {   // ไม่มีวงที่ฝนชัด แต่มีวงเดียวที่มีรอยชัดกว่าวงอื่นมาก (เช่น กากบาทในวง) → นับให้
       const ord = adj.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
-      if (ord[0][0] >= 0.17 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];
+      if (ord[0][0] >= 0.13 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];
     }
     answers.push(a);
     fills.push(f.map((v) => Math.round(v * 100) / 100));
