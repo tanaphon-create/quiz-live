@@ -92,7 +92,7 @@
 .ex-leave.last { background: var(--ex-bad-s); color: var(--ex-bad); }
 .ex-timer { font: 700 1.3rem 'Fredoka', sans-serif; font-variant-numeric: tabular-nums; padding: 4px 12px; border-radius: 12px; background: var(--ex-info-s); color: var(--ex-info); }
 .ex-timer.low { background: var(--ex-bad); color: #fff; animation: exPulse 1s infinite; }
-.ex-paper { max-width: 780px; margin: 0 auto; padding: 14px 16px 50px; display: grid; gap: 14px; }
+.ex-paper { width: 100%; box-sizing: border-box; max-width: 780px; margin: 0 auto; padding: 14px 16px 50px; display: grid; gap: 14px; }
 .ex-prog { height: 8px; border-radius: 99px; background: rgba(255,255,255,.7); overflow: hidden; } .ex-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8B7DFF, #22C58B); transition: width .3s; }
 .ex-q { padding: 20px; }
 .ex-qn { font-weight: 700; color: var(--ex-info); font-size: .95rem; margin-bottom: 6px; }
@@ -503,3 +503,11 @@ body.ex-snap .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
 body.ex-snap .ex-shield-msg { display: grid; place-items: center; position: absolute; inset: 0; font-weight: 700; color: var(--ex-ink2); padding: 20px; text-align: center; }
 /* สั่งพิมพ์/บันทึกเป็น PDF ระหว่างสอบ = หน้าว่าง */
 @media print { .ex-student .ex-q, .ex-student #eGrid { display: none !important; } .ex-student::before { content: 'ห้ามพิมพ์หรือบันทึกข้อสอบ'; } }
+
+/* โจทย์/ตัวเลือกวาดเป็นภาพ (กัน AI อ่านตัวอักษรในหน้าเว็บ) */
+.ex-qt canvas.ex-tx, .ex-cv canvas.ex-tx { display: block; max-width: 100%; }
+.ex-cv { flex: 1; min-width: 0; align-self: center; }
+.ex-ai-note { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; user-select: none; }
+#aiOv { display: none; }
+body.ex-aiblock #aiOv { display: grid; }
+body.ex-aiblock .ex-q > :not(.ex-shield-msg) { visibility: hidden; }

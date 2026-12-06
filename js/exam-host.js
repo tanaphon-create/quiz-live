@@ -11,7 +11,7 @@ import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subj
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
-const seenLeaves = {}, seenStatus = {}, seenSnaps = {}, feed = [];
+const seenLeaves = {}, seenStatus = {}, seenSnaps = {}, seenAi = {}, seenExt = {}, feed = [];
 let autoAt = 0, autoHold = false, revealing = false, allowMap = {};
 const AUTO_MS = 15000;   // ส่งครบแล้ว → ประกาศคะแนนอัตโนมัติใน 15 วิ (ครูกด “รอก่อน” ได้)
 
@@ -259,7 +259,7 @@ function stop() { unsubs.forEach((u) => typeof u === 'function' && u()); unsubs 
 function openProctor(p) {
   stop();
   pin = p; key = exams[p]?.key || []; students = {}; ans = {}; results = {}; feed.length = 0; family = null; autoAt = 0; autoHold = false; revealing = false;
-  Object.keys(seenLeaves).forEach((k) => delete seenLeaves[k]); Object.keys(seenStatus).forEach((k) => delete seenStatus[k]); Object.keys(seenSnaps).forEach((k) => delete seenSnaps[k]);
+  Object.keys(seenLeaves).forEach((k) => delete seenLeaves[k]); Object.keys(seenStatus).forEach((k) => delete seenStatus[k]); Object.keys(seenSnaps).forEach((k) => delete seenSnaps[k]); Object.keys(seenAi).forEach((k) => delete seenAi[k]); Object.keys(seenExt).forEach((k) => delete seenExt[k]);
   sessionStorage.setItem('gc_exam_pin', p);
   const url = new URL('take.html', location.href); url.search = '?pin=' + p;
   $('#pUrl').textContent = url.host + url.pathname;
@@ -295,7 +295,7 @@ const deadlineOf = (s) => (s.startAt && baseOf(s) ? baseOf(s) + (meta?.duration 
 const syncLeft = () => (meta?.sync && meta?.startedAt ? meta.startedAt + (meta.duration || 0) * 60000 - DB.now() : null);
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const nameOf = (s) => `${esc(s.name || '-')} <small>(${esc(s.sid || '-')})</small>`;
-const KIND = { hidden: 'สลับแอป/แท็บ', blur: 'คลิกออกนอกหน้าต่าง/เปิดแอปทับ', focus: 'มีแอปเปิดทับหน้าจอ', fullscreen: 'ออกจากเต็มจอ', reload: 'รีเฟรช/ปิดหน้า', split: 'แบ่งจอ/เปิดหน้าต่างซ้อน', capture: 'กดปุ่มแคปหน้าจอ' };
+const KIND = { hidden: 'สลับแอป/แท็บ', blur: 'คลิกออกนอกหน้าต่าง/เปิดแอปทับ', focus: 'มีแอปเปิดทับหน้าจอ', fullscreen: 'ออกจากเต็มจอ', reload: 'รีเฟรช/ปิดหน้า', split: 'แบ่งจอ/เปิดหน้าต่างซ้อน', capture: 'กดปุ่มแคปหน้าจอ', aiext: 'พบส่วนเสริม AI ในเบราว์เซอร์' };
 // ข้อที่ถูกตัดสิทธิ์: เก็บสำเนาไว้ฝั่งครูด้วย (นักเรียนแก้ไม่ได้)
 const voidsOf = (u) => ({ ...(exams[pin]?.voids?.[u] || {}), ...(students[u]?.voids || {}) });
 const voidCount = (u) => Object.keys(voidsOf(u)).length;
@@ -325,6 +325,10 @@ function detect(first) {
     const sn = s.snaps || 0, sn0 = seenSnaps[u] ?? (first ? sn : 0);
     if (!first && sn > sn0 && s.status === 'doing') log(`📸 <b>${nameOf(s)}</b> กดปุ่มเสียง (อาจกำลังแคปหน้าจอ — ระบบซ่อนข้อสอบไว้ 2 วินาที) ครั้งที่ ${sn}`, 'warn');
     seenSnaps[u] = sn;
+    if (s.aiExt && !seenAi[u]) { if (!first) { log(`🤖 <b>${nameOf(s)}</b> มีส่วนเสริม AI ในเบราว์เซอร์ <small>(${esc(s.aiExt)})</small> — ระบบซ่อนข้อสอบไว้จนกว่าจะปิด`, 'bad'); sfx.urgent(); } }
+    seenAi[u] = !!s.aiExt;
+    if (s.extSeen && !seenExt[u] && !first) log(`🧩 <b>${nameOf(s)}</b> มีส่วนเสริมเบราว์เซอร์แทรกในหน้าข้อสอบ <small>(${esc(String(s.extSeen))})</small> — ควรตรวจดู`, 'warn');
+    seenExt[u] = !!s.extSeen;
     const st0 = seenStatus[u] ?? (first ? s.status : null);
     if (!first && st0 !== s.status) {
       if (s.status === 'locked') { log(`🔒 <b>${nameOf(s)}</b> ออกนอกจอเกินกำหนด — ถูกล็อก`, 'bad'); sfx.wrong(); flash(s); }

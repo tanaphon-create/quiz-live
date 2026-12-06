@@ -176,13 +176,61 @@ function renderQ() {
   $('#eQ').innerHTML = `<div class="ex-shield-msg" aria-hidden="true">🙈 ซ่อนข้อสอบไว้ — กลับมาที่หน้านี้เพื่อทำต่อ</div>
     ${vd ? '<div class="ex-void">🚫 ข้อนี้ถูกตัดสิทธิ์ — ออกนอกหน้าจอระหว่างเปิดข้อนี้ (ได้ 0 คะแนน)</div>' : ''}
     <div class="ex-qn">ข้อ ${cur + 1} / ${n}</div>
-    <h2 class="ex-qt">${esc(q.text)}</h2>${q.image ? `<img class="ex-img" src="${esc(q.image)}" alt="" draggable="false">` : ''}
+    <h2 class="ex-qt"><canvas class="ex-tx" data-tx="q" role="img" aria-label="โจทย์ (แสดงเป็นภาพ)"></canvas></h2>${q.image ? `<img class="ex-img" src="${esc(q.image)}" alt="" draggable="false">` : ''}
     <div class="ex-ch">${(me.corder?.[qi] || []).map((ci, k) => `<button type="button" class="ex-opt${pick === ci ? ' on' : ''}" data-ci="${ci}" aria-pressed="${pick === ci}"${vd ? ' disabled' : ''}>
-      <span class="lb">${LABEL[k]}</span><span>${esc(q.choices[ci])}</span></button>`).join('')}</div>`;
+      <span class="lb">${LABEL[k]}</span><span class="ex-cv"><canvas class="ex-tx" data-tx="${ci}" role="img" aria-label="ตัวเลือก ${LABEL[k]}"></canvas></span></button>`).join('')}</div>`;
+  paintQ(q);
   $('#prevBtn').disabled = cur === 0; $('#nextBtn').disabled = cur === n - 1;
   const done = Object.values(ans).filter((v) => v != null).length;
   $('#eProg').style.width = (done / n) * 100 + '%';
 }
+/* ── วาดโจทย์/ตัวเลือกเป็น "ภาพ" (canvas) ไม่ใช่ตัวอักษรในหน้าเว็บ ──
+   ส่วนเสริม AI ในเบราว์เซอร์ / ปุ่ม "ถามเกี่ยวกับหน้านี้" / แปลภาษา อ่านจากตัวอักษรในหน้าเว็บ → อ่านโจทย์ไม่ได้
+   (AI ที่ "มองภาพหน้าจอ" ต้องเปิดทับหน้าจอ → ระบบซ่อนข้อสอบ + นับออกนอกจออยู่แล้ว) */
+const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+const GSEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
+const pieces = (t) => (SEG ? [...SEG.segment(t)].map((x) => x.segment) : t.split(/(\s+)/));
+const graphemes = (t) => (GSEG ? [...GSEG.segment(t)].map((x) => x.segment) : [...t]);
+function wrapLines(ctx, text, max) {
+  const out = [];
+  for (const para of String(text ?? '').split('\n')) {
+    let line = '';
+    for (let w of pieces(para)) {
+      if (ctx.measureText(line + w).width <= max) { line += w; continue; }
+      if (line.trim()) { out.push(line.trimEnd()); line = ''; }
+      w = w.replace(/^\s+/, '');
+      while (ctx.measureText(w).width > max) {   // คำยาวเกินบรรทัด → ตัดทีละตัวอักษร
+        let cut = ''; for (const g of graphemes(w)) { if (ctx.measureText(cut + g).width > max) break; cut += g; }
+        if (!cut) break; out.push(cut); w = w.slice(cut.length);
+      }
+      line = w;
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+function drawText(cv, text) {
+  const box = cv.parentElement; if (!box) return;
+  const cs = getComputedStyle(box), W = Math.max(40, box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+  const fs = parseFloat(cs.fontSize) || 18, lh = (parseFloat(cs.lineHeight) || fs * 1.55), dpr = Math.min(3, devicePixelRatio || 1);
+  const ctx = cv.getContext('2d'), font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+  ctx.font = font;
+  const lines = wrapLines(ctx, text, W), H = Math.max(1, lines.length) * lh;
+  cv.width = Math.ceil(W * dpr); cv.height = Math.ceil(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = font; ctx.fillStyle = cs.color; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, 0, i * lh + lh / 2));
+  cv._w = box.clientWidth;
+}
+let paintedQ = null;
+function paintQ(q) {
+  paintedQ = q;
+  $$('#eQ canvas.ex-tx').forEach((cv) => drawText(cv, cv.dataset.tx === 'q' ? q.text : q.choices[+cv.dataset.tx]));
+}
+document.fonts?.ready?.then(() => paintedQ && paintQ(paintedQ));
+document.fonts?.addEventListener?.('loadingdone', () => paintedQ && paintQ(paintedQ));
+let repaintH = null;
+addEventListener('resize', () => { clearTimeout(repaintH); repaintH = setTimeout(() => { if (paintedQ && $$('#eQ canvas.ex-tx').some((cv) => cv.parentElement && cv._w !== cv.parentElement.clientWidth)) paintQ(paintedQ); }, 150); });
+
 function renderGrid() {
   if (!me) return;
   $('#eGrid').innerHTML = `<small>ข้อที่ตอบแล้วเป็นสีเขียว · แตะเลขข้อเพื่อไปยังข้อนั้น</small><div class="ex-nums">${paper.map((_, k) =>
@@ -371,6 +419,38 @@ window.addEventListener('popstate', () => { if (armed) { history.pushState({ ex:
 window.addEventListener('beforeunload', (e) => { if (armed && me?.status === 'doing') { e.preventDefault(); e.returnValue = ''; } });
 // กันคัดลอก/คลิกขวา/พิมพ์ระหว่างสอบ
 ['copy', 'cut', 'paste', 'contextmenu', 'selectstart', 'dragstart'].forEach((t) => document.addEventListener(t, (e) => { if (armed) e.preventDefault(); }));
+/* ── ส่วนเสริม AI ที่ฝังตัวในหน้าเว็บ (เช่น Monica, Sider, MaxAI, Merlin, HARPA, ChatGPT/Gemini/Copilot sidebar) ──
+   ส่วนเสริมพวกนี้แทรกกล่อง/แถบข้างเข้ามาในหน้า → เจอเมื่อไร ซ่อนข้อสอบ แจ้งครู จนกว่าจะปิดส่วนเสริมแล้วรีเฟรช */
+const AI_RX = /monica|sider|maxai|merlin|harpa|chatgpt|openai|gpt|copilot|gemini|claude|perplexity|bard|glasp|wiseone|aitopia|chatsonic|quillbot|youai|you-chat|kimi|deepseek|doubao|ai-?(assistant|helper|sidebar|chat)/i;
+const isOurs = (n) => n.id === 'toast' || n.classList?.contains('confetti') || ['SCRIPT', 'STYLE', 'LINK', 'DIALOG'].includes(n.nodeName);
+function sniff(n) {
+  if (n.nodeType !== 1 || isOurs(n)) return null;
+  const tag = n.nodeName.toLowerCase(), src = n.getAttribute?.('src') || '';
+  const sig = `${tag} ${n.id || ''} ${typeof n.className === 'string' ? n.className : ''} ${src}`;
+  if (AI_RX.test(sig)) return 'ai';
+  if (/^(chrome|moz|safari-web|ms-browser)-extension:/i.test(src)) return 'ext';
+  if (tag.includes('-') || n.shadowRoot) return 'ext';
+  return null;
+}
+let aiHit = false;
+function scanInjected(nodes) {
+  for (const n of nodes) {
+    const k = sniff(n); if (!k) continue;
+    if (k === 'ai' && !aiHit) {
+      aiHit = true; document.body.classList.add('ex-aiblock');
+      if (armed && me?.status === 'doing') violation('aiext');
+      if (me && R) DB.update(`${R}/students/${uid}`, { aiExt: String(n.nodeName + ' ' + (n.id || '')).toLowerCase().slice(0, 60) }).catch(() => {});
+    } else if (k === 'ext' && me && R && !me.extSeen) {
+      me = { ...me, extSeen: true };
+      DB.update(`${R}/students/${uid}`, { extSeen: String(n.nodeName).toLowerCase().slice(0, 40) }).catch(() => {});
+    }
+  }
+}
+new MutationObserver((ms) => { for (const m of ms) scanInjected(m.addedNodes); }).observe(document.documentElement, { childList: true });
+new MutationObserver((ms) => { for (const m of ms) scanInjected(m.addedNodes); }).observe(document.body, { childList: true });
+const scanAll = () => scanInjected([...document.documentElement.children, ...document.body.children]);
+setTimeout(scanAll, 1500); setInterval(() => { if (me) scanAll(); }, 5000);
+
 /* ── กันแคปหน้าจอ (หน้าเว็บสั่งห้ามแคปไม่ได้ จึงทำเท่าที่ทำได้) ──
    • Android แคปด้วย ปุ่มเปิดปิด+ลดเสียง → เห็นปุ่มเสียงเมื่อไร ซ่อนข้อสอบทันที 2 วิ (ภาพที่แคปได้เป็นจอว่าง) + แจ้งครู ไม่หักสิทธิ์
    • คอมพิวเตอร์: PrintScreen / ⌘⇧3-4-5 / Win+Shift+S = นับเป็นออกนอกจอ
