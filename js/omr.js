@@ -93,7 +93,9 @@ export function layout3(choicesPerQ, idLen = 5) {
 }
 const termTxt = (t) => (t === '3' ? 'ภาคเรียนฤดูร้อน' : `ภาคเรียนที่ ${t || '......'}`);
 const dot = (fill, extra = '') => `<svg viewBox="0 0 10 10" class="s3-eg"><circle cx="5" cy="5" r="4.2" fill="${fill}" stroke="#555" stroke-width=".6"/>${extra}</svg>`;
-export function sheetHtml3({ title, subject, subjCode, className, term, year, minutes, indicators, code, nch, idLen, pts = 1 }) {
+// โลโก้ที่ใช้ได้: data URL รูปภาพเท่านั้น (ครูอัปโหลดเอง ย่อขนาดแล้ว)
+const logoOk = (u) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u || ''));
+export function sheetHtml3({ title, subject, subjCode, className, term, year, minutes, indicators, code, nch, idLen, pts = 1, school = '', logo = '' }) {
   const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n)), full = L.n * pts, num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   const marks = MARK.pos.map(([x, y]) => `<div style="position:absolute;left:${x}mm;top:${y}mm;width:${MARK.size}mm;height:${MARK.size}mm;background:#000"></div>`).join('');
   const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 3}mm;top:${ID3.boxY}mm"></div>`
@@ -107,7 +109,8 @@ export function sheetHtml3({ title, subject, subjCode, className, term, year, mi
       <div><span>ลงชื่อนักเรียน</span><i style="width:42mm"></i></div>
       <div class="s3-score"><b>สำหรับครู</b><span>คะแนนที่ได้</span><i style="width:13mm"></i><span>/ ${num(full)}</span><span style="margin-left:2.5mm">ผู้ตรวจ</span><i style="width:26mm"></i></div></div>` : '';
   return `<section class="sheet">${marks}${qrSvg(code)}
-    <div class="s3-hd"><small>กระดาษคำตอบ</small><h1><span>รายวิชา</span> ${subject ? esc(subject) : '<u style="width:60mm"></u>'} <span class="s3-code"><span>รหัส</span> ${subjCode ? esc(subjCode) : '<u style="width:24mm"></u>'}</span></h1>
+    ${logoOk(logo) ? `<img class="s3-logo" src="${logo}" alt="">` : ''}
+    <div class="s3-hd${logoOk(logo) ? ' lg' : ''}">${String(school || '').trim() ? `<div class="s3-sch"><b>${esc(String(school).trim())}</b><span>กระดาษคำตอบ</span></div>` : '<small>กระดาษคำตอบ</small>'}<h1><span>รายวิชา</span> ${subject ? esc(subject) : '<u style="width:60mm"></u>'} <span class="s3-code"><span>รหัส</span> ${subjCode ? esc(subjCode) : '<u style="width:24mm"></u>'}</span></h1>
       <div class="s3-ex">${esc(title)} · ${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}</div>
       ${indicators ? `<div class="s3-ind"><b>ตัวชี้วัด</b> ${esc(indicators)}</div>` : ''}</div>
     <div class="s3-rule"></div>
@@ -131,6 +134,8 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .qn{position:absolute;width:12mm;font-size:11pt;font-weight:700;text-align:left}
 .bb{position:absolute;border:0.3mm solid #9a9a9a;border-radius:50%}
 .s3-hd{position:absolute;left:22mm;top:9.5mm;width:144mm;line-height:1.35}.s3-hd small{display:block;font-size:9pt;letter-spacing:.06em;color:#555}
+.s3-hd.lg{left:41mm;width:125mm}.s3-logo{position:absolute;left:21.5mm;top:10mm;width:16.5mm;height:16.5mm;object-fit:contain}
+.s3-sch{display:flex;align-items:center;gap:2.2mm;font-size:11pt;line-height:1.3;white-space:nowrap;overflow:hidden}.s3-sch b{overflow:hidden;text-overflow:ellipsis}.s3-sch span{flex:none;font-size:8.5pt;letter-spacing:.04em;color:#444;border:0.25mm solid #777;border-radius:1mm;padding:0 1.4mm;line-height:1.45}
 .s3-hd h1{margin:0.4mm 0 0.6mm;font-size:16pt;line-height:1.3}.s3-hd h1>span:first-child,.s3-code>span{font-size:11.5pt;font-weight:400;color:#333}.s3-code{margin-left:4mm;white-space:nowrap}.s3-hd h1 u{display:inline-block;border-bottom:0.3mm dotted #000;height:5mm;vertical-align:-1mm}.s3-ex{font-size:11.5pt}
 .s3-ind{margin-top:1mm;font-size:9.5pt;line-height:1.45;max-height:13.5mm;overflow:hidden;color:#222}.s3-ind b{display:inline-block;margin-right:1.5mm;padding:0 1.6mm;border:0.25mm solid #555;border-radius:1mm;font-size:8.5pt}
 .s3-rule{position:absolute;left:16mm;top:49.6mm;width:178mm;border-top:0.9mm solid #000}

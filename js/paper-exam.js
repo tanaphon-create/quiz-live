@@ -1,9 +1,10 @@
 // ข้อสอบกระดาษ (จอครู): เลือกชุดข้อสอบ + ห้อง → พิมพ์ข้อสอบ/กระดาษคำตอบ (แผ่นเดียวกันทั้งห้อง: นักเรียนฝนเลขประจำตัว + กากบาทคำตอบ) → สแกนตรวจด้วยกล้อง → ผล/บันทึกลงสมุดคะแนน
 // เก็บที่ quiz/banks/{uid}/papers/{pid} (เฉพาะครู) · ผลสแกนอยู่ใน papers/{pid}/results/{sid}
 import { $, esc, toast } from './ui.js';
-import { TH, MAXQ, sheetHtml3, idLenOf, SHEET_CSS } from './omr.js?v=20261206h';
+import { TH, MAXQ, sheetHtml3, idLenOf, SHEET_CSS } from './omr.js?v=20261213b';
 
 const CATS = { quiz: 'สอบย่อย', mid: 'สอบกลางภาค', final: 'สอบปลายภาค', work: 'งาน/การบ้าน', ex: 'แบบฝึกหัด', att: 'จิตพิสัย' };
+let brand = { school: '', logo: '' };   // หัวกระดาษคำตอบ: ชื่อโรงเรียน + โลโก้ (quiz/banks/{uid}/settings/sheetBrand)
 let X = null, papers = {}, classes = null, view = { open: '' }, mode = 'sheet', draft = { n: 20, nc: 4, key: Array(20).fill(-1) }, keyEdit = null;
 // เฉลยแบบพิมพ์เร็ว: ก ข ค ง / a b c d / 1 2 3 4 · ขีด/? = ยังไม่ใส่
 const parseKey = (txt, n, nch) => { const out = []; for (const ch of String(txt).replace(/[\s,.|/]/g, '')) { const k = 'กขคงจ'.indexOf(ch) >= 0 ? 'กขคงจ'.indexOf(ch) : 'abcde'.indexOf(ch.toLowerCase()) >= 0 ? 'abcde'.indexOf(ch.toLowerCase()) : '12345'.indexOf(ch) >= 0 ? '12345'.indexOf(ch) : ch === '-' || ch === '?' ? -1 : null; if (k !== null) out.push(k); } return Array.from({ length: n }, (_, i) => (out[i] != null && out[i] < (nch[i] || 4) ? out[i] : -1)); };
@@ -79,7 +80,7 @@ const usableQ = (q) => q && String(q.text || '').trim() && (q.choices || []).fil
 export function initPaper(ctx) { X = ctx; X.box.addEventListener('click', onClick); X.box.addEventListener('change', onChange); }
 export async function renderPaper(reload = true) {
   if (!X) return;
-  if (reload) papers = (await X.DB.get(`quiz/banks/${X.me()}/papers`)) || {};
+  if (reload) { const [ps, br] = await Promise.all([X.DB.get(`quiz/banks/${X.me()}/papers`), X.DB.get(`quiz/banks/${X.me()}/settings/sheetBrand`).catch(() => null)]); papers = ps || {}; brand = { school: br?.school || '', logo: br?.logo || '' }; }
   if (!classes) X.bookApi({ action: 'classes' }).then((j) => { classes = j.classes || []; draw(); }).catch(() => { classes = []; draw(); });
   draw();
 }
@@ -87,7 +88,8 @@ function draw() {
   const sets = Object.values(X.sets()).filter((s) => (s.questions || []).some(usableQ));
   const subs = [...new Set(sets.map(subjOf))].sort((a, b) => a.localeCompare(b, 'th'));
   const list = Object.entries(papers).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-  X.box.innerHTML = `<div class="bk-head"><div><h2>🖨 ข้อสอบกระดาษ · สแกนตรวจด้วยกล้อง</h2><p class="muted">พิมพ์กระดาษคำตอบ <b>แบบเดียวกันทั้งห้อง</b> (พิมพ์ 1 แผ่นไปถ่ายเอกสารได้) → นักเรียนเขียน+ฝนเลขประจำตัวเอง แล้ว<b>ฝนวงกลม</b>คำตอบ → ครูสแกนด้วยมือถือ ตรวจและบันทึกคะแนนทันที</p></div></div>
+  X.box.innerHTML = `<div class="bk-head"><div><h2>🖨 ข้อสอบกระดาษ · สแกนตรวจด้วยกล้อง</h2><p class="muted">พิมพ์กระดาษคำตอบ <b>แบบเดียวกันทั้งห้อง</b> (พิมพ์ 1 แผ่นไปถ่ายเอกสารได้) → นักเรียนเขียน+ฝนเลขประจำตัวเอง แล้ว<b>ฝนวงกลม</b>คำตอบ → ครูสแกนด้วยมือถือ ตรวจและบันทึกคะแนนทันที</p></div>
+      <button type="button" class="pp-brand-btn" data-ppbrand title="ตั้งค่าชื่อโรงเรียนและโลโก้บนหัวกระดาษคำตอบ">${/^data:image\//.test(brand.logo) ? `<img src="${brand.logo}" alt="">` : '<i>🏫</i>'}<span><b>หัวกระดาษคำตอบ</b><small>${brand.school ? esc(brand.school) : 'ใส่ชื่อโรงเรียน + โลโก้'}</small></span><em>ตั้งค่า</em></button></div>
     <form class="pp-new" id="ppNew">
       <h3>＋ สร้างชุดข้อสอบกระดาษ</h3>
       <div class="seg pp-mode" role="group" aria-label="แบบการสร้าง">
@@ -227,6 +229,7 @@ function readDraft() { saved = { head: $('#ppTitle') ? readHead() : saved.head, 
 async function onClick(e) {
   const ca = e.target.closest('[data-clsall]');
   if (ca) { const box = document.getElementById(ca.dataset.clsall + 'Cls'), all = box.querySelectorAll('[data-cls]'), on = [...all].every((i) => i.checked); all.forEach((i) => { i.checked = !on; }); pickCount(box); return; }
+  if (e.target.closest('[data-ppbrand]')) return openBrandDlg();
   const md = e.target.closest('[data-ppmode]'); if (md) { readDraft(); mode = md.dataset.ppmode; draw(); return; }
   const kq = e.target.closest('[data-kq]');
   if (kq) {
@@ -280,7 +283,7 @@ function printSheets(pid, p) {
   if (!window.QRCode) return toast('กำลังโหลดตัวสร้าง QR — ลองอีกครั้งใน 2–3 วินาที');
   // แผ่นเดียวกันทั้งห้อง (QR บอกแค่ชุดข้อสอบ) · จอแสดง 1 แผ่น — เลือกพิมพ์ 1 แผ่น (ไปถ่ายเอกสาร) หรือทั้งห้อง
   const n = Math.max(1, Object.keys(p.roster || {}).length);
-  const one = sheetHtml3({ title: p.title, subject: p.subject || '', subjCode: p.subjCode || '', pts: ptsOf(p), className: p.className, term: p.term || '', year: p.year || '', minutes: p.minutes || 0, indicators: p.indicators || '', code: `GCP3:${pid}`, nch: p.nch, idLen: idLenOf(p) });
+  const one = sheetHtml3({ title: p.title, subject: p.subject || '', subjCode: p.subjCode || '', pts: ptsOf(p), className: p.className, term: p.term || '', year: p.year || '', minutes: p.minutes || 0, indicators: p.indicators || '', code: `GCP3:${pid}`, nch: p.nch, idLen: idLenOf(p), school: brand.school, logo: brand.logo });
   const body = one + one.replace('<section class="sheet">', '<section class="sheet extra">').repeat(n - 1);
   printWin(`กระดาษคำตอบ ${p.title} · ${p.className}`, body,
     `<span style="font-weight:400;font-size:13px">ทุกแผ่นเหมือนกัน</span><button onclick="document.body.classList.add('copies');print()">🖨 พิมพ์ 1 แผ่น (ไปถ่ายเอกสาร)</button><button onclick="document.body.classList.remove('copies');print();document.body.classList.add('copies')">🖨 พิมพ์ทั้งห้อง ${n} แผ่น</button>`, 'copies');
@@ -309,3 +312,56 @@ async function saveBook(pid, p) {
   toast(`${done.length ? `💾 บันทึกช่อง “${name.trim() || 'สอบ ' + p.title}” แล้ว: ${done.join(' · ')}` : ''}${missing.length ? ` · ไม่พบเลข ${missing.join(', ')}` : ''}${fail.length ? ` · ⚠️ ไม่สำเร็จ: ${fail.join(', ')} (กดบันทึกอีกครั้ง)` : ''}`, 6000);
 }
 export { CATS };
+
+/* ───────── หัวกระดาษคำตอบ: ชื่อโรงเรียน + โลโก้ (ใช้กับกระดาษคำตอบทุกชุด) ───────── */
+// ย่อโลโก้ให้ด้านยาวไม่เกิน 320 px (พิมพ์ 16.5 มม. ≈ 490 dpi) · PNG เก็บพื้นใส · ถ้าไฟล์ใหญ่เกิน → JPEG พื้นขาว
+async function shrinkLogo(file) {
+  const img = new Image(); img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { throw new Error('เปิดรูปนี้ไม่ได้ — ใช้ไฟล์ PNG หรือ JPG'); } finally { setTimeout(() => URL.revokeObjectURL(img.src), 1000); }
+  const k = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
+  g.drawImage(img, 0, 0, w, h);
+  let url = cv.toDataURL('image/png');
+  if (url.length > 150000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); url = cv.toDataURL('image/jpeg', 0.9); }
+  if (url.length > 300000) throw new Error('รูปใหญ่เกินไป — ลองใช้รูปที่เล็กลง');
+  return url;
+}
+function openBrandDlg() {
+  let dlg = document.getElementById('ppBrandDlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'ppBrandDlg'; dlg.className = 'ex-dlg wide pp-bdlg'; document.body.append(dlg); }
+  const tmp = { ...brand };
+  dlg.innerHTML = `<h3>🏫 หัวกระดาษคำตอบ</h3>
+    <p class="muted">ชื่อโรงเรียนและโลโก้จะแสดงบนหัวกระดาษคำตอบ<b>ทุกชุด</b> (ไม่กระทบการสแกน — กระดาษที่พิมพ์ไปแล้วยังสแกนได้)</p>
+    <div class="pp-bgrid">
+      <div class="pp-blogo"><div class="pp-bimg" id="ppBImg"></div>
+        <label class="btn light sm">📁 อัปโหลดโลโก้<input type="file" accept="image/png,image/jpeg,image/webp" id="ppBFile" hidden></label>
+        <button type="button" class="btn light sm" id="ppBDel">ลบโลโก้</button>
+        <small class="muted">PNG พื้นใสจะสวยที่สุด · พิมพ์ขาวดำได้</small></div>
+      <div class="pp-bform"><label class="field"><span>ชื่อโรงเรียน</span><input class="input" id="ppBName" maxlength="70" placeholder="เช่น โรงเรียนวังจันทร์วิทยา" value="${esc(tmp.school)}"></label>
+        <p class="hint">ตัวอย่างหัวกระดาษ</p><div class="pp-bprev" id="ppBPrev"></div></div>
+    </div>
+    <div class="row end"><button type="button" class="btn light" id="ppBX">ยกเลิก</button><button type="button" class="btn gold" id="ppBOk">💾 บันทึก</button></div>`;
+  const prev = () => {
+    const school = dlg.querySelector('#ppBName').value.trim();
+    dlg.querySelector('#ppBImg').innerHTML = tmp.logo ? `<img src="${tmp.logo}" alt="โลโก้">` : '<span>ยังไม่มีโลโก้</span>';
+    dlg.querySelector('#ppBDel').hidden = !tmp.logo;
+    const html = sheetHtml3({ title: 'สอบกลางภาค', subject: 'ประวัติศาสตร์สากล', subjCode: 'ส32104', className: '', term: '2', year: '2569', minutes: 0, indicators: '', code: 'GCP3:preview', nch: Array(20).fill(4), idLen: 5, school, logo: tmp.logo });
+    const fr = dlg.querySelector('#ppBPrev'); let f = fr.querySelector('iframe');
+    if (!f) { f = document.createElement('iframe'); f.title = 'ตัวอย่างหัวกระดาษคำตอบ'; fr.append(f); }
+    fr.style.setProperty('--k', (fr.clientWidth || 600) / 794);
+    f.srcdoc = `<!doctype html><html lang="th"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet"><style>${SHEET_CSS}html,body{background:#fff;overflow:hidden}.sheet{margin:0!important;box-shadow:none!important}</style></head><body>${html}</body></html>`;
+  };
+  dlg.querySelector('#ppBName').oninput = () => { clearTimeout(dlg._t); dlg._t = setTimeout(prev, 250); };
+  dlg.querySelector('#ppBFile').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { tmp.logo = await shrinkLogo(f); prev(); } catch (err) { toast(err.message, 4000); }
+  };
+  dlg.querySelector('#ppBDel').onclick = () => { tmp.logo = ''; prev(); };
+  dlg.querySelector('#ppBX').onclick = () => dlg.close();
+  dlg.querySelector('#ppBOk').onclick = async () => {
+    const rec = { school: dlg.querySelector('#ppBName').value.trim().slice(0, 70), logo: tmp.logo || '' };
+    try { await X.DB.set(`quiz/banks/${X.me()}/settings/sheetBrand`, rec.school || rec.logo ? rec : null); brand = rec; dlg.close(); draw(); toast('บันทึกหัวกระดาษแล้ว — ใช้กับกระดาษคำตอบทุกชุด'); }
+    catch (err) { console.error(err); toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); }
+  };
+  dlg.showModal(); prev();
+}

@@ -518,3 +518,20 @@ body.ex-aiblock .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
 .pp-chip input:focus-visible + span { outline: 2px solid #4F46E5; outline-offset: 2px; }
 .pp-cls .pp-chip input:checked + span { background: #4F46E5 !important; border-color: #4F46E5 !important; color: #fff !important; }
 .pp-cls .pp-chip input:checked + span::before { content: '✓ '; }
+
+/* หัวกระดาษคำตอบ: ชื่อโรงเรียน + โลโก้ */
+.pp-brand-btn { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1.5px solid #E4DEFF; border-radius: 16px; background: #fff; font: inherit; color: inherit; cursor: pointer; text-align: left; max-width: 340px; }
+.pp-brand-btn:hover { border-color: #A99CF0; background: #FAF8FF; }
+.pp-brand-btn img, .pp-brand-btn i { width: 40px; height: 40px; flex: none; object-fit: contain; display: grid; place-items: center; font-style: normal; font-size: 1.5rem; border-radius: 10px; background: #F5F3FF; }
+.pp-brand-btn span { display: grid; min-width: 0; } .pp-brand-btn b { font-size: .92rem; } .pp-brand-btn small { color: #6B6291; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-brand-btn em { font-style: normal; font-weight: 700; font-size: .85rem; color: #5B45D6; margin-left: auto; padding-left: 6px; }
+.pp-bdlg { width: min(760px, calc(100vw - 24px)); }
+.pp-bgrid { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: start; margin-bottom: 14px; }
+.pp-blogo { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.pp-blogo .btn { width: 100%; } .pp-blogo .btn[hidden] { display: none; }
+.pp-bimg { width: 150px; height: 150px; display: grid; place-items: center; border: 2px dashed #D6CFF5; border-radius: 18px; background: repeating-conic-gradient(#F4F2FB 0 25%, #fff 0 50%) 0 0 / 16px 16px; overflow: hidden; }
+.pp-bimg img { max-width: 86%; max-height: 86%; object-fit: contain; } .pp-bimg span { color: #8A84A8; font-size: .85rem; }
+.pp-bform .hint { margin: 10px 0 4px; }
+.pp-bprev { position: relative; width: 100%; aspect-ratio: 210 / 62; overflow: hidden; border: 1px solid #DDD7F2; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(40,30,90,.08); }
+.pp-bprev iframe { position: absolute; left: 0; top: 0; width: 794px; height: 236px; border: 0; transform-origin: 0 0; transform: scale(var(--k, .75)); pointer-events: none; }
+@media (max-width: 600px) { .pp-bgrid { grid-template-columns: 1fr; } }
