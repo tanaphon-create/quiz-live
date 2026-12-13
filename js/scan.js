@@ -4,8 +4,10 @@ import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
 import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206h';
+import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261213a';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
+const doneN = () => Object.keys(results).filter((s) => paper?.roster?.[s]).length;   // ไม่นับเลขที่ครูพิมพ์เองนอกรายชื่อ
 const activeIds = () => { const all = Object.keys(paper?.roster || {}); if (!paper?.rosterCls || paper.clsSel) return all; const act = new Set(Object.keys(results).map((s) => paper.rosterCls[s])); return act.size ? all.filter((s) => act.has(paper.rosterCls[s])) : all; };
 
 const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
@@ -31,9 +33,9 @@ async function start() {
   $('#scTitle').textContent = paper.title; $('#scSub').textContent = `${paper.className} · ${paper.n} ข้อ${PTS() === 0.5 ? ' · หาร 2' : ''}`;
   DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = v || {}; count(); });
   DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) { cur.score = grade(cur.ans); drawResult(); } } });
-  idle(); startCam();
+  loadDrive(); idle(); startCam();
 }
-function count() { $('#scCount').textContent = `✅ ${Object.keys(results).length}/${activeIds().length}`; if (!cur) idle(); }
+function count() { $('#scCount').textContent = `✅ ${doneN()}/${activeIds().length}`; if (!cur) idle(); }
 
 /* ───────── กล้อง ───────── */
 async function startCam() {
@@ -109,7 +111,8 @@ function analyse(src, sw, sh, still) {
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
   if (same < 2) { hint('✅ อ่านได้แล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
-  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null);
+  let warp = null; try { warp = warpSheet(src, sw, sh, r.H, g.k); } catch (e) { console.warn(e); }   // ภาพกระดาษที่ยืดตรงแล้ว (ไว้วาดผลตรวจ)
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null, { warp, ver });
   return r;
 }
 /* กรอบบนภาพกล้อง: เห็นว่าระบบจับอะไรได้แล้ว (เขียว = เจอทั้งแผ่น · ส้ม = เจอบางมุม) */
@@ -145,12 +148,12 @@ function guide(s) { $('#scGuide').className = 'sc-guide ' + s; }
 const PTS = () => (+paper.pts === 0.5 ? 0.5 : 1), fmtS = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i] === k ? 1 : 0), 0) * PTS(); }
 const keyed = () => paper.key.filter((k) => k >= 0).length;
-function showResult(sid, ans, still, v2) {
+function showResult(sid, ans, still, v2, img) {
   const name = paper.roster?.[sid];
-  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null, unverified: !!v2?.unverified };
+  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null, unverified: !!v2?.unverified, warp: img?.warp || null, ver: img?.ver || 3, drive: '' };
   sfx.pop(); if (navigator.vibrate) navigator.vibrate(50);
   drawResult();
-  if (cur.unknown) { hint(v2 ? '⚠️ อ่านเลขประจำตัวที่ฝนไม่ได้/ไม่อยู่ในห้องนี้ — <b>เลือกชื่อนักเรียน</b> แล้วบันทึก' : '⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); lockUntil = Date.now() + 600000; return; }
+  if (cur.unknown) { hint(v2 ? '⚠️ อ่านเลขประจำตัวที่ฝนไม่ได้/ไม่อยู่ในห้องนี้ — <b>เลือกชื่อ หรือพิมพ์เลขประจำตัว</b> แล้วบันทึก' : '⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); lockUntil = Date.now() + 600000; return; }
   const prev = results[sid];
   if ($('#scAuto').checked && (!prev || confirmReplace(prev))) save();
   else hint(prev ? 'แผ่นนี้เคยตรวจแล้ว — กด “บันทึกทับ” ถ้าต้องการแก้' : 'ตรวจแล้ว — กด “บันทึก”');
@@ -160,31 +163,50 @@ const confirmReplace = (prev) => prev && prev.ans && prev.ans.join(',') === cur.
 function drawResult() {
   if (!cur) return idle();
   const c = cur, kn = keyed(), pct = kn ? Math.round((c.score / (kn * PTS())) * 100) : 0, prev = results[c.sid];
+  const who = c.name || (c.offRoster ? 'นอกรายชื่อห้องนี้ (พิมพ์เลขเอง)' : c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้');
+  const canId = !!c.raw || c.unknown;
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
-      <div class="sr-who"><b>${esc(c.name || (c.raw ? 'ยังไม่รู้ว่าเป็นใคร' : 'ไม่พบชื่อในห้องนี้'))}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
+      <div class="sr-who"><b>${esc(who)}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
       <div class="sr-score"><b>${fmtS(c.score)}</b><small>/ ${kn < paper.n ? fmtS(kn * PTS()) + ' (มีเฉลย)' : fmtS(paper.n * PTS())} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
     ${c.unverified ? '<div class="sr-nokey">⚠️ อ่าน QR ไม่ชัด — ระบบตรวจด้วยแบบของชุดนี้ ดูให้แน่ใจว่าเป็นกระดาษของชุด “' + esc(paper.title) + '”</div>' : ''}
     ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
     ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}${clsOf(s) ? ' (' + esc(clsOf(s)) + ')' : ''}</option>`).join('')}</select></label>` : ''}
+    ${canId ? `<form class="sr-type ${c.unknown ? 'need' : ''}" id="srType"><span>${c.unknown ? '⌨️ หรือพิมพ์เลขประจำตัว' : '⌨️ พิมพ์เลขประจำตัวเอง'}</span><input id="srId" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="เช่น 15108" value="${c.offRoster ? esc(c.sid) : ''}"><button class="btn light sm" type="submit">ใช้เลขนี้</button></form>` : ''}
     <div class="sr-state">${c.saved ? '✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย' : prev ? '🔁 เคยตรวจแล้ว (' + prev.score + ' คะแนน)' : '⏳ ยังไม่บันทึก'}</div>
+    ${c.warp ? `<figure class="sr-img" title="แตะเพื่อดูภาพใหญ่"></figure>${driveLine(c)}` : ''}
     <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → … → ว่าง)</p>
     <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
-      return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
+      return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : a === -2 ? 'dup' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
     <div class="sr-acts">${c.unknown ? '' : `<button class="btn ${c.saved ? 'light' : 'gold'} big" id="srSave">${c.saved ? '💾 บันทึกอีกครั้ง' : prev ? '💾 บันทึกทับ' : '💾 บันทึก'}</button>`}<button class="btn light big" id="srNext">ถัดไป ›</button></div>`;
   $('#srSave') && ($('#srSave').onclick = save);
   if (c.crop) $('#scResult .sr-crop').append(c.crop);
-  $('#srPick') && ($('#srPick').onchange = (e) => {
-    const s = e.target.value; if (!s) return;
-    c.sid = s; c.name = paper.roster[s]; c.unknown = false; c.saved = false; c.picked = true; sfx.tap(); drawResult();
+  if (c.warp) {
+    const fig = $('#scResult .sr-img'); fig.append(marked(c)); fig.onclick = () => bigImage(c);
+    $('#srDrive') && ($('#srDrive').onclick = () => toDrive(c));
+    $('#srDl') && ($('#srDl').onclick = () => download(c));
+    $('#srDset') && ($('#srDset').onclick = openDrive);
+  }
+  const pickSid = (s) => {
+    c.sid = s; c.name = paper.roster[s]; c.unknown = false; c.offRoster = false; c.saved = false; c.picked = true; staleDrive(c); sfx.tap(); drawResult();
     hint(results[s] ? 'คนนี้เคยตรวจแล้ว — กด “บันทึกทับ” ถ้าต้องการแก้' : 'เลือกแล้ว — กด “บันทึก”');
+  };
+  $('#srPick') && ($('#srPick').onchange = (e) => { if (e.target.value) pickSid(e.target.value); });
+  $('#srType') && ($('#srType').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('#srId').value.replace(/\D/g, '').slice(0, 10);
+    if (!v) { toast('พิมพ์เลขประจำตัวนักเรียน (ตัวเลข)'); return $('#srId').focus(); }
+    const s = matchId(v);
+    if (s) return pickSid(s);
+    c.sid = v; c.name = ''; c.unknown = false; c.offRoster = true; c.saved = false; c.picked = true; staleDrive(c); sfx.tap(); drawResult();
+    hint(`ใช้เลข <b>${esc(v)}</b> (ไม่อยู่ในรายชื่อห้องนี้) — กด “บันทึก” · ภาพจะใช้ชื่อไฟล์ ${esc(fileName(v))}`);
   });
   $('#srNext').onclick = () => { cur = null; lastSig = ''; same = 0; lockUntil = 0; idle(); };   // แผ่นที่เพิ่งบันทึกยังค้างในกล้องได้ ไม่บันทึกซ้ำ
   $('#scResult').querySelector('.sr-grid').onclick = (e) => {
     const b = e.target.closest('[data-q]'); if (!b) return;
     const i = +b.dataset.q, nc = paper.nch[i] || 4, a = c.ans[i];
     c.ans[i] = a === -1 || a === -2 ? 0 : a + 1 >= nc ? -1 : a + 1;
-    c.score = grade(c.ans); c.saved = false; c.edited = true; sfx.tap(); drawResult();
+    c.score = grade(c.ans); c.saved = false; c.edited = true; staleDrive(c); sfx.tap(); drawResult();
   };
 }
 async function save() {
@@ -192,10 +214,100 @@ async function save() {
   unlock();
   const c = cur;
   try {
-    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}) });
+    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}), ...(c.offRoster ? { offRoster: true } : {}) });
     c.saved = true; savedSig = lastSig; lockUntil = Date.now() + 1800; sfx.correct(); drawResult(); hint('✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย');
+    if (drv.auto && drv.api && c.warp && c.drive !== 'ok' && c.drive !== 'saving') toDrive(c);
   } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต', 4000); }
 }
+
+/* ───────── ภาพผลตรวจ + Google Drive ───────── */
+function marked(c) {
+  const sig = [c.sid, c.name, c.ans.join(','), paper.key.join(',')].join('|');
+  if (c.mk?.sig !== sig) c.mk = { sig, cv: renderMarked(c.warp, { ver: c.ver, nch: paper.nch, idLen: idLenOf(paper), key: paper.key, ans: c.ans, pts: PTS(), score: c.score, sid: c.sid, name: c.name, cls: c.sid ? clsOf(c.sid) : '', title: paper.title }) };
+  return c.mk.cv;
+}
+function staleDrive(c) { if (c.drive === 'ok' || c.drive === 'err') c.drive = 'stale'; }
+function driveLine(c) {
+  const fn = c.sid ? fileName(c.sid) : '', f = folderName(drv);
+  const st = !drv.api ? `☁️ ยังไม่ได้เชื่อม Google Drive <button class="lnk" id="srDset" type="button">ตั้งค่า</button>`
+    : c.drive === 'saving' ? '☁️ กำลังบันทึกภาพลง Drive…'
+    : c.drive === 'ok' ? `☁️ บันทึกลง Drive แล้ว: <b>${esc(c.driveFile || fn)}</b>${c.driveUrl ? ` · <a href="${esc(c.driveUrl)}" target="_blank" rel="noopener">เปิดดู</a>` : ''}`
+    : c.drive === 'err' ? `⚠️ บันทึกลง Drive ไม่สำเร็จ: ${esc(c.driveErr || '')}`
+    : c.drive === 'stale' ? '✏️ แก้ไขแล้ว — กดบันทึกภาพลง Drive อีกครั้ง'
+    : c.sid ? `☁️ จะบันทึกเป็น <b>${esc(fn)}</b> ในโฟลเดอร์ “${esc(f)}”` : '☁️ ต้องมีเลขประจำตัวก่อน จึงบันทึกภาพลง Drive ได้';
+  return `<div class="sr-drive ${c.drive}"><p>${st}</p><div class="sr-dacts"><button class="btn ${c.drive === 'ok' ? 'light' : 'green'} sm" id="srDrive" ${!c.sid || c.drive === 'saving' ? 'disabled' : ''}>☁️ ${c.drive === 'ok' ? 'บันทึกลง Drive อีกครั้ง' : 'บันทึกภาพลง Drive'}</button><button class="btn light sm" id="srDl">⬇️ ดาวน์โหลดภาพ</button></div></div>`;
+}
+async function toDrive(c) {
+  if (!c?.warp) return;
+  if (!c.sid) { toast('พิมพ์เลขประจำตัวนักเรียนก่อน'); return $('#srId')?.focus(); }
+  if (!drv.api) return openDrive();
+  c.drive = 'saving'; if (cur === c) drawResult();
+  try {
+    const blob = await toBlob(marked(c)), name = fileName(c.sid, blob.type);
+    const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
+    const j = await driveSave(drv.api, tok, { folder: folderName(drv), name, blob });
+    c.drive = 'ok'; c.driveUrl = j.url || ''; c.driveFile = name;
+  } catch (e) { console.warn(e); c.drive = 'err'; c.driveErr = e.message === 'Failed to fetch' ? 'เชื่อมต่อ Apps Script ไม่ได้ (ตรวจอินเทอร์เน็ต/ลิงก์)' : e.message; if (cur !== c) toast(`⚠️ บันทึกภาพ ${c.sid} ลง Drive ไม่สำเร็จ`, 4000); }
+  if (cur === c) drawResult();
+}
+async function download(c) {
+  const blob = await toBlob(marked(c)), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = c.sid ? fileName(c.sid, blob.type) : `ผลตรวจ-${Date.now()}.jpg`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function bigImage(c) {
+  const d = $('#imgDlg'); d.innerHTML = `<div class="sc-dhead"><b>ภาพผลตรวจ ${esc(c.sid || '')}</b><button class="btn light sm" id="imX">ปิด ✕</button></div><div class="sc-big"><img alt="ภาพกระดาษคำตอบที่ตรวจแล้ว" src="${marked(c).toDataURL('image/jpeg', 0.9)}"></div>`;
+  d.showModal(); $('#imX').onclick = () => d.close();
+}
+
+// ค่าตั้ง Drive: ลิงก์ Apps Script (เก็บใน Firebase ของครูด้วย ใช้ได้ทุกเครื่อง) · รายวิชา/ภาคเรียน/ปี จำแยกตามชุดข้อสอบ
+const DKEY = 'gc_scan_drive';
+let drv = { api: '', auto: true, subj: '', term: '1', year: '' };
+const dread = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch { return {}; } };
+function loadDrive() {
+  const g = dread(), per = g.p?.[PID] || {};
+  drv = { api: g.api || '', auto: g.auto !== false, subj: per.subj ?? (paper.subject || g.subj || ''), term: per.term ?? (paper.term || g.term || '1'), year: per.year ?? (paper.year || g.year || '') };
+  DB.get(`quiz/banks/${me}/settings/scanDriveApi`).then((u) => { if (u && u !== drv.api) { drv.api = u; keepDrive(); if (cur) drawResult(); } }).catch(() => {});
+}
+function keepDrive() {
+  const g = dread(); g.api = drv.api; g.auto = drv.auto; g.subj = drv.subj; g.term = drv.term; g.year = drv.year;
+  g.p = { ...(g.p || {}), [PID]: { subj: drv.subj, term: drv.term, year: drv.year } };
+  try { localStorage.setItem(DKEY, JSON.stringify(g)); } catch {}
+}
+const apiOk = (u) => /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u);
+function openDrive() {
+  const d = $('#driveDlg');
+  d.innerHTML = `<form method="dialog" id="dvForm"><div class="sc-dhead"><b>☁️ บันทึกภาพลง Google Drive</b><button class="btn light sm" value="x" formnovalidate>ปิด ✕</button></div>
+    <p class="muted">ภาพที่ตรวจแล้วจะถูกบันทึกในโฟลเดอร์ (ใน “ไดรฟ์ของฉัน”) ตั้งชื่อไฟล์ตามเลขประจำตัวนักเรียน</p>
+    <label class="dv-f"><span>รายวิชา</span><input id="dvSubj" maxlength="60" value="${esc(drv.subj)}" placeholder="เช่น ประวัติศาสตร์สากล"></label>
+    <div class="dv-row"><label class="dv-f"><span>ภาคเรียน</span><select id="dvTerm">${[['1', 'ภาคเรียนที่ 1'], ['2', 'ภาคเรียนที่ 2'], ['3', 'ภาคเรียนฤดูร้อน']].map(([v, t]) => `<option value="${v}" ${drv.term === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="dv-f"><span>ปีการศึกษา</span><input id="dvYear" inputmode="numeric" maxlength="4" value="${esc(drv.year)}" placeholder="2569"></label></div>
+    <div class="dv-prev">📁 <b id="dvFold"></b><small>ตัวอย่างชื่อไฟล์: 15108.jpg</small></div>
+    <label class="dv-chk"><input type="checkbox" id="dvAuto" ${drv.auto ? 'checked' : ''}> บันทึกภาพลง Drive อัตโนมัติทุกครั้งที่บันทึกคะแนน</label>
+    <details class="dv-api" ${drv.api ? '' : 'open'}><summary>🔗 การเชื่อมต่อ (ตั้งครั้งเดียว) ${drv.api ? '— เชื่อมแล้ว ✅' : '— ยังไม่ได้ตั้ง'}</summary>
+      <p class="muted">วางลิงก์ Web app ของ Apps Script “ScanDrive” (ลงท้ายด้วย <code>/exec</code>) · <a href="https://github.com/tanaphon-create/quiz-live/blob/main/apps-script/README.md" target="_blank" rel="noopener">วิธีติดตั้งทีละขั้น</a></p>
+      <input id="dvApi" class="dv-url" value="${esc(drv.api)}" placeholder="https://script.google.com/macros/s/…/exec">
+      <button class="btn light sm" type="button" id="dvTest">ทดสอบการเชื่อมต่อ</button> <small id="dvMsg"></small></details>
+    <button class="btn gold big dv-save" value="ok" id="dvOk">💾 บันทึกค่า</button></form>`;
+  const prev = () => { $('#dvFold').textContent = folderName({ subj: $('#dvSubj').value, term: $('#dvTerm').value, year: $('#dvYear').value }); };
+  ['dvSubj', 'dvTerm', 'dvYear'].forEach((id) => ($('#' + id).oninput = prev)); prev();
+  $('#dvTest').onclick = async () => {
+    const u = $('#dvApi').value.trim(); if (!apiOk(u)) { $('#dvMsg').textContent = '❌ ลิงก์ไม่ถูกต้อง ต้องเป็น https://script.google.com/macros/s/…/exec'; return; }
+    $('#dvMsg').textContent = 'กำลังทดสอบ…';
+    try { const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test', j = await drivePing(u, tok); $('#dvMsg').textContent = j.ok ? `✅ เชื่อมต่อได้ (บันทึกลง Drive ของ ${j.email || 'ครู'})` : '❌ ' + (j.error || 'เชื่อมต่อไม่ได้'); }
+    catch (e) { $('#dvMsg').textContent = '❌ เชื่อมต่อไม่ได้ — ตรวจว่า Deploy เป็น Web app และตั้ง Who has access: Anyone'; }
+  };
+  $('#dvOk').onclick = (e) => {
+    const u = $('#dvApi').value.trim();
+    if (u && !apiOk(u)) { e.preventDefault(); $('#dvApi').closest('details').open = true; $('#dvMsg').textContent = '❌ ลิงก์ไม่ถูกต้อง ต้องเป็น https://script.google.com/macros/s/…/exec'; return; }
+    const changed = u !== drv.api;
+    drv = { api: u, auto: $('#dvAuto').checked, subj: $('#dvSubj').value.trim(), term: $('#dvTerm').value, year: $('#dvYear').value.replace(/\D/g, '').slice(0, 4) };
+    keepDrive(); if (changed) DB.set(`quiz/banks/${me}/settings/scanDriveApi`, u || null).catch(() => {});
+    toast('บันทึกค่าแล้ว'); if (cur) drawResult();
+  };
+  d.showModal();
+}
+$('#scDrive').onclick = () => { if (paper) openDrive(); };
 function idle() {
   const left = paper ? activeIds().filter((s) => !results[s]).length : 0;
   $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจคำตอบที่ฝนกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
@@ -206,7 +318,7 @@ $('#scCount').onclick = () => {
   if (!paper) return;
   const list = activeIds().map((s) => [s, paper.roster[s]]).sort((a, b) => clsOf(a[0]).localeCompare(clsOf(b[0]), 'th', { numeric: true }) || a[0].localeCompare(b[0]));
   $('#rosterBody').innerHTML = `<div class="sc-dhead"><b>✅ เช็คชื่อ · ${esc(paper.className)}</b><button class="btn light sm" id="rsX">ปิด ✕</button></div>
-    <p class="muted">ตรวจแล้ว ${Object.keys(results).length} จาก ${list.length} คน</p>
+    <p class="muted">ตรวจแล้ว ${doneN()} จาก ${list.length} คน</p>
     <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? fmtS(+r.score || 0) + '/' + fmtS(paper.n * PTS()) : ''}</em></li>`; }).join('')}</ul>`;
   $('#rosterDlg').showModal(); $('#rsX').onclick = () => $('#rosterDlg').close();
 };
