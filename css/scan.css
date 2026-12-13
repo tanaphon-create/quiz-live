@@ -73,3 +73,9 @@
 .dv-chk { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; }
 .dv-api { border: 1px solid #E4DEFF; border-radius: 12px; padding: 8px 10px; } .dv-api summary { cursor: pointer; font-weight: 600; } .dv-api p { margin: 6px 0; font-size: .85rem; }
 .dv-api .btn { margin-top: 6px; } #dvMsg { display: inline-block; margin-top: 6px; }
+/* คิวส่งภาพลง Drive */
+.sc-queue { background: #E0F2FE; color: #075985; border: 0; box-shadow: 0 3px 0 #7DD3FC; animation: scq 1.4s ease-in-out infinite; }
+.sc-queue.warn { background: #FEF3C7; color: #92400E; box-shadow: 0 3px 0 #FCD34D; animation: none; }
+.sc-queue[hidden] { display: none; }
+@keyframes scq { 50% { opacity: .65; } }
+.sr-drive.queued, .sr-drive.saving { background: #E0F2FE; } .sr-drive.retry { background: #FEF3C7; color: #92400E; }

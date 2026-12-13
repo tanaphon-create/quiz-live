@@ -4,7 +4,7 @@ import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
 import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206h';
-import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261213b';
+import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261213c';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const doneN = () => Object.keys(results).filter((s) => paper?.roster?.[s]).length;   // ไม่นับเลขที่ครูพิมพ์เองนอกรายชื่อ
@@ -216,40 +216,78 @@ async function save() {
   try {
     await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}), ...(c.offRoster ? { offRoster: true } : {}) });
     c.saved = true; savedSig = lastSig; lockUntil = Date.now() + 1800; sfx.correct(); drawResult(); hint('✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย');
-    if (drv.auto && drv.api && c.warp && c.drive !== 'ok' && c.drive !== 'saving') toDrive(c);
+    if (drv.auto && drv.api && c.warp && c.drive !== 'ok') toDrive(c);   // อยู่ในคิวแล้ว = แทนที่ด้วยภาพล่าสุด
   } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต', 4000); }
 }
 
 /* ───────── ภาพผลตรวจ + Google Drive ───────── */
 function marked(c) {
-  const sig = [c.sid, c.name, c.ans.join(','), paper.key.join(',')].join('|');
+  const sig = sigOf(c);
   if (c.mk?.sig !== sig) c.mk = { sig, cv: renderMarked(c.warp, { ver: c.ver, nch: paper.nch, idLen: idLenOf(paper), key: paper.key, ans: c.ans, pts: PTS(), score: c.score, sid: c.sid, name: c.name, cls: c.sid ? clsOf(c.sid) : '', title: paper.title }) };
   return c.mk.cv;
 }
+const sigOf = (c) => [c.sid, c.name, c.ans.join(','), paper.key.join(',')].join('|');
 function staleDrive(c) { if (c.drive === 'ok' || c.drive === 'err') c.drive = 'stale'; }
 function driveLine(c) {
   const fn = c.sid ? fileName(c.sid) : '', f = folderName(drv);
   const st = !drv.api ? `☁️ ยังไม่ได้เชื่อม Google Drive <button class="lnk" id="srDset" type="button">ตั้งค่า</button>`
     : c.drive === 'saving' ? '☁️ กำลังบันทึกภาพลง Drive…'
+    : c.drive === 'queued' ? `☁️ อยู่ในคิวรอส่งลง Drive (${esc(c.driveFile || fn)}) — สแกนแผ่นต่อไปได้เลย`
+    : c.drive === 'retry' ? `⏳ ส่งไม่สำเร็จ (${esc(c.driveErr || '')}) — ระบบจะลองส่งใหม่เอง`
     : c.drive === 'ok' ? `☁️ บันทึกลง Drive แล้ว: <b>${esc(c.driveFile || fn)}</b>${c.driveUrl ? ` · <a href="${esc(c.driveUrl)}" target="_blank" rel="noopener">เปิดดู</a>` : ''}`
     : c.drive === 'err' ? `⚠️ บันทึกลง Drive ไม่สำเร็จ: ${esc(c.driveErr || '')}`
     : c.drive === 'stale' ? '✏️ แก้ไขแล้ว — กดบันทึกภาพลง Drive อีกครั้ง'
     : c.sid ? `☁️ จะบันทึกเป็น <b>${esc(fn)}</b> ในโฟลเดอร์ “${esc(f)}”` : '☁️ ต้องมีเลขประจำตัวก่อน จึงบันทึกภาพลง Drive ได้';
-  return `<div class="sr-drive ${c.drive}"><p>${st}</p><div class="sr-dacts"><button class="btn ${c.drive === 'ok' ? 'light' : 'green'} sm" id="srDrive" ${!c.sid || c.drive === 'saving' ? 'disabled' : ''}>☁️ ${c.drive === 'ok' ? 'บันทึกลง Drive อีกครั้ง' : 'บันทึกภาพลง Drive'}</button><button class="btn light sm" id="srDl">⬇️ ดาวน์โหลดภาพ</button></div></div>`;
+  return `<div class="sr-drive ${c.drive}"><p>${st}</p><div class="sr-dacts"><button class="btn ${c.drive === 'ok' ? 'light' : 'green'} sm" id="srDrive" ${!c.sid || ['saving', 'queued', 'retry'].includes(c.drive) ? 'disabled' : ''}>☁️ ${c.drive === 'ok' ? 'บันทึกลง Drive อีกครั้ง' : 'บันทึกภาพลง Drive'}</button><button class="btn light sm" id="srDl">⬇️ ดาวน์โหลดภาพ</button></div></div>`;
 }
+/* คิวส่งภาพลง Drive: ส่งทีละรูปตามลำดับ (ไม่แย่งกันที่ Apps Script) · ส่งไม่สำเร็จ → ลองใหม่เอง (รอ 3, 6, 12 … สูงสุด 60 วิ)
+   เน็ตหลุด → พักคิว แล้วส่งต่อเองเมื่อเน็ตกลับมา · ภาพเก็บในคิวตั้งแต่ตอนกดบันทึก (แก้คำตอบทีหลัง = เข้าคิวใหม่แทนอันเดิม) */
+const queue = []; let qBusy = false, qTimer = null, qWait = 0, qErr = '';
+const PERM = /ชื่อไฟล์ไม่ถูกต้อง|ไม่รู้จักคำสั่ง|ข้อมูลไม่ถูกต้อง/;
 async function toDrive(c) {
   if (!c?.warp) return;
   if (!c.sid) { toast('พิมพ์เลขประจำตัวนักเรียนก่อน'); return $('#srId')?.focus(); }
   if (!drv.api) return openDrive();
-  c.drive = 'saving'; if (cur === c) drawResult();
-  try {
-    const blob = await toBlob(marked(c)), name = fileName(c.sid, blob.type);
-    const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
-    const j = await driveSave(drv.api, tok, { folder: folderName(drv), name, blob });
-    c.drive = 'ok'; c.driveUrl = j.url || ''; c.driveFile = name;
-  } catch (e) { console.warn(e); c.drive = 'err'; c.driveErr = e.message === 'Failed to fetch' ? 'เชื่อมต่อ Apps Script ไม่ได้ (ตรวจอินเทอร์เน็ต/ลิงก์)' : e.message; if (cur !== c) toast(`⚠️ บันทึกภาพ ${c.sid} ลง Drive ไม่สำเร็จ`, 4000); }
+  const blob = await toBlob(marked(c)), job = { c, sig: sigOf(c), name: fileName(c.sid, blob.type), folder: folderName(drv), blob, tries: 0 };
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].c === c && !queue[i].busy) queue.splice(i, 1);   // แทนอันเดิมที่ยังไม่ได้ส่ง
+  queue.push(job); c.drive = 'queued'; c.driveFile = job.name;
   if (cur === c) drawResult();
+  qBadge(); pump();
 }
+function pump(now) {
+  if (now) { clearTimeout(qTimer); qTimer = null; qWait = 0; }
+  if (qBusy || qTimer || !queue.length) return qBadge();
+  if (!navigator.onLine) { qErr = 'ไม่มีอินเทอร์เน็ต'; return qBadge(); }   // รอ event 'online'
+  const job = queue[0]; job.busy = true; qBusy = true;
+  const c = job.c; c.drive = 'saving'; if (cur === c) drawResult(); qBadge();
+  (async () => {
+    try {
+      const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
+      const j = await driveSave(drv.api, tok, { folder: job.folder, name: job.name, blob: job.blob });
+      queue.shift(); qWait = 0; qErr = '';
+      c.driveUrl = j.url || ''; c.driveFile = job.name;
+      c.drive = queue.some((q) => q.c === c) ? 'queued' : sigOf(c) === job.sig ? 'ok' : 'stale';
+    } catch (e) {
+      console.warn(e); job.busy = false; job.tries++;
+      const msg = e.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้' : e.message || 'ไม่ทราบสาเหตุ';
+      if (PERM.test(msg)) { queue.shift(); c.drive = 'err'; c.driveErr = msg; toast(`⚠️ บันทึกภาพ ${c.sid} ลง Drive ไม่ได้: ${msg}`, 5000); }
+      else { c.drive = 'retry'; c.driveErr = msg; qErr = msg; qWait = Math.min(60, 3 * 2 ** Math.min(5, job.tries - 1)); qTimer = setTimeout(() => { qTimer = null; pump(); }, qWait * 1000); }
+    }
+    qBusy = false; if (cur === c) drawResult(); pump();
+  })();
+}
+function qBadge() {
+  const b = $('#scQueue'); if (!b) return;
+  const n = queue.length;
+  b.hidden = !n;
+  b.className = 'btn sm sc-queue' + (qErr ? ' warn' : '');
+  b.textContent = !n ? '' : qErr ? `⏳ รอส่ง ${n} รูป · ${qErr.length > 24 ? qErr.slice(0, 24) + '…' : qErr}` : `☁️ กำลังส่ง ${n} รูป`;
+  b.title = qErr ? `ส่งไม่สำเร็จ: ${qErr} — ${qWait ? `จะลองใหม่ใน ${qWait} วินาที · ` : ''}แตะเพื่อลองส่งตอนนี้` : 'ภาพที่รอส่งลง Google Drive';
+}
+$('#scQueue').onclick = () => { if (!queue.length) return; if (qErr) toast('กำลังลองส่งใหม่…'); else toast(`รอส่งอีก ${queue.length} รูป: ${queue.map((q) => q.name).join(', ')}`, 4000); pump(true); };
+addEventListener('online', () => { qErr = ''; pump(true); });
+addEventListener('offline', () => { qErr = 'ไม่มีอินเทอร์เน็ต'; qBadge(); });
+addEventListener('beforeunload', (e) => { if (queue.length) { e.preventDefault(); e.returnValue = ''; } });   // เตือนก่อนปิดหน้า ถ้ายังมีรูปค้างส่ง
 async function download(c) {
   const blob = await toBlob(marked(c)), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = c.sid ? fileName(c.sid, blob.type) : `ผลตรวจ-${Date.now()}.jpg`; a.click();

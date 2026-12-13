@@ -102,7 +102,12 @@ export function renderMarked(warp, o) {
 }
 function clip(c, s, max) { if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; }
 
-export const toBlob = (cv, type = 'image/jpeg', q = 0.88) => new Promise((ok) => cv.toBlob(ok, type, q));
+// toDataURL (ทำทันที) แทน canvas.toBlob ซึ่งบางเครื่อง/เบราว์เซอร์รอคิวนานหลายวินาที · เก็บ base64 ติดไว้ ไม่ต้องแปลงซ้ำตอนส่ง
+export const toBlob = async (cv, type = 'image/jpeg', q = 0.88) => {
+  const url = cv.toDataURL(type, q), data = url.slice(url.indexOf(',') + 1), bin = atob(data), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const blob = new Blob([u8], { type: url.slice(5, url.indexOf(';')) }); blob.b64 = data; return blob;
+};
 const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 
 /* ───────── Google Drive (ผ่าน Apps Script web app ที่ครู deploy เอง — ดู apps-script/ScanDrive.gs) ───────── */
@@ -110,7 +115,7 @@ export const termTxt = (t) => (t === '3' ? 'ภาคเรียนฤดูร
 export const folderName = ({ subj, term, year }) => ['ตรวจข้อสอบ', String(subj || '').trim() || 'ไม่ระบุวิชา', termTxt(term), String(year || '').trim()].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
 export const fileName = (sid, type = 'image/jpeg') => `${String(sid).replace(/[^0-9A-Za-z_-]/g, '')}.${type === 'image/png' ? 'png' : 'jpg'}`;
 export async function driveSave(api, idToken, { folder, name, blob }) {
-  const r = await fetch(api, { method: 'POST', body: JSON.stringify({ action: 'scanImage', idToken, folder, name, mime: blob.type, data: await b64(blob) }) });
+  const r = await fetch(api, { method: 'POST', body: JSON.stringify({ action: 'scanImage', idToken, folder, name, mime: blob.type, data: blob.b64 || await b64(blob) }) });
   const j = await r.json().catch(() => ({ ok: false, error: 'ตอบกลับไม่ถูกต้อง (ตรวจลิงก์ Apps Script)' }));
   if (!j.ok) throw new Error(j.error || 'บันทึกไม่สำเร็จ');
   return j;
