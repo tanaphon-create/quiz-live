@@ -1,10 +1,10 @@
-// ภาพผลตรวจ: ยืดกระดาษคำตอบที่สแกนให้ตรง แล้ววาดวงเขียว (ถูก) / วงแดง + กากบาท (ผิด) / เฉลยของข้อที่ผิด
+// ภาพผลตรวจ: ยืดกระดาษคำตอบที่สแกนให้ตรง แล้ววาดวงเขียว (ถูก) / วงแดง + กากบาท (ผิด) / วงฟ้า (เฉลยของข้อที่ผิด)
 // / กรอบส้ม (ไม่ได้ฝน) / กรอบม่วง (ฝนหลายตัว) พร้อมแถบคะแนนรวมด้านบน · บันทึกลง Google Drive ผ่าน Apps Script ของครู
 import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261206h';
 
 export const PPM = 5;          // พิกเซลต่อมิลลิเมตรของภาพผลตรวจ (A4 → 1050 × 1485)
 const STRIP = 32;              // แถบสรุปคะแนนด้านบน (มม.)
-const C = { ok: '#16A34A', bad: '#DC2626', key: '#16A34A', blank: '#F59E0B', dup: '#A21CAF', nk: '#6366F1' };
+const C = { ok: '#16A34A', bad: '#DC2626', key: '#0EA5E9', blank: '#F59E0B', dup: '#A21CAF', nk: '#94A3B8' };
 const FONT = "'IBM Plex Sans Thai Looped', 'Sarabun', sans-serif";
 
 /* ยืดกระดาษให้ตรงจากภาพต้นฉบับ (สี ความละเอียดสูงสุดที่มี) · H: มม. → พิกัดภาพเทา, k: ภาพเทา → ภาพต้นฉบับ */
@@ -60,7 +60,7 @@ export function renderMarked(warp, o) {
     const at = (j) => q.ch[Math.min(j, q.ch.length - 1)];
     if (k == null || k < 0) { n.nk++; if (a >= 0) ring(...at(a), R, C.nk, 0.45, [1, 0.7]); return; }
     if (a === k) { n.ok++; ring(...at(a), R, C.ok, 0.65); return; }
-    ring(...at(k), R, C.key, 0.5, [1.1, 0.7]);                      // เฉลย (วงเขียวประ)
+    ring(...at(k), R, C.key, 0.6);                                   // เฉลย (วงฟ้า — ไม่ให้สับสนกับวงเขียว = ตอบถูก)
     if (a >= 0) { n.bad++; ring(...at(a), R, C.bad, 0.65); cross(...at(a), q.r * 0.75, C.bad); }
     else if (a === -2) { n.dup++; box(q, C.dup); }
     else { n.blank++; box(q, C.blank); }
@@ -87,17 +87,17 @@ export function renderMarked(warp, o) {
   let x = L(8); const y = L(28.4);
   const leg = (draw, txt) => { draw(x + L(2), y - L(1.2)); c.font = `600 ${L(3.4)}px ${FONT}`; c.fillStyle = '#fff'; c.fillText(txt, x + L(5), y); x += L(5) + c.measureText(txt).width + L(5); };
   const sym = (col, kind) => (cx, cy) => {
-    c.lineWidth = L(0.5); c.strokeStyle = col; c.setLineDash(kind === 'key' ? [L(0.8), L(0.5)] : []);
+    c.lineWidth = L(0.5); c.strokeStyle = col; c.setLineDash(kind === 'nk' ? [L(0.8), L(0.5)] : []);
     if (kind === 'box') { c.beginPath(); c.roundRect(cx - L(2.2), cy - L(1.6), L(4.4), L(3.2), L(0.8)); c.stroke(); }
     else { c.beginPath(); c.arc(cx, cy, L(1.6), 0, Math.PI * 2); c.stroke(); if (kind === 'x') { c.beginPath(); c.moveTo(cx - L(1), cy - L(1)); c.lineTo(cx + L(1), cy + L(1)); c.moveTo(cx + L(1), cy - L(1)); c.lineTo(cx - L(1), cy + L(1)); c.stroke(); } }
     c.setLineDash([]);
   };
   leg(sym('#4ADE80'), `ถูก ${n.ok}`);
   leg(sym('#F87171', 'x'), `ผิด ${n.bad}`);
-  leg(sym('#4ADE80', 'key'), 'เฉลย');
+  leg(sym('#38BDF8'), 'เฉลย');
   leg(sym('#FBBF24', 'box'), `ไม่ได้ฝน ${n.blank}`);
   leg(sym('#E879F9', 'box'), `ฝนหลายตัว ${n.dup}`);
-  if (n.nk) leg(sym('#A5B4FC', 'key'), `ไม่มีเฉลย ${n.nk}`);
+  if (n.nk) leg(sym('#CBD5E1', 'nk'), `ไม่มีเฉลย ${n.nk}`);
   return cv;
 }
 function clip(c, s, max) { if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; }
