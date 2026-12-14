@@ -125,7 +125,8 @@ export function sheetHtml3({ title, subject, subjCode, className, term, year, mi
       <li>หากต้องการเปลี่ยนคำตอบ ให้ลบรอยเดิมให้สะอาดก่อน แล้วจึงฝนคำตอบใหม่</li>
       <li>ห้ามขีดเขียนบนสี่เหลี่ยมดำและคิวอาร์โค้ด ห้ามพับหรือทำให้กระดาษยับ</li></ol>
       <div class="s3-egs"><span>ตัวอย่าง</span><span class="ok">${dot('#222')} ถูกต้อง</span><span class="no">ไม่ถูกต้อง ${dot('#fff', '<path d="M2.6 5.2 4.4 7 7.6 3" fill="none" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M3 3 7 7M7 3 3 7" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M5 .8A4.2 4.2 0 0 1 5 9.2Z" fill="#222"/>')}${dot('#fff', '<circle cx="5" cy="5" r="1.3" fill="#222"/>')}</span></div></div>
-    ${blocks}${rows}${foot}</section>`;
+    ${blocks}${rows}${foot}
+    <div class="s3-sign"><div><i></i><b>ผู้ออกข้อสอบ</b></div><div><i></i><b>หัวหน้ากลุ่มสาระ</b></div><div><i></i><b>ฝ่ายวัดผล</b></div></div></section>`;
 }
 export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'Sarabun','IBM Plex Sans Thai Looped',sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;background:#fff}
@@ -152,7 +153,7 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .s3-sep{position:absolute;border-top:0.25mm dashed #b5b5b5}
 .s3-qn{position:absolute;width:6.6mm;font-size:11pt;line-height:5mm;font-weight:700;text-align:right}
 .s3-bb{position:absolute;border:0.3mm solid #666;border-radius:50%;text-align:center;font-size:8.5pt;color:#a8a8a8}
-.s3-foot{position:absolute;left:16mm;width:178mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt;white-space:nowrap}.s3-foot>div{display:flex;align-items:flex-end;gap:1.6mm}.s3-foot i{border-bottom:0.3mm dotted #000;height:6mm}
+/* แถวลงชื่อท้ายกระดาษ: อยู่ระหว่างสี่เหลี่ยมดำ 2 มุมล่าง (x 18–192) เว้นห่างมุมละ ~5 มม. ใต้ช่องคำตอบล่างสุด (≤ 273 มม.) */\n.s3-sign{position:absolute;left:23mm;width:164mm;top:281mm;height:7mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5pt;white-space:nowrap}.s3-sign>div{display:flex;align-items:flex-end;gap:1mm}.s3-sign i{display:block;width:24mm;height:5mm;border-bottom:0.25mm solid #000}\n.s3-foot{position:absolute;left:16mm;width:178mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt;white-space:nowrap}.s3-foot>div{display:flex;align-items:flex-end;gap:1.6mm}.s3-foot i{border-bottom:0.3mm dotted #000;height:6mm}
 .s3-score{border:0.35mm solid #555;border-radius:2.5mm;padding:2mm 3mm}.s3-score b{margin-right:2mm}
 .copies .sheet.extra{display:none}
 .paper{width:210mm;padding:16mm 18mm;font-size:13pt;line-height:1.6;page-break-after:always}.paper h1{font-size:17pt;margin:0 0 2mm}.paper .q{margin:0 0 4mm;break-inside:avoid}.paper .ch{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm;margin-left:7mm}
