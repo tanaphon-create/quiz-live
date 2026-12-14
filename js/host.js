@@ -29,14 +29,33 @@ function normQuiz(q) {
 async function loadBank(uid) {
   bankPath = `quiz/banks/${uid}/quizzes`;
   const v = await DB.get(bankPath);
-  if (v) { quizzes = Object.values(v).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(normQuiz); return; }
+  if (v) { quizzes = Object.values(v).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(normQuiz); synced = snap(); return; }
   let old = null;
   try { old = JSON.parse(localStorage.getItem(LS)); } catch {}
   quizzes = (Array.isArray(old) && old.length ? old : [structuredClone(SAMPLE)]).map(normQuiz);
   await writeBank();
   localStorage.removeItem(LS);
 }
-const writeBank = () => DB.set(bankPath, Object.fromEntries(quizzes.map((q, i) => [q.id, JSON.parse(JSON.stringify({ ...q, order: i }))])));
+/* เขียนเฉพาะชุดที่แท็บนี้แก้/ลบจริง — แท็บที่เปิดค้างไว้นานจะไม่ทับชุดที่เพิ่มจากที่อื่น */
+let synced = {};
+const snap = () => Object.fromEntries(quizzes.map((q, i) => [q.id, JSON.stringify({ ...q, order: i })]));
+const writeBank = async () => {
+  const now = snap(), patch = {};
+  for (const id in now) if (now[id] !== synced[id]) patch[id] = JSON.parse(now[id]);
+  for (const id in synced) if (!(id in now)) patch[id] = null;
+  if (Object.keys(patch).length) await DB.update(bankPath, patch);
+  synced = now;
+};
+/* กลับมาที่แท็บนี้ → ดึงชุดคำถามล่าสุดจากคลาวด์ (เฉพาะตอนอยู่หน้ารายการชุด และไม่มีงานค้างบันทึก) */
+let lastPull = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !bankPath || saveH || !$('#scr-home')?.classList.contains('on') || Date.now() - lastPull < 5000) return;
+  lastPull = Date.now();
+  try {
+    const v = await DB.get(bankPath); if (!v || saveH) return;
+    quizzes = Object.values(v).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(normQuiz); synced = snap(); renderHome();
+  } catch (e) { console.warn(e); }
+});
 const save = () => {
   const m = $('#savedMark');
   m.textContent = 'กำลังบันทึก…';
@@ -44,6 +63,7 @@ const save = () => {
   saveH = setTimeout(async () => {
     try { await writeBank(); m.textContent = 'บันทึกบนคลาวด์ ✓'; m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); }
     catch (e) { console.error(e); m.textContent = '⚠ บันทึกไม่สำเร็จ'; toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); }
+    saveH = null;
   }, 600);
 };
 const blankQ = () => ({ type: 'mc', text: '', image: '', choices: ['', '', '', '', ''], correct: 0, time: 20, points: 1000 });
@@ -253,7 +273,7 @@ async function onUser(u) {
     renderHome(); show('home'); document.documentElement.classList.remove('gc-wait');
     return;
   }
-  authed = ''; quizzes = []; bankPath = '';
+  authed = ''; quizzes = []; bankPath = ''; synced = {};
   if (phase) leave();
   show('login'); document.documentElement.classList.remove('gc-wait');
   const wrong = u && !u.isAnonymous;
