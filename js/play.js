@@ -331,7 +331,8 @@ async function route() {
     const i = list.findIndex((p) => p.uid === DB.uid);
     const p = list[i] || me || {};
     const tRank = meta.mode === 'vote' && meta.finalTeams ? Object.values(meta.finalTeams).find((t) => t.k === p.vteam)?.rank : null;
-    const medal = ['🥇', '🥈', '🥉'][tRank != null ? tRank - 1 : i] || '🎖️';
+    const NPz = Math.min(5, Math.max(3, +meta.prizes || 3)), myPl = tRank != null ? tRank : i + 1;
+    const medal = (myPl <= NPz ? ['🥇', '🥈', '🥉', '🏅', '🎖️'][myPl - 1] : '') || '👏';
     const myAw = Object.entries(meta.awards || {}).filter(([, u]) => u === DB.uid).map(([k]) => AWARDS[k]).filter(Boolean);
     stage().innerHTML = `<div class="msg final">
       <div class="medal" style="animation-delay:.3s">${medal}</div>
@@ -341,6 +342,7 @@ async function route() {
       ${meta.mode === 'boss' && meta.boss ? `<div class="boss-final ${meta.boss.hp <= 0 ? 'win' : ''}">${bossSVG(meta.boss.kind, meta.boss.hp <= 0 ? 'dizzy' : 'smug')}<b>${meta.boss.hp <= 0 ? '🎉 ทั้งห้องปราบบอสสำเร็จ!' : '😝 บอสหนีไปได้… ครั้งหน้าเอาใหม่!'}</b></div>` : ''}
       ${meta.mode === 'rocket' ? rocketMini(p.score, meta.goal) : ''}
       ${meta.mode === 'vote' ? '' : `<div class="rank-big">อันดับ <b>${i + 1}</b><small> จาก ${list.length}</small></div>`}
+      ${meta.mode !== 'vote' && myPl <= NPz && myPl > 3 ? `<p class="soft">🏆 ได้รางวัลที่ ${myPl} ของห้อง!</p>` : ''}
       <div class="final-score">${(p.score || 0).toLocaleString('th-TH')} <small>${meta.mode === 'land' ? 'ครั้งที่ยึดช่องได้' : meta.mode === 'boss' ? 'ความเสียหายที่ทำได้' : 'คะแนน'}</small></div>
       ${meta.mode === 'wager' ? `<p class="soft">${(p.score || 0) >= WAGER_START ? `🤑 กำไร +${((p.score || 0) - WAGER_START).toLocaleString('th-TH')}` : `😅 ขาดทุน −${(WAGER_START - (p.score || 0)).toLocaleString('th-TH')}`} จากทุนเริ่มต้น ${WAGER_START.toLocaleString('th-TH')}</p>` : ''}
       <p class="soft">${meta.mode === 'vote' ? 'คุณโหวตถูก' : 'ตอบถูก'} ${p.correct || 0} จาก ${meta.mode === 'land' ? p.answered || 0 : meta.played || meta.total} ข้อ</p>

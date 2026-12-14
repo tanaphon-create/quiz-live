@@ -278,7 +278,7 @@ let opts = { showQ: true, streak: true, shuffle: false, mode: 'classic', teams: 
 let bossSt = null, rocketG = 0; // สถานะบอส / ระยะถึงดวงจันทร์ของเกมนี้
 let gstats = {}, qstats = []; // สถิติสะสมรายคน / รายข้อ (ทำรางวัลพิเศษ + สรุปห้อง)
 /* ───── ปรับแต่งเกม / หน้าจอแสดงผล (จำไว้ในเครื่องครู) ───── */
-let disp = { randPts: false, qsize: 'm', strip: true, cheer: true, fx: true };
+let disp = { randPts: false, qsize: 'm', strip: true, cheer: true, fx: true, prizes: 3 };
 try { disp = { ...disp, ...JSON.parse(localStorage.getItem('gc_disp') || '{}') }; } catch {}
 const saveDisp = () => { try { localStorage.setItem('gc_disp', JSON.stringify(disp)); } catch {} applyDisp(); };
 function applyDisp() {
@@ -286,6 +286,8 @@ function applyDisp() {
   const b = document.getElementById('dispBtn'); if (b) b.textContent = disp.randPts ? '⚙️ ปรับแต่ง · 🎲' : '⚙️ ปรับแต่ง';
 }
 const fxConfetti = (...a) => disp.fx && confetti(...a);
+const nPrize = () => Math.min(5, Math.max(3, +disp.prizes || 3)); // จำนวนรางวัลบนโพเดียม 3–5
+const PRIZE_MEDAL = ['🥇', '🥈', '🥉', '🏅', '🎖️'];
 // สุ่มตัวคูณคะแนน (น้ำหนัก: ×1 กับ ×2 บ่อยสุด ×5 นาน ๆ ที)
 const ROLL = [[0.5, 10], [1, 32], [2, 32], [3, 18], [5, 8]];
 const rollMult = (T = ROLL) => { let x = Math.random() * T.reduce((s, [, w]) => s + w, 0); for (const [m, w] of T) if ((x -= w) < 0) return m; return 1; };
@@ -561,10 +563,12 @@ $('#dispBtn').onclick = () => {
   const d = $('#dispDlg');
   $$('#dispDlg [data-d]').forEach((i) => (i.checked = !!disp[i.dataset.d]));
   $$('#dpSize [data-qs]').forEach((b) => b.classList.toggle('on', b.dataset.qs === disp.qsize));
+  $$('#dpPrize [data-pz]').forEach((b) => b.classList.toggle('on', +b.dataset.pz === nPrize()));
   d.showModal();
 };
 $('#dispDlg').onchange = (e) => { const i = e.target.closest('[data-d]'); if (!i) return; disp[i.dataset.d] = i.checked; sfx.tap(); saveDisp(); };
 $('#dpSize').onclick = (e) => { const b = e.target.closest('[data-qs]'); if (!b) return; disp.qsize = b.dataset.qs; sfx.tap(); $$('#dpSize [data-qs]').forEach((x) => x.classList.toggle('on', x === b)); saveDisp(); };
+$('#dpPrize').onclick = (e) => { const b = e.target.closest('[data-pz]'); if (!b) return; disp.prizes = +b.dataset.pz; sfx.tap(); $$('#dpPrize [data-pz]').forEach((x) => x.classList.toggle('on', x === b)); saveDisp(); };
 $('#dispClose').onclick = () => $('#dispDlg').close();
 applyDisp();
 $('#optAnon').onchange = (e) => { if (R) DB.update(R, { 'meta/anon': e.target.checked }).catch(() => {}); };
@@ -1224,7 +1228,7 @@ async function finish() {
   const awards = calcAwards(fin), stUp = {};
   for (const [u, s] of Object.entries(gstats)) if (players[u]) stUp[`players/${u}/st`] = { ok: s.ok, ans: s.ans, avg: s.ans ? Math.round(s.ms / s.ans) : 0, best: s.best };
   const bg = (p) => p.catch((e) => { console.warn('finish save', e); toast('⚠ บันทึกผลขึ้นระบบไม่สำเร็จ — โพเดียมยังแสดงได้ ลองเช็กอินเทอร์เน็ต', 5000); });
-  bg(upR({ 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) }));
+  bg(upR({ 'meta/state': 'end', 'meta/podiumDone': false, 'meta/played': total, 'meta/prizes': nPrize(), 'meta/awards': Object.fromEntries(awards.map((a) => [a.k, a.u])) || null, ...stUp, ...(bossSt ? { 'meta/bossWin': bossSt.hp <= 0 } : {}) }));
   let teams = opts.mode === 'team' ? teamTable(list, (p) => p.score).sort((a, b) => a.rank - b.rank) : null;
   if (opts.mode === 'vote') {
     teams = vstate.map((st, k) => ({ k, n: list.filter((p) => p.vteam === k).length, score: st.score })).filter((t) => t.n > 0 || t.score > 0)
@@ -1236,8 +1240,11 @@ async function finish() {
   const ent = teams
     ? teams.map((t) => { const I = teamInfo(opts.mode, t.k); return { name: I.name, score: t.score, icon: `<div class="team-icon" style="--tc:${I.c}">${I.e}</div>` }; })
     : list.map((p) => ({ name: p.name, score: p.score, icon: renderAvatar(p.avatar, { bg: false }) }));
-  const podium = [ent[1], ent[0], ent[2]];
-  const T3 = 1.0, T2 = 2.6, T1 = 4.6; // วินาทีที่แต่ละอันดับขึ้น (กลองรัวก่อนทุกอันดับ) — สั้นลงให้ไม่ต้องรอนาน
+  // โพเดียม 3–5 รางวัล: เรียงซ้าย→ขวา 4 2 1 3 5 · ประกาศไล่จากอันดับท้ายขึ้นไป (กลองรัวก่อนทุกอันดับ)
+  const NP = Math.min(nPrize(), Math.max(3, ent.length));
+  const order = [4, 2, 1, 3, 5].filter((pl) => pl <= NP);
+  const off = (NP - 3) * 1.3, TP = { 5: 1.0, 4: NP === 5 ? 2.3 : 1.0, 3: 1.0 + off, 2: 2.6 + off, 1: 4.6 + off };
+  const T1 = TP[1];
   const hasStats = !isLand && qstats.some(Boolean);
   stage().innerHTML = `
     <div class="end">
@@ -1247,9 +1254,9 @@ async function finish() {
       <div class="end-panel on" data-p="podium">
       ${opts.mode === 'boss' && bossSt ? `<div class="boss-end ${bossSt.hp <= 0 ? 'win' : 'lose'}">${bossSVG(bossSt.kind, bossSt.hp <= 0 ? 'dizzy' : 'smug')}<div><b>${bossSt.hp <= 0 ? `🎉 ทั้งห้องปราบ${esc(bossSt.name)}สำเร็จ!` : `😝 ${esc(bossSt.name)}หนีไปได้!`}</b><small>${bossSt.hp <= 0 ? 'เก่งมากทุกคน — โพเดียมคือนักรบที่โจมตีแรงที่สุด' : `เหลือเลือดอีก ${Math.round((bossSt.hp / bossSt.max) * 100)}% ครั้งหน้าลองใหม่นะ!`}</small></div></div>` : ''}
       ${opts.mode === 'rocket' && list[0] ? `<div class="boss-end rocket">🚀<div><b>${list[0].score >= rocketG ? `🌙 ${esc(list[0].name)} ถึงดวงจันทร์เป็นคนแรก!` : `ยังไม่มีใครถึงดวงจันทร์ — ${esc(list[0].name)} ไปไกลที่สุด`}</b><small>${pctOf(list[0].score, rocketG)}% ของทางไปดวงจันทร์</small></div></div>` : ''}
-      <div class="podium">${podium.map((p, k) => {
-        const place = [2, 1, 3][k];
-        return p ? `<div class="pod p${place}" style="--delay:${[T2, T1, T3][k]}s">
+      <div class="podium n${NP}">${order.map((place) => {
+        const p = ent[place - 1];
+        return p ? `<div class="pod p${place}" style="--delay:${TP[place]}s">
           <div class="pod-av">${place === 1 ? '<span class="crown">👑</span>' : ''}${p.icon}</div>
           <div class="pod-name">${esc(p.name)}</div>
           <div class="pod-col"><span>${place}</span><small>${p.score.toLocaleString('th-TH')}${isLand ? ' ช่อง' : ''}</small></div>
@@ -1258,7 +1265,7 @@ async function finish() {
       ${hasStats ? `<div class="end-panel" data-p="awards">${awardsHtml(awards, list, total)}</div><div class="end-panel" data-p="sum">${summaryHtml(list, total)}</div>` : ''}
       <div class="end-panel" data-p="all"><div class="all-rank card">
         <table><thead><tr><th>อันดับ</th><th>เลขประจำตัว</th><th>ชื่อ</th>${opts.mode !== 'classic' ? '<th>หมายเหตุ</th>' : ''}<th>ตอบถูก</th><th>${isLand ? 'ยึดได้ (ช่อง)' : 'คะแนน'}</th></tr></thead><tbody>
-        ${list.map((p, i) => `<tr class="${i < 3 ? 'top' : ''}"><td><span class="ar-n">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span></td><td>${esc(p.sid || '-')}</td><td><span class="ar-who"><i>${renderAvatar(p.avatar, { bg: false })}</i>${esc(p.name)}</span></td>${opts.mode !== 'classic' ? `<td>${note(p)}</td>` : ''}<td>${p.correct || 0}/${isLand ? p.answered || 0 : total}</td><td>${p.score.toLocaleString('th-TH')}</td></tr>`).join('')}
+        ${list.map((p, i) => `<tr class="${i < NP ? 'top' : ''}"><td><span class="ar-n">${i < NP ? PRIZE_MEDAL[i] : i + 1}</span></td><td>${esc(p.sid || '-')}</td><td><span class="ar-who"><i>${renderAvatar(p.avatar, { bg: false })}</i>${esc(p.name)}</span></td>${opts.mode !== 'classic' ? `<td>${note(p)}</td>` : ''}<td>${p.correct || 0}/${isLand ? p.answered || 0 : total}</td><td>${p.score.toLocaleString('th-TH')}</td></tr>`).join('')}
         </tbody></table></div></div>
       <div class="rev-foot">
         <label class="pill conv">แปลงเป็นคะแนนเก็บ เต็ม <input type="number" id="fullPts" value="10" min="1" max="100"> คะแนน</label>
@@ -1273,8 +1280,8 @@ async function finish() {
     return (p.hearts ?? 1) > 0 ? 'รอด ' + hearts(p.hearts ?? opts.hearts, opts.hearts) : `ตกรอบข้อ ${(p.outAt ?? 0) + 1}`;
   }
   const at = (s, fn) => setTimeout(() => phase === 'end' && fn(), s * 1000);
-  if (ent[2]) { at(T3 - 0.8, () => sfx.drumroll(0.8)); at(T3, () => sfx.rankStep(0)); }
-  if (ent[1]) { at(T2 - 1.1, () => sfx.drumroll(1.1)); at(T2, () => sfx.rankStep(2)); }
+  for (const pl of [5, 4, 3]) if (pl <= NP && ent[pl - 1]) { at(TP[pl] - 0.8, () => sfx.drumroll(0.8)); at(TP[pl], () => sfx.rankStep(0)); }
+  if (ent[1]) { at(TP[2] - 1.1, () => sfx.drumroll(1.1)); at(TP[2], () => sfx.rankStep(2)); }
   at(T1 - 1.6, () => sfx.drumroll(1.6));
   at(T1, () => { sfx.fanfare(); fxConfetti(220, 6000); });
   at(T1 + 1.2, () => bg(DB.update(R, { 'meta/podiumDone': true })));

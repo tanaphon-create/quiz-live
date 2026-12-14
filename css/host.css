@@ -180,7 +180,12 @@
 .pod-col small { font-size: 1.1rem; opacity: .9; }
 .p1 .pod-col { height: 32vh; background: linear-gradient(#FFD666, #F5A524); color: var(--ink); }
 .p2 .pod-col { height: 23vh; background: linear-gradient(#D7DDF0, #9AA6C8); color: var(--ink); }
-.p3 .pod-col { height: 16vh; background: linear-gradient(#F0B48A, #C97A47); }
+.p3 .pod-col { height: max(16vh, 124px); background: linear-gradient(#F0B48A, #C97A47); }
+.p4 .pod-col { height: max(13vh, 110px); background: linear-gradient(#9FE3D3, #3FA98F); color: var(--ink); }
+.p5 .pod-col { height: max(10.5vh, 98px); background: linear-gradient(#CDBEF7, #8F7AD6); }
+.p4 .pod-col span, .p5 .pod-col span { font-size: 2.6rem; }
+.podium.n4 .pod, .podium.n5 .pod { width: clamp(118px, 16vw, 200px); }
+.podium.n5 .pod-name { font-size: 1rem; }
 .empty-pod { visibility: hidden; }
 .all-rank { padding: 10px 18px; max-height: 30vh; overflow: auto; width: min(800px, 100%); margin: 0 auto; }
 .all-rank summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
