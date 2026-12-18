@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/docscan.css?v=20261205c">
+<link rel="stylesheet" href="css/docscan.css?v=20261218a">
 </head>
 <body>
 
@@ -104,16 +104,22 @@
         <button type="button" class="btn pri big" id="savePdf">📄 บันทึกเป็น PDF</button>
         <button type="button" class="btn big" id="saveJpg">🖼 บันทึกเป็นรูป (JPG)</button>
         <button type="button" class="btn big" id="shareBtn" hidden>📤 แชร์ไปแอปอื่น</button>
+        <button type="button" class="btn big next" id="newDoc">📁 เก็บไฟล์นี้ แล้วเริ่มสแกนไฟล์ใหม่</button>
       </div>
-      <p class="note">🔒 ภาพทั้งหมดประมวลผลในเครื่องนี้ ไม่มีการอัปโหลดขึ้นอินเทอร์เน็ต · ปิดหน้านี้แล้วภาพจะหายไป บันทึกก่อนปิดนะ</p>
+      <p class="note">🔒 ภาพประมวลผลและเก็บไว้ในเครื่องนี้เท่านั้น ไม่มีการอัปโหลด · ปิดหน้าหรือรีเฟรชแล้วกลับมาทำต่อได้</p>
     </div>
     <button type="button" class="btn big more" id="scanMore">📷 สแกนหน้าต่อไป</button>
+    <div class="card files" id="filesBox" hidden>
+      <div class="files-h"><b>📁 ไฟล์ที่สแกนไว้ <span id="filesCount">0</span> ไฟล์</b><small>เก็บในเครื่องนี้ จนกว่าจะกดลบ</small></div>
+      <ul class="files-list" id="filesList"></ul>
+      <div class="save-btns two"><button type="button" class="btn" id="saveAll">⬇ บันทึกทุกไฟล์</button><button type="button" class="btn" id="shareAll" hidden>📤 แชร์ทุกไฟล์</button></div>
+    </div>
   </main>
 </section>
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script src="js/docscan.js?v=20261205n"></script>
+<script src="js/docscan.js?v=20261218a"></script>
 <script type="module" src="js/gc-nav.js?v=20261205a" data-here="docscan" data-header="#scr-cam .ds-top"></script>
 </body>
 </html>

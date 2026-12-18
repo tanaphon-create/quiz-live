@@ -135,3 +135,17 @@ button,input,label{font:inherit}
   .seg button{padding:6px 8px;font-size:12.5px}
 }
 @media (prefers-reduced-motion:reduce){.flash.go{animation:none}.busy span{animation-duration:2s}}
+
+/* หลายไฟล์ */
+#scr-pages .btn.next{background:#EFFAF3;border:1.5px solid #9EDDB5;color:#14663A}
+.files{display:grid;gap:12px}
+.files-h{display:grid;gap:2px}.files-h small{color:var(--muted);font-size:13px}
+.files-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fl{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:#FBFAFF}
+.fl-th{flex:none;width:44px;height:58px;border-radius:8px;background:#EEEAF9 center/cover no-repeat;display:grid;place-items:center;font-size:20px;color:transparent}
+.fl-th:not([style]){color:inherit}
+.fl-tx{flex:1;min-width:0;display:grid;gap:2px}.fl-tx b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fl-tx small{color:var(--muted);font-size:12.5px}
+.fl-acts{display:flex;gap:4px}
+.fl-acts button{min-width:40px;min-height:40px;border:1px solid var(--line);background:#fff;border-radius:10px;cursor:pointer;font-size:16px}
+.save-btns.two{grid-template-columns:1fr 1fr}
+.save-btns.two:has(>.btn[hidden]){grid-template-columns:1fr}

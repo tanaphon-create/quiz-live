@@ -8,7 +8,32 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ls = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-const S = { pages: [], cur: -1, from: 'scr-cam', auto: false, filter: ls('ds.filter', 'auto'), pdf: ls('ds.pdf', 'a4'), saved: true };
+const S = { pages: [], files: [], cur: -1, from: 'scr-cam', auto: false, filter: ls('ds.filter', 'auto'), pdf: ls('ds.pdf', 'a4'), saved: true };
+
+/* ───────── เก็บงานไว้ในเครื่อง (IndexedDB): หน้าที่สแกนค้าง + ไฟล์ที่เก็บไว้ — รีเฟรช/แอปปิดเอง/แบตหมด ก็ไม่หาย ───────── */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => (dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('gc-docscan', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('src'); d.createObjectStore('kv'); d.createObjectStore('files', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const run = async (store, mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  return {
+    get: (st, k) => run(st, 'readonly', (s) => s.get(k)), all: (st) => run(st, 'readonly', (s) => s.getAll()),
+    put: (st, v, k) => run(st, 'readwrite', (s) => (k === undefined ? s.put(v) : s.put(v, k))), del: (st, k) => run(st, 'readwrite', (s) => s.delete(k)),
+  };
+})();
+let PERSIST = typeof indexedDB !== 'undefined';
+const safe = (pr) => Promise.resolve(pr).catch((e) => { console.warn('idb', e); PERSIST = false; });
+let metaT = 0;
+function saveMeta(now = false) {
+  if (!PERSIST) return;
+  clearTimeout(metaT);
+  const go = () => safe(IDB.put('kv', { pid, name: $('fname').value, pages: S.pages.map((p) => ({ id: p.id, w: p.w, h: p.h, quad: p.quad, found: p.found, filter: p.filter, rv: p.rv || 0 })) }, 'doc'));
+  if (now) go(); else metaT = setTimeout(go, 300);
+}
+const saveSrc = (p) => PERSIST && p.srcBlob && safe(IDB.put('src', p.srcBlob, p.id));
 let SC = null, ML = false;
 const MAX_SRC = 3200, MAX_OUT = 2400;
 
@@ -262,16 +287,39 @@ async function photo(q) {
 
 /* ───────── หน้าเอกสาร ───────── */
 let pid = 0;
+/* ภาพต้นฉบับเก็บเป็น JPEG (srcBlob) · แปลงกลับเป็น canvas (src) เฉพาะหน้าที่กำลังแก้/ประมวลผล
+   — เดิมเก็บ canvas เต็มขนาดทุกหน้า (~30–50 MB/หน้า) มือถือแครชเมื่อสแกน 8–10 หน้า */
+function setSrc(p, c) {
+  p.src = c; p.w = c.width; p.h = c.height; p.srcBlob = null;
+  p.srcReady = toBlob(c, 'image/jpeg', 0.92).then((b) => { if (p.src === c || !p.srcBlob) { p.srcBlob = b; saveSrc(p); } return b; });
+}
+async function hydrate(p) {
+  if (p.src) return p.src;
+  if (!p.srcBlob) await p.srcReady;
+  const bmp = await createImageBitmap(p.srcBlob), c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); bmp.close?.();
+  p.src = c; return c;
+}
+const editing = () => ($('scr-edit').classList.contains('on') ? curP() : null);
+function dehydrate(p) { if (p.src && p.srcBlob && p !== editing()) { p.src.width = p.src.height = 0; p.src = null; } }
 function addPage(src, quad) {
-  const p = { id: ++pid, src, quad: quad || FULL(), found: !!quad, filter: S.filter, out: null, outKey: '', url: '' };
-  S.pages.push(p); S.saved = false;
+  const p = { id: ++pid, quad: quad || FULL(), found: !!quad, filter: S.filter, outKey: '', url: '' };
+  setSrc(p, src);
+  S.pages.push(p); S.saved = false; saveMeta();
   process(p).then(updateThumb);
   updateThumb();
   return p;
 }
+function removePage(i) {
+  const [p] = S.pages.splice(i, 1); if (!p) return;
+  if (p.url) URL.revokeObjectURL(p.url);
+  if (p.src) { p.src.width = p.src.height = 0; p.src = null; }
+  if (PERSIST) safe(IDB.del('src', p.id));
+  saveMeta();
+}
 function updateThumb() {
   const n = S.pages.length, last = S.pages[n - 1];
-  $('toPages').disabled = !n;
+  $('toPages').disabled = !n && !S.files.length;
   $('lastThumb').querySelector('span').textContent = n;
   $('lastThumb').style.backgroundImage = last && last.url ? `url("${last.url}")` : '';
 }
@@ -287,7 +335,8 @@ async function loadFiles(files) {
       const k = Math.min(1, MAX_SRC / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      addPage(c, await detectOn(c, 1000, true)).isNew = true;
+      const p = addPage(c, await detectOn(c, 1000, true)); p.isNew = true;
+      await p.srcReady; dehydrate(p);                 // รูปต่อไปค่อยเปิด — ไม่ค้างภาพใหญ่หลายรูปพร้อมกัน
     } catch { toast('เปิดรูป ' + f.name + ' ไม่ได้'); }
   }
   $('fileIn').value = ''; $('toast').hidden = true;
@@ -295,7 +344,7 @@ async function loadFiles(files) {
 }
 
 /* ───────── ดัดภาพ + ฟิลเตอร์ ───────── */
-const keyOf = (p) => JSON.stringify([p.src.width, p.src.height, p.rv || 0, p.quad.map((q) => [q.x.toFixed(4), q.y.toFixed(4)]), p.filter]);
+const keyOf = (p) => JSON.stringify([p.w, p.h, p.rv || 0, p.quad.map((q) => [q.x.toFixed(4), q.y.toFixed(4)]), p.filter]);
 /* สัดส่วนจริงของกระดาษ (กว้าง/สูง) จากมุมที่ถ่ายเอียง — วิธีของ Zhang & He (Whiteboard scanning, 2007):
    ประมาณทางยาวโฟกัสของกล้องจากกรอบ แล้วคืนรูปทรงสี่เหลี่ยมผืนผ้าจริงในสามมิติ */
 const PAPER = [1.4142, 1.2941, 1.6471, 1.5, 1.3333, 1];        // A4/A-series, Letter, Legal, 2:3, 3:4, จัตุรัส (สูง/กว้าง)
@@ -383,15 +432,21 @@ function filterJS(c, f) {
   }
   g.putImageData(im, 0, 0); return c;
 }
-async function process(p) {
-  const key = keyOf(p); if (p.out && p.outKey === key) return p;
+let procQ = Promise.resolve();
+function process(p) { const r = procQ.then(() => process1(p)); procQ = r.catch((e) => console.warn('process', e)); return r; }   // ทีละหน้า ไม่แย่งหน่วยความจำ
+async function process1(p) {
+  const key = keyOf(p);
+  if (!S.pages.includes(p) || (p.blob && p.outKey === key)) { dehydrate(p); return p; }
   await wait(0);
+  await hydrate(p);
   const o = outSize(p);
   const c = filterJS(warp(p, o), p.filter);
-  p.out = c; p.outKey = key;
   const blob = await toBlob(c, 'image/jpeg', 0.9);
+  p.ow = c.width; p.oh = c.height; c.width = c.height = 0;
+  p.outKey = key;
   if (p.url) URL.revokeObjectURL(p.url);
   p.url = URL.createObjectURL(blob); p.blob = blob;
+  await p.srcReady; dehydrate(p);
   return p;
 }
 
@@ -399,10 +454,12 @@ async function process(p) {
 const stage = $('stage'), ecv = $('editCv'), hds = [...document.querySelectorAll('.hd')];
 let view = 'crop', fit = { s: 1, x: 0, y: 0 };
 const curP = () => S.pages[S.cur];
-function openEdit(i, from) {
+async function openEdit(i, from) {
   S.cur = i; S.from = from || 'scr-pages';
   const p = curP(); if (!p) return;
   show('scr-edit');
+  if (!p.src) { ecv.width = ecv.height = 0; $('busy').hidden = false; try { await hydrate(p); } finally { $('busy').hidden = true; } if (curP() !== p) return; }
+  S.pages.forEach((x) => { if (x !== p) dehydrate(x); });
   const left = S.pages.filter((x) => x.isNew).length;
   $('editTitle').textContent = p.isNew ? `จับมุมกระดาษ · หน้า ${i + 1}` : `หน้า ${i + 1} จาก ${S.pages.length}`;
   setView('crop');
@@ -414,8 +471,8 @@ function openEdit(i, from) {
 }
 function syncChips() { const f = curP()?.filter; document.querySelectorAll('.chips [data-f]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.f === f))); }
 function layoutEdit() {
-  const p = curP(); if (!p) return;
-  const sw = stage.clientWidth, sh = stage.clientHeight, W = p.src.width, H = p.src.height;
+  const p = curP(); if (!p?.src) return;
+  const sw = stage.clientWidth, sh = stage.clientHeight, W = p.w, H = p.h;
   const s = Math.min((sw - 48) / W, (sh - 48) / H), dpr = devicePixelRatio || 1;
   fit = { s, x: (sw - W * s) / 2, y: (sh - H * s) / 2 };
   ecv.style.left = fit.x + 'px'; ecv.style.top = fit.y + 'px'; ecv.style.width = W * s + 'px'; ecv.style.height = H * s + 'px';
@@ -423,7 +480,7 @@ function layoutEdit() {
   const g = ecv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(p.src, 0, 0, ecv.width, ecv.height);
   drawQuad();
 }
-const toScr = (q) => ({ x: fit.x + q.x * curP().src.width * fit.s, y: fit.y + q.y * curP().src.height * fit.s });
+const toScr = (q) => ({ x: fit.x + q.x * curP().w * fit.s, y: fit.y + q.y * curP().h * fit.s });
 function drawQuad() {
   const p = curP(); if (!p) return;
   const P = p.quad.map(toScr);
@@ -431,9 +488,9 @@ function drawQuad() {
   hds.forEach((h, i) => { h.style.left = P[i].x + 'px'; h.style.top = P[i].y + 'px'; h.setAttribute('aria-valuetext', `${Math.round(p.quad[i].x * 100)}%, ${Math.round(p.quad[i].y * 100)}%`); });
 }
 function loupe(i, show) {
-  const L = $('loupe'); if (!show) { L.hidden = true; return; }
+  const L = $('loupe'); if (!show || !curP()?.src) { L.hidden = true; return; }
   const p = curP(), q = p.quad[i], P = toScr(q), g = L.getContext('2d'), Z = 3, R = L.width / 2;
-  const sx = q.x * p.src.width, sy = q.y * p.src.height, span = 110 / (Z * fit.s);
+  const sx = q.x * p.w, sy = q.y * p.h, span = 110 / (Z * fit.s);
   g.fillStyle = '#000'; g.fillRect(0, 0, L.width, L.height);
   g.drawImage(p.src, sx - span / 2, sy - span / 2, span, span, 0, 0, L.width, L.height);
   g.strokeStyle = '#FFD45C'; g.lineWidth = 3; g.beginPath(); g.moveTo(R, R - 26); g.lineTo(R, R + 26); g.moveTo(R - 26, R); g.lineTo(R + 26, R); g.stroke();
@@ -446,10 +503,10 @@ hds.forEach((h) => {
   h.addEventListener('pointermove', (e) => {
     if (!drag || drag.h !== h) return;
     const r = stage.getBoundingClientRect(), p = curP();
-    p.quad[drag.i] = { x: clamp((e.clientX - r.left - fit.x) / (p.src.width * fit.s), 0, 1), y: clamp((e.clientY - r.top - fit.y) / (p.src.height * fit.s), 0, 1) };
+    p.quad[drag.i] = { x: clamp((e.clientX - r.left - fit.x) / (p.w * fit.s), 0, 1), y: clamp((e.clientY - r.top - fit.y) / (p.h * fit.s), 0, 1) };
     drawQuad(); loupe(drag.i, true);
   });
-  const end = () => { if (!drag) return; h.classList.remove('drag'); drag = null; loupe(0, false); curP().found = true; };
+  const end = () => { if (!drag) return; h.classList.remove('drag'); drag = null; loupe(0, false); curP().found = true; saveMeta(); };
   h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
   h.addEventListener('keydown', (e) => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
@@ -470,11 +527,12 @@ async function setView(v) {
   } else img.hidden = true;
 }
 function rotate(dir) {      // หมุนภาพต้นฉบับ + มุมกรอบไปด้วย (dir 1 = ขวา)
-  const p = curP(), s = p.src, c = document.createElement('canvas'); c.width = s.height; c.height = s.width;
+  const p = curP(), s = p.src; if (!s) return;
+  const c = document.createElement('canvas'); c.width = s.height; c.height = s.width;
   const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(dir * Math.PI / 2); g.drawImage(s, -s.width / 2, -s.height / 2);
-  p.src = c; p.rv = (p.rv || 0) + 1;
+  s.width = s.height = 0; setSrc(p, c); p.rv = (p.rv || 0) + 1;
   const q = p.quad.map((v) => (dir > 0 ? { x: 1 - v.y, y: v.x } : { x: v.y, y: 1 - v.x }));
-  p.quad = orderQuad(q);
+  p.quad = orderQuad(q); saveMeta();
   layoutEdit(); if (view === 'result') setView('result');
 }
 
@@ -488,7 +546,8 @@ function renderPages() {
       <span class="pg-no">${i + 1}</span>
       <div class="pg-acts"><button type="button" data-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="เลื่อนหน้า ${i + 1} ไปก่อน">◀</button><button type="button" data-edit="${i}" aria-label="ปรับกรอบหน้า ${i + 1}">✂️</button><button type="button" data-mv="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} aria-label="เลื่อนหน้า ${i + 1} ไปหลัง">▶</button><button type="button" data-del="${i}" aria-label="ลบหน้า ${i + 1}">🗑</button></div>
     </div>`).join('') : '<p class="empty">ยังไม่มีหน้าที่สแกน — กด “สแกนหน้าต่อไป” เพื่อเริ่ม</p>';
-  ['savePdf', 'saveJpg', 'shareBtn'].forEach((id) => { $(id).disabled = !n; });
+  ['savePdf', 'saveJpg', 'shareBtn', 'newDoc'].forEach((id) => { $(id).disabled = !n; });
+  renderFiles(); saveMeta();
   S.pages.forEach((p) => { if (p.outKey !== keyOf(p)) process(p).then(() => { if ($('scr-pages').classList.contains('on')) renderPages(); }); });
 }
 async function allReady() { for (const p of S.pages) await process(p); }
@@ -505,7 +564,7 @@ async function buildPDF() {
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Kids [${S.pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${n} >>`);
   for (let i = 0; i < n; i++) {
-    const p = S.pages[i], bytes = new Uint8Array(await p.blob.arrayBuffer()), w = p.out.width, h = p.out.height;
+    const p = S.pages[i], bytes = new Uint8Array(await p.blob.arrayBuffer()), w = p.ow, h = p.oh;
     let PW, PH;
     if (S.pdf === 'a4') { const land = w > h; PW = land ? 841.89 : 595.28; PH = land ? 595.28 : 841.89; }
     else { const k = 595.28 / Math.min(w, h); PW = w * k; PH = h * k; }
@@ -521,7 +580,56 @@ async function buildPDF() {
   put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
 }
-async function busyBtn(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ กำลังเตรียมไฟล์…'; try { await fn(); } catch (e) { console.error(e); toast('ทำไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง'); } finally { btn.textContent = t; btn.disabled = !S.pages.length; } }
+async function busyBtn(btn, fn, keep = false) { const t = btn.textContent; btn.disabled = true; btn.textContent = '⏳ กำลังเตรียมไฟล์…'; try { await fn(); } catch (e) { console.error(e); toast('ทำไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง'); } finally { btn.textContent = t; btn.disabled = keep ? false : !S.pages.length; } }
+
+/* ───────── หลายไฟล์: เก็บไฟล์ที่สแกนเสร็จไว้ในรายการ แล้วเริ่มไฟล์ใหม่ ───────── */
+const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+const canShareFiles = !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'application/pdf' })], 'a.pdf', { type: 'application/pdf' })] }));
+async function smallThumb(blob) {
+  try { const b = await createImageBitmap(blob), k = 220 / Math.max(b.width, b.height), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.(); return await toBlob(c, 'image/jpeg', 0.7); } catch { return null; }
+}
+function uniqName(n) { let k = 1, out = n; while (S.files.some((f) => f.name === out)) out = `${n}-${++k}`; return out; }
+async function storeDoc() {
+  const pdf = await buildPDF(), name = uniqName(safeName());
+  const f = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, blob: pdf, pages: S.pages.length, size: pdf.size, at: Date.now(), thumb: await smallThumb(S.pages[0].blob) };
+  S.files.unshift(f); if (PERSIST) await safe(IDB.put('files', f));
+  while (S.pages.length) removePage(0);
+  S.saved = true; $('fname').value = 'สแกน_' + stamp(); saveMeta(true);
+  return f;
+}
+function renderFiles() {
+  const box = $('filesBox'), n = S.files.length; box.hidden = !n;
+  $('filesCount').textContent = n;
+  (S.thumbUrls || []).forEach((u) => URL.revokeObjectURL(u)); S.thumbUrls = [];
+  $('filesList').innerHTML = S.files.map((f) => {
+    const u = f.thumb ? URL.createObjectURL(f.thumb) : ''; if (u) S.thumbUrls.push(u);
+    return `<li class="fl"><span class="fl-th" ${u ? `style="background-image:url('${u}')"` : ''}>📄</span>
+      <span class="fl-tx"><b>${f.name.replace(/[<>&"]/g, '')}.pdf</b><small>${f.pages} หน้า · ${mb(f.size)}</small></span>
+      <span class="fl-acts"><button type="button" data-fdl="${f.id}" aria-label="บันทึก ${f.name}">⬇</button>${canShareFiles ? `<button type="button" data-fsh="${f.id}" aria-label="แชร์ ${f.name}">📤</button>` : ''}<button type="button" data-fdel="${f.id}" aria-label="ลบ ${f.name}">🗑</button></span></li>`;
+  }).join('');
+  $('shareAll').hidden = !canShareFiles;
+  $('toPages').disabled = !S.pages.length && !n;
+}
+const fileOf = (f) => new File([f.blob], f.name + '.pdf', { type: 'application/pdf' });
+async function restore() {
+  if (!PERSIST) return;
+  try {
+    S.files = ((await IDB.all('files')) || []).sort((a, b) => b.at - a.at);
+    const doc = await IDB.get('kv', 'doc');
+    if (doc?.pages?.length) {
+      pid = Math.max(pid, doc.pid || 0);
+      const back = [];
+      for (const m of doc.pages) {
+        const b = await IDB.get('src', m.id); if (!b) continue;
+        back.push({ ...m, src: null, srcBlob: b, srcReady: Promise.resolve(b), outKey: '', url: '' });
+      }
+      S.pages.unshift(...back);
+      if (doc.name && !$('fname').value) $('fname').value = doc.name;
+      if (back.length) { S.saved = false; toast(`↩️ กู้คืนหน้าที่สแกนค้างไว้ ${back.length} หน้า`, 4000); back.forEach((p) => process(p).then(updateThumb)); }
+    }
+  } catch (e) { console.warn('restore', e); }
+  updateThumb(); renderFiles();
+}
 
 /* ───────── ปุ่มต่าง ๆ ───────── */
 $('shutter').onclick = () => capture(false);
@@ -536,7 +644,7 @@ $('torchBtn').onclick = async () => {
 document.querySelector('#scr-edit .seg').onclick = (e) => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
 document.querySelector('.chips').onclick = (e) => {
   const b = e.target.closest('[data-f]'); if (!b) return;
-  curP().filter = S.filter = b.dataset.f; lsSet('ds.filter', S.filter); syncChips();
+  curP().filter = S.filter = b.dataset.f; lsSet('ds.filter', S.filter); syncChips(); saveMeta();
   setView('result');
 };
 $('rotL').onclick = () => rotate(-1);
@@ -550,19 +658,19 @@ $('reDetect').onclick = async () => {
 $('fullFrame').onclick = () => { curP().quad = FULL(); setView('crop'); drawQuad(); };
 $('delPage').onclick = () => {
   const i = S.cur; if (!confirm(`ลบหน้า ${i + 1}?`)) return;
-  const [p] = S.pages.splice(i, 1); if (p?.url) URL.revokeObjectURL(p.url);
+  removePage(i);
   updateThumb(); const next = S.pages.findIndex((x) => x.isNew);
   if (next >= 0) openEdit(next, S.from); else show(S.pages.length ? 'scr-pages' : 'scr-cam');
 };
 $('editDone').onclick = () => {
-  const p = curP(); p.isNew = false; process(p).then(updateThumb);
+  const p = curP(); p.isNew = false; saveMeta(); process(p).then(updateThumb);
   const next = S.pages.findIndex((x) => x.isNew);            // นำเข้าหลายรูป: ไปจับมุมรูปถัดไป
   if (next >= 0) openEdit(next, S.from); else { show('scr-pages'); updateThumb(); }
 };
 $('editBack').onclick = () => {
   const p = curP();
   if (p?.isNew) {                                            // ยังไม่ได้ใช้ → ทิ้งแล้วกลับไปถ่ายใหม่
-    S.pages.splice(S.cur, 1); if (p.url) URL.revokeObjectURL(p.url); updateThumb();
+    removePage(S.cur); updateThumb();
     const next = S.pages.findIndex((x) => x.isNew);
     if (next >= 0) { openEdit(next, S.from); return; }
     show(S.from === 'scr-pages' && S.pages.length ? 'scr-pages' : 'scr-cam'); return;
@@ -575,7 +683,7 @@ $('pgGrid').onclick = (e) => {
   const ed = e.target.closest('[data-edit]'), mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]');
   if (ed) openEdit(+ed.dataset.edit, 'scr-pages');
   else if (mv) { const i = +mv.dataset.mv, j = i + +mv.dataset.d; [S.pages[i], S.pages[j]] = [S.pages[j], S.pages[i]]; renderPages(); updateThumb(); }
-  else if (del) { const i = +del.dataset.del; if (!confirm(`ลบหน้า ${i + 1}?`)) return; const [p] = S.pages.splice(i, 1); if (p?.url) URL.revokeObjectURL(p.url); renderPages(); updateThumb(); }
+  else if (del) { const i = +del.dataset.del; if (!confirm(`ลบหน้า ${i + 1}?`)) return; removePage(i); renderPages(); updateThumb(); }
 };
 document.querySelectorAll('#pgSize [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === S.pdf));
 $('pgSize').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; S.pdf = b.dataset.s; lsSet('ds.pdf', S.pdf); document.querySelectorAll('#pgSize [data-s]').forEach((x) => x.classList.toggle('on', x === b)); };
@@ -585,7 +693,22 @@ $('saveJpg').onclick = () => busyBtn($('saveJpg'), async () => {
   for (let i = 0; i < n; i++) { download(S.pages[i].blob, n > 1 ? `${safeName()}_${i + 1}.jpg` : `${safeName()}.jpg`); await wait(350); }
   S.saved = true; toast(`🖼 บันทึกรูป ${n} ไฟล์แล้ว`);
 });
-if (navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'application/pdf' })], 'a.pdf', { type: 'application/pdf' })] })) {
+$('newDoc').onclick = () => busyBtn($('newDoc'), async () => {
+  const f = await storeDoc(); renderPages(); updateThumb();
+  toast(`📁 เก็บ “${f.name}” (${f.pages} หน้า) แล้ว — สแกนไฟล์ใหม่ได้เลย`, 3200);
+  show('scr-cam');
+});
+$('fname').addEventListener('input', () => saveMeta());
+$('filesList').onclick = async (e) => {
+  const dl = e.target.closest('[data-fdl]'), sh = e.target.closest('[data-fsh]'), del = e.target.closest('[data-fdel]');
+  const f = S.files.find((x) => x.id === (dl || sh || del)?.dataset[dl ? 'fdl' : sh ? 'fsh' : 'fdel']); if (!f) return;
+  if (dl) download(f.blob, f.name + '.pdf');
+  else if (sh) { try { await navigator.share({ files: [fileOf(f)], title: f.name }); } catch (err) { if (err.name !== 'AbortError') toast('แชร์ไม่สำเร็จ'); } }
+  else if (del) { if (!confirm(`ลบไฟล์ “${f.name}” ออกจากเครื่องนี้?`)) return; S.files = S.files.filter((x) => x !== f); if (PERSIST) safe(IDB.del('files', f.id)); renderFiles(); }
+};
+$('saveAll').onclick = () => busyBtn($('saveAll'), async () => { for (const f of S.files) { download(f.blob, f.name + '.pdf'); await wait(450); } toast(`⬇ บันทึก ${S.files.length} ไฟล์แล้ว`); }, true);
+$('shareAll').onclick = () => busyBtn($('shareAll'), async () => { try { await navigator.share({ files: S.files.map(fileOf), title: 'ไฟล์สแกน' }); } catch (e) { if (e.name !== 'AbortError') throw e; } }, true);
+if (canShareFiles) {
   $('shareBtn').hidden = false;
   $('shareBtn').onclick = () => busyBtn($('shareBtn'), async () => {
     const f = new File([await buildPDF()], safeName() + '.pdf', { type: 'application/pdf' });
@@ -593,11 +716,13 @@ if (navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'],
   });
 }
 addEventListener('resize', () => { if ($('scr-edit').classList.contains('on')) layoutEdit(); });
-addEventListener('beforeunload', (e) => { if (S.pages.length && !S.saved) { e.preventDefault(); e.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if ($('scr-cam').classList.contains('on')) startCam(); });
+addEventListener('beforeunload', (e) => { if (!PERSIST && S.pages.length && !S.saved) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('pagehide', () => saveMeta(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCam(); saveMeta(true); } else if ($('scr-cam').classList.contains('on')) startCam(); });
 
 /* เริ่ม */
 startCam();
+restore();
 $('cvState').textContent = 'กำลังโหลด AI จับกรอบ…';
 loadSC().then((m) => {
   SC = m;
