@@ -3,8 +3,8 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261206h';
-import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261213c';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261218a';
+import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261218a';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const doneN = () => Object.keys(results).filter((s) => paper?.roster?.[s]).length;   // ไม่นับเลขที่ครูพิมพ์เองนอกรายชื่อ
@@ -112,7 +112,7 @@ function analyse(src, sw, sh, still) {
   if (same < 2) { hint('✅ อ่านได้แล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
   let warp = null; try { warp = warpSheet(src, sw, sh, r.H, g.k); } catch (e) { console.warn(e); }   // ภาพกระดาษที่ยืดตรงแล้ว (ไว้วาดผลตรวจ)
-  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null, { warp, ver });
+  showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null, { warp, ver, multi: r.multi });
   return r;
 }
 /* กรอบบนภาพกล้อง: เห็นว่าระบบจับอะไรได้แล้ว (เขียว = เจอทั้งแผ่น · ส้ม = เจอบางมุม) */
@@ -150,7 +150,7 @@ function grade(ans) { return paper.key.reduce((a, k, i) => a + (k >= 0 && ans[i]
 const keyed = () => paper.key.filter((k) => k >= 0).length;
 function showResult(sid, ans, still, v2, img) {
   const name = paper.roster?.[sid];
-  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null, unverified: !!v2?.unverified, warp: img?.warp || null, ver: img?.ver || 3, drive: '' };
+  cur = { sid, name: name || '', ans: ans.slice(), score: grade(ans), saved: false, unknown: !name, raw: v2?.raw || '', crop: v2?.crop || null, unverified: !!v2?.unverified, warp: img?.warp || null, ver: img?.ver || 3, multi: img?.multi || [], drive: '' };
   sfx.pop(); if (navigator.vibrate) navigator.vibrate(50);
   drawResult();
   if (cur.unknown) { hint(v2 ? '⚠️ อ่านเลขประจำตัวที่ฝนไม่ได้/ไม่อยู่ในห้องนี้ — <b>เลือกชื่อ หรือพิมพ์เลขประจำตัว</b> แล้วบันทึก' : '⚠️ เลขประจำตัวนี้ไม่อยู่ในรายชื่อห้องของชุดนี้'); lockUntil = Date.now() + 600000; return; }
@@ -169,6 +169,8 @@ function drawResult() {
       <div class="sr-who"><b>${esc(who)}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
       <div class="sr-score"><b>${fmtS(c.score)}</b><small>/ ${kn < paper.n ? fmtS(kn * PTS()) + ' (มีเฉลย)' : fmtS(paper.n * PTS())} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
+    ${(() => { const d = c.ans.map((a, i) => (a === -2 ? i : -1)).filter((i) => i >= 0);
+      return d.length ? `<div class="sr-dup">✋ ฝนเกิน 1 ตัวเลือก ${d.length} ข้อ — นับเป็นผิดทันที: ${d.map((i) => `ข้อ ${i + 1}${c.multi[i]?.length ? ' (' + c.multi[i].map((k) => TH[k]).join('+') + ')' : ''}`).join(', ')}</div>` : ''; })()}
     ${c.unverified ? '<div class="sr-nokey">⚠️ อ่าน QR ไม่ชัด — ระบบตรวจด้วยแบบของชุดนี้ ดูให้แน่ใจว่าเป็นกระดาษของชุด “' + esc(paper.title) + '”</div>' : ''}
     ${c.crop ? '<div class="sr-crop" title="ชื่อและเลขที่นักเรียนเขียน — ดูให้ตรงกับชื่อด้านบน"></div>' : ''}
     ${c.raw ? `<label class="sr-pick"><span>${c.unknown ? '👉 เลือกนักเรียน' : 'ไม่ใช่คนนี้? เปลี่ยน'}</span><select id="srPick"><option value="">— เลือกจากรายชื่อ —</option>${Object.entries(paper.roster || {}).sort((a, b) => (!!results[a[0]] - !!results[b[0]]) || a[0].localeCompare(b[0])).map(([s, nm]) => `<option value="${esc(s)}" ${s === c.sid ? 'selected' : ''}>${results[s] ? '✅ ' : ''}${esc(s)} ${esc(nm)}${clsOf(s) ? ' (' + esc(clsOf(s)) + ')' : ''}</option>`).join('')}</select></label>` : ''}
@@ -177,7 +179,7 @@ function drawResult() {
     ${c.warp ? `<figure class="sr-img" title="แตะเพื่อดูภาพใหญ่"></figure>${driveLine(c)}` : ''}
     <p class="sr-tip">แตะข้อเพื่อแก้คำตอบที่อ่านผิด (ก → ข → … → ว่าง)</p>
     <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i], ok = k >= 0 && a === k;
-      return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : a === -2 ? 'dup' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'ซ้ำ' : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
+      return `<button class="sr-q ${k < 0 ? 'nk' : ok ? 'ok' : a === -1 ? 'blank' : a === -2 ? 'dup' : 'bad'}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? (c.multi[i]?.length ? c.multi[i].map((k) => TH[k]).join('+') : 'ซ้ำ') : '–'}</b>${ok || k < 0 ? '' : `<small>เฉลย ${TH[k]}</small>`}</button>`; }).join('')}</div>
     <div class="sr-acts">${c.unknown ? '' : `<button class="btn ${c.saved ? 'light' : 'gold'} big" id="srSave">${c.saved ? '💾 บันทึกอีกครั้ง' : prev ? '💾 บันทึกทับ' : '💾 บันทึก'}</button>`}<button class="btn light big" id="srNext">ถัดไป ›</button></div>`;
   $('#srSave') && ($('#srSave').onclick = save);
   if (c.crop) $('#scResult .sr-crop').append(c.crop);
@@ -223,7 +225,7 @@ async function save() {
 /* ───────── ภาพผลตรวจ + Google Drive ───────── */
 function marked(c) {
   const sig = sigOf(c);
-  if (c.mk?.sig !== sig) c.mk = { sig, cv: renderMarked(c.warp, { ver: c.ver, nch: paper.nch, idLen: idLenOf(paper), key: paper.key, ans: c.ans, pts: PTS(), score: c.score, sid: c.sid, name: c.name, cls: c.sid ? clsOf(c.sid) : '', title: paper.title }) };
+  if (c.mk?.sig !== sig) c.mk = { sig, cv: renderMarked(c.warp, { ver: c.ver, nch: paper.nch, idLen: idLenOf(paper), key: paper.key, ans: c.ans, multi: c.multi, pts: PTS(), score: c.score, sid: c.sid, name: c.name, cls: c.sid ? clsOf(c.sid) : '', title: paper.title }) };
   return c.mk.cv;
 }
 const sigOf = (c) => [c.sid, c.name, c.ans.join(','), paper.key.join(',')].join('|');

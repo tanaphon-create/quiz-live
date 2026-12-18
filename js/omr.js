@@ -327,12 +327,15 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
 export function readSheet3(gray, w, h, qr, nch, idLen) {
   const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
   const { H } = loc, L = layout3(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
-  const answers = [], fills = [];
+  const answers = [], fills = [], multi = [];
   for (const q of L.qs) {
     const f = q.box.map((b) => ink(b.x, b.y, L.r - 0.55, true));
     const base = Math.min(...f), adj = f.map((v) => Math.max(0, v - Math.min(base, 0.25)));
     const on = adj.map((v, k) => [v, k]).filter(([v]) => v >= 0.3).sort((a, b) => b[0] - a[0]);
-    let a = !on.length ? -1 : on.length === 1 || on[1][0] < on[0][0] * 0.6 ? on[0][1] : -2;
+    // ฝนเกิน 1 วง = ผิดทันที · วงที่สองจางกว่ามาก (< 0.45 และ < 60% ของวงแรก) ถือเป็นรอยลบ ไม่นับ
+    const twice = (v) => v >= 0.45 || v >= on[0][0] * 0.6;
+    let a = !on.length ? -1 : on.length === 1 || !twice(on[1][0]) ? on[0][1] : -2;
+    multi.push(a === -2 ? on.filter(([v]) => twice(v)).map(([, k]) => k).sort((x, y) => x - y) : null);
     if (a === -1) {   // ไม่มีวงที่ฝนชัด แต่มีวงเดียวที่มีรอยชัดกว่าวงอื่นมาก (เช่น กากบาทในวง) → นับให้
       const ord = adj.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
       if (ord[0][0] >= 0.13 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];
@@ -340,7 +343,7 @@ export function readSheet3(gray, w, h, qr, nch, idLen) {
     answers.push(a);
     fills.push(f.map((v) => Math.round(v * 100) / 100));
   }
-  return { ok: true, answers, fills, ...readId(ink, L, L.idR), marks: loc.marks, H };
+  return { ok: true, answers, fills, multi, ...readId(ink, L, L.idR), marks: loc.marks, H };
 }
 
 /* ───────── หากระดาษจาก "สี่เหลี่ยมดำ 4 มุม" ก่อน (ไม่ต้องอ่าน QR ได้ก่อน) ─────────

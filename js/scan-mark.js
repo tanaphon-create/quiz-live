@@ -1,6 +1,6 @@
 // ภาพผลตรวจ: ยืดกระดาษคำตอบที่สแกนให้ตรง แล้ววาดวงเขียว (ถูก) / วงแดง + กากบาท (ผิด) / วงฟ้า (เฉลยของข้อที่ผิด)
-// / กรอบส้ม (ไม่ได้ฝน) / กรอบม่วง (ฝนหลายตัว) พร้อมแถบคะแนนรวมด้านบน · บันทึกลง Google Drive ผ่าน Apps Script ของครู
-import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261206h';
+// / กรอบส้ม (ไม่ได้ฝน) / กรอบม่วง + วงม่วงกากบาท (ฝนเกิน 1 ตัว = ผิด) พร้อมแถบคะแนนรวมด้านบน · บันทึกลง Google Drive ผ่าน Apps Script ของครู
+import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261218a';
 
 export const PPM = 5;          // พิกเซลต่อมิลลิเมตรของภาพผลตรวจ (A4 → 1050 × 1485)
 const STRIP = 32;              // แถบสรุปคะแนนด้านบน (มม.)
@@ -62,7 +62,11 @@ export function renderMarked(warp, o) {
     if (a === k) { n.ok++; ring(...at(a), R, C.ok, 0.65); return; }
     ring(...at(k), R, C.key, 0.6);                                   // เฉลย (วงฟ้า — ไม่ให้สับสนกับวงเขียว = ตอบถูก)
     if (a >= 0) { n.bad++; ring(...at(a), R, C.bad, 0.65); cross(...at(a), q.r * 0.75, C.bad); }
-    else if (a === -2) { n.dup++; box(q, C.dup); }
+    else if (a === -2) {                                             // ฝนเกิน 1 ตัวเลือก = ผิด · วงม่วงกากบาททุกวงที่ฝน
+      n.dup++; box(q, C.dup);
+      (o.multi?.[i] || []).forEach((j) => { ring(...at(j), R, C.dup, 0.65); cross(...at(j), q.r * 0.75, C.dup); });
+      if ((o.multi?.[i] || []).includes(k)) ring(...at(k), R + 0.85, C.key, 0.55);   // เฉลยอยู่ในวงที่ฝนด้วย → วงฟ้าวงนอกให้ยังเห็น
+    }
     else { n.blank++; box(q, C.blank); }
   });
 
@@ -96,7 +100,7 @@ export function renderMarked(warp, o) {
   leg(sym('#F87171', 'x'), `ผิด ${n.bad}`);
   leg(sym('#38BDF8'), 'เฉลย');
   leg(sym('#FBBF24', 'box'), `ไม่ได้ฝน ${n.blank}`);
-  leg(sym('#E879F9', 'box'), `ฝนหลายตัว ${n.dup}`);
+  leg(sym('#E879F9', 'box'), `ฝนเกิน 1 ตัว (ผิด) ${n.dup}`);
   if (n.nk) leg(sym('#CBD5E1', 'nk'), `ไม่มีเฉลย ${n.nk}`);
   return cv;
 }
