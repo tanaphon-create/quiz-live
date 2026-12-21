@@ -332,7 +332,9 @@ async function saveBook(pid, p) {
   const cat = 'quiz', done = [], fail = [], missing = [];
   for (const [classId, rs] of Object.entries(groups)) {
     try {
-      const j = await X.bookApi({ action: 'setexam', classId, ext: 'paper-' + pid, name: name.trim() || 'สอบ ' + p.title, max, cat, entries: rs.map((r) => ({ code: r.sid, score: r.score })) });
+      const body = { action: 'setexam', classId, ext: 'paper-' + pid, name: name.trim() || 'สอบ ' + p.title, max, cat, entries: rs.map((r) => ({ code: r.sid, score: r.score })) };
+      // สมุดคะแนน (Apps Script) ตอบช้า/หลุดได้เมื่อบันทึกหลายห้องติดกัน → ลองซ้ำเองสูงสุด 3 ครั้ง
+      let j; for (let k = 0; ; k++) { try { j = await X.bookApi(body); break; } catch (e) { if (e?.error === 'auth' || k >= 2) throw e; await new Promise((r) => setTimeout(r, 2000 * (k + 1))); } }
       done.push(`${j.cls} ${j.set.length} คน`); missing.push(...(j.missing || []));
     } catch (e) { console.error(e); if (e?.error === 'auth') return toast('ต้องล็อกอินด้วยอีเมลครูก่อน', 4000); fail.push(p.classes?.[classId] || classId); }
   }
