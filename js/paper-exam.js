@@ -89,6 +89,7 @@ function draw() {
   const subs = [...new Set(sets.map(subjOf))].sort((a, b) => a.localeCompare(b, 'th'));
   const list = Object.entries(papers).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
   X.box.innerHTML = `<div class="bk-head"><div><h2>🖨 ข้อสอบกระดาษ · สแกนตรวจด้วยกล้อง</h2><p class="muted">พิมพ์กระดาษคำตอบ <b>แบบเดียวกันทั้งห้อง</b> (พิมพ์ 1 แผ่นไปถ่ายเอกสารได้) → นักเรียนเขียน+ฝนเลขประจำตัวเอง แล้ว<b>ฝนวงกลม</b>คำตอบ → ครูสแกนด้วยมือถือ ตรวจและบันทึกคะแนนทันที</p></div>
+      <a class="btn light sm pp-xs-link" href="xscan.html" target="_blank" rel="noopener" title="กระดาษคำตอบแบบกากบาท 60 ข้อ (ซื้อจากร้าน) — เลือกรายวิชา/ห้องจากสมุดคะแนน แล้วถ่ายรูปตรวจ">✍️ ตรวจกระดาษกากบาท</a>
       <button type="button" class="pp-brand-btn" data-ppbrand title="ตั้งค่าชื่อโรงเรียนและโลโก้บนหัวกระดาษคำตอบ">${/^data:image\//.test(brand.logo) ? `<img src="${brand.logo}" alt="">` : '<i>🏫</i>'}<span><b>หัวกระดาษคำตอบ</b><small>${brand.school ? esc(brand.school) : 'ใส่ชื่อโรงเรียน + โลโก้'}</small></span><em>ตั้งค่า</em></button></div>
     <form class="pp-new" id="ppNew">
       <h3>＋ สร้างชุดข้อสอบกระดาษ</h3>

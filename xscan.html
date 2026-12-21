@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/readable.css">
 <link rel="stylesheet" href="css/scan.css?v=20261221a">
-<link rel="stylesheet" href="css/xscan.css?v=20261221a">
+<link rel="stylesheet" href="css/xscan.css?v=20261221b">
 </head>
 <body class="scan-body">
 
@@ -30,12 +30,48 @@
   </div>
 </section>
 
-<section class="screen" id="scr-scan">
+<!-- หน้าแรก: สร้างการตรวจจากสมุดคะแนน (เลือกรายวิชา → ห้อง) + รายการที่มีอยู่ -->
+<section class="screen" id="scr-home">
   <header class="sc-top">
     <a class="sc-back" href="exam.html" aria-label="กลับหน้าสอบนอกตาราง">‹</a>
+    <div class="sc-title"><b>✍️ ตรวจกระดาษกากบาท</b><small>กระดาษคำตอบแบบกากบาท 60 ข้อ · 5 ตัวเลือก</small></div>
+  </header>
+  <div class="xs-net" id="xsNet" hidden></div>
+
+  <form class="xs-card xs-new" id="xsNew" autocomplete="off">
+    <h3>＋ สร้างการตรวจใหม่</h3>
+    <p class="xs-src" id="xsSrc">กำลังโหลดรายชื่อจากสมุดคะแนน…</p>
+    <label class="xs-f"><span>รายวิชา</span><select id="nSubj" class="xs-sel"></select></label>
+    <div class="xs-f"><span>ห้องที่สอบ <small id="nClsN"></small></span><div class="xs-chips" id="nCls"></div></div>
+    <label class="xs-f"><span>ชื่อการสอบ</span><input id="nTitle" class="xs-in" maxlength="60" list="nTypes" placeholder="เช่น สอบกลางภาค"></label>
+    <datalist id="nTypes"><option>สอบกลางภาค</option><option>สอบปลายภาค</option><option>สอบย่อยครั้งที่ 1</option><option>สอบย่อยครั้งที่ 2</option><option>สอบก่อนเรียน</option><option>สอบหลังเรียน</option></datalist>
+    <div class="xs-2">
+      <label class="xs-f"><span>จำนวนข้อ (1–60)</span><input id="nN" class="xs-in" type="number" min="1" max="60" value="40" inputmode="numeric"></label>
+      <label class="xs-f"><span>คะแนนต่อข้อ</span><select id="nPts" class="xs-sel"><option value="1">1 คะแนน</option><option value="0.5">0.5 คะแนน</option></select></label>
+    </div>
+    <div class="xs-f"><span>🔑 เฉลย <small id="nKeyN"></small></span>
+      <input id="nKey" class="xs-in xs-ktxt" placeholder="พิมพ์ต่อกัน เช่น กขคงจ… หรือ 12345… (ขีด - = ยังไม่ใส่)" spellcheck="false">
+      <div class="xs-kgrid" id="nKgrid"></div>
+      <small class="xs-hint">ใส่ภายหลังได้ — ข้อที่ยังไม่มีเฉลยจะยังไม่นับคะแนน</small>
+    </div>
+    <button class="btn big green xs-go" id="nCreate" disabled>＋ สร้างแล้วเริ่มตรวจ</button>
+  </form>
+
+  <section class="xs-card">
+    <h3>📋 การตรวจที่สร้างไว้</h3>
+    <div id="xsList" class="xs-list"><p class="xs-hint">กำลังโหลด…</p></div>
+  </section>
+</section>
+
+<!-- หน้าตรวจ: เลือกชั้น + เลขที่ → ถ่ายรูป → ตรวจ/แก้ → บันทึก -->
+<section class="screen" id="scr-scan">
+  <header class="sc-top">
+    <a class="sc-back" href="xscan.html" id="xsBack" aria-label="กลับรายการการตรวจ">‹</a>
     <div class="sc-title"><b id="xsTitle">กำลังโหลด…</b><small id="xsSub"></small></div>
+    <button class="sc-count xs-keybtn" id="xsKeyBtn" type="button">🔑 เฉลย</button>
     <span class="sc-count" id="xsCount">0/0</span>
   </header>
+  <div class="xs-net" id="xsNet2" hidden></div>
 
   <section class="xs-card" id="xsPick">
     <div class="xs-row">
@@ -55,6 +91,17 @@
   <section class="xs-card xs-res" id="xsRes" hidden></section>
 </section>
 
-<script type="module" src="js/xscan.js?v=20261221a"></script>
+<dialog class="sc-dlg xs-dlg" id="keyDlg">
+  <form method="dialog" id="keyForm">
+    <div class="sc-dhead"><b>🔑 แก้เฉลย</b><button class="btn light sm" value="cancel">ปิด</button></div>
+    <input id="kKey" class="xs-in xs-ktxt" spellcheck="false" autocomplete="off">
+    <small class="xs-hint" id="kKeyN"></small>
+    <div class="xs-kgrid" id="kKgrid"></div>
+    <p class="xs-hint">บันทึกแล้ว คะแนนของนักเรียนที่ตรวจไปแล้วจะคิดใหม่ตามเฉลยใหม่ทันที</p>
+    <button class="btn green" id="kSave" value="save">💾 บันทึกเฉลย</button>
+  </form>
+</dialog>
+
+<script type="module" src="js/xscan.js?v=20261221b"></script>
 </body>
 </html>

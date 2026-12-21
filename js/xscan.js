@@ -1,19 +1,21 @@
 // ตรวจ "กระดาษคำตอบแบบกากบาท" (แบบซื้อจากร้าน 60 ข้อ ไม่มี QR/เลขประจำตัวให้ฝน)
-// ครูเลือก ชั้น + เลขที่ → ถ่ายรูป → ระบบหาตาราง + จุดกากบาท → ครูตรวจ/แตะแก้ → บันทึกลงผลสอบชุดนี้
-// ผลอยู่ที่เดียวกับการสแกนแบบปกติ (quiz/banks/{uid}/papers/{pid}/results/{sid}) จึงใช้ปุ่ม "บันทึกลงสมุดคะแนน" เดิมได้เลย
+// หน้าแรก: สร้างการตรวจจากรายชื่อในสมุดคะแนน (เลือกรายวิชา → ห้อง) · หน้าตรวจ: ชั้น + เลขที่ → ถ่ายรูป → ตรวจ/แตะแก้ → บันทึก
+// ผลอยู่ที่เดียวกับข้อสอบกระดาษ (quiz/banks/{uid}/papers/{pid}/results/{sid}) → ใช้ปุ่ม "บันทึกลงสมุดคะแนน" เดิมในหน้าสอบนอกตารางได้
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
 import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221a';
 
-const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10;
-const qs = new URLSearchParams(location.search), PID = qs.get('p') || '';
-let DB, me = '', paper = null, results = {}, groups = [], cls = '', sel = '', cur = null;
+const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
+const qs = new URLSearchParams(location.search);
+let PID = qs.get('p') || '';
+let DB, me = '', book = null, papers = {}, paper = null, results = {}, groups = [], cls = '', sel = '', cur = null, offs = [];
 
-const ready = connect({ host: true }).then((d) => { DB = d; d.onUser(onUser); return d; })
+/* ───── เข้าสู่ระบบ ───── */
+const ready = connect({ host: true }).then((d) => { DB = d; d.onUser(onUser); d.connected?.(netState); return d; })
   .catch((e) => { console.error(e); $('#loginMsg').textContent = 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; });
 async function onUser(u) {
-  if (u && isTeacher(u)) { if (me === u.uid) return; me = u.uid; return start(); }
+  if (u && isTeacher(u)) { if (me === u.uid) return; me = u.uid; flushPending(); return PID ? openPaper(PID) : home(); }
   me = ''; show('login');
   const wrong = u && !u.isAnonymous;
   $('#loginMsg').innerHTML = wrong ? `⛔ อีเมล <b>${esc(u.email)}</b> ไม่มีสิทธิ์` : '';
@@ -22,92 +24,248 @@ async function onUser(u) {
 $('#loginBtn').onclick = async () => { if (!(await ready)) return; try { await DB.signIn(); } catch (e) { $('#loginMsg').textContent = e.code === 'auth/popup-closed-by-user' ? '' : 'ล็อกอินไม่สำเร็จ ลองใหม่อีกครั้ง'; } };
 $('#switchBtn').onclick = () => DB.signOut();
 
+/* ───── ความเสถียร: สถานะเน็ต · คิวบันทึกในเครื่อง · เตือนก่อนปิดหน้า ───── */
+let online = true;
+function netState(on) {
+  online = on && navigator.onLine !== false;
+  for (const id of ['#xsNet', '#xsNet2']) { const n = $(id); if (!n) continue; const q = pendingCount(); n.hidden = online && !q; n.textContent = !online ? `📴 ออฟไลน์ — ตรวจต่อได้ คะแนนเก็บไว้ในเครื่อง${q ? ` (${q} รายการ)` : ''} แล้วจะส่งให้เองเมื่อมีเน็ต` : q ? `⏳ กำลังส่งคะแนนที่ค้าง ${q} รายการ…` : ''; }
+  if (online) flushPending();
+}
+addEventListener('online', () => netState(true)); addEventListener('offline', () => netState(false));
+const PKEY = () => `xscan.pending.${me}`;
+const readQ = () => { try { return JSON.parse(localStorage.getItem(PKEY()) || '{}'); } catch { return {}; } };
+const writeQ = (q) => { try { localStorage.setItem(PKEY(), JSON.stringify(q)); } catch (e) { console.warn('queue', e); } };
+const pendingCount = () => (me ? Object.keys(readQ()).length : 0);
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+const qKey = (path, kind) => (kind === 'update' ? `${path}#${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : path);
+// เขียนแบบมีคิว: เก็บลงเครื่องก่อน → ส่ง → สำเร็จค่อยลบออกจากคิว (ปิดหน้า/เน็ตหลุดกลางทางก็ไม่หาย)
+async function safeWrite(path, val, kind = 'set') {
+  const k = qKey(path, kind), q = readQ(), at = Date.now(); q[k] = { p: path, v: val, k: kind, at }; writeQ(q);
+  try { await withTimeout(kind === 'update' ? DB.update(path, val) : DB.set(path, val), 9000); const q2 = readQ(); if (q2[k]?.at === at) { delete q2[k]; writeQ(q2); } netState(online); return true; }
+  catch (e) { console.warn('write queued', path, e); netState(false); return false; }
+}
+let flushing = false;
+async function flushPending() {
+  if (flushing || !me || !DB) return; const q = readQ(), ks = Object.keys(q); if (!ks.length) return;
+  flushing = true;
+  try { for (const k of ks.sort((a, b) => q[a].at - q[b].at)) { const it = q[k], p = it.p || k; try { await withTimeout(it.k === 'update' ? DB.update(p, it.v) : DB.set(p, it.v), 9000); const q2 = readQ(); if (q2[k]?.at === it.at) { delete q2[k]; writeQ(q2); } } catch { break; } } }
+  finally { flushing = false; const n = pendingCount(); for (const id of ['#xsNet', '#xsNet2']) { const el = $(id); if (el && online && !n) el.hidden = true; } }
+}
+addEventListener('beforeunload', (e) => { if ((cur && !cur.saved) || pendingCount()) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ───── รายชื่อจากสมุดคะแนน (มีสำเนาในเครื่องไว้ใช้ตอนเน็ตไม่ดี) ───── */
+async function bookApi(body) {
+  const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
+  const r = await withTimeout(fetch(SCOREBOOK_API, { method: 'POST', body: JSON.stringify({ ...body, idToken: tok }) }), 20000);
+  const j = await r.json(); if (!j.ok) throw j; return j;
+}
+// มีสำเนาในเครื่อง → ใช้ทันที แล้วดึงของใหม่เบื้องหลัง (เน็ตช้าก็เริ่มตรวจได้เลย) · ไม่มีสำเนา → รอดึง
+let bookReq = null;
+function fetchBook() {
+  const CK = `xscan.classes.${me}`;
+  return (bookReq ||= bookApi({ action: 'classes' }).then((j) => { const c = j.classes || []; try { localStorage.setItem(CK, JSON.stringify({ at: Date.now(), c })); } catch {} return c; })
+    .catch((e) => { console.warn('classes', e); return null; }).finally(() => { bookReq = null; }));
+}
+async function loadBook(onFresh) {
+  if (book && !book.cachedAt) return book;
+  if (!book) { try { const c = JSON.parse(localStorage.getItem(`xscan.classes.${me}`) || 'null'); if (c?.c?.length) { book = c.c; book.cachedAt = c.at; } } catch {} }
+  if (book) { fetchBook().then((c) => { if (c?.length) { book = c; onFresh?.(); } }); return book; }
+  const c = await fetchBook(); if (c) book = c;
+  return book;
+}
+const subjOf = (c) => String(c.subject || '').trim() || NOSUB;
+const clsSort = (a, b) => String(a.name).localeCompare(String(b.name), 'th', { numeric: true });
+const sidOf = (s) => String(s.code || '').replace(/\D/g, '');
+
+/* ───── เฉลย: ช่องพิมพ์ + ปุ่มกดรายข้อ (ใช้ทั้งตอนสร้างและตอนแก้) ───── */
+const parseKey = (t, n) => { const out = []; for (const ch of String(t)) { const i = TH.indexOf(ch); if (i >= 0) out.push(i); else if (/[1-5]/.test(ch)) out.push(+ch - 1); else if (ch === '-' || ch === '_' || ch === '?') out.push(-1); if (out.length >= n) break; } while (out.length < n) out.push(-1); return out; };
+const keyTxt = (k) => k.map((v) => (v >= 0 ? TH[v] : '-')).join('');
+function keyEditor(inp, grid, cnt, getN, key) {
+  const st = { key: key.slice() };
+  const draw = () => {
+    const n = getN(); st.key = st.key.slice(0, n); while (st.key.length < n) st.key.push(-1);
+    grid.innerHTML = st.key.map((k, i) => `<div class="xs-kq${k < 0 ? ' miss' : ''}"><i>${i + 1}</i>${TH.map((t, c) => `<button type="button" data-kq="${i}" data-kc="${c}" class="${k === c ? 'on' : ''}">${t}</button>`).join('')}</div>`).join('');
+    cnt.textContent = `ใส่แล้ว ${st.key.filter((k) => k >= 0).length}/${n} ข้อ`;
+  };
+  inp.value = keyTxt(st.key).replace(/-+$/, '');
+  inp.oninput = () => { st.key = parseKey(inp.value, getN()); draw(); };
+  grid.onclick = (e) => { const b = e.target.closest('[data-kq]'); if (!b) return; const i = +b.dataset.kq, c = +b.dataset.kc; st.key[i] = st.key[i] === c ? -1 : c; inp.value = keyTxt(st.key).replace(/-+$/, ''); draw(); };
+  st.draw = draw; draw(); return st;
+}
+
+/* ───── หน้าแรก ───── */
+let ked = null;
+async function home() {
+  PID = ''; paper = null; offs.forEach((f) => f()); offs = [];
+  history.replaceState(null, '', location.pathname + (qs.has('local') ? '?local=1' : ''));
+  show('home'); netState(online);
+  ked = keyEditor($('#nKey'), $('#nKgrid'), $('#nKeyN'), () => nVal(), []);
+  $('#nN').oninput = () => ked.draw();
+  const [ps] = await Promise.all([DB.get(`quiz/banks/${me}/papers`).catch(() => null), loadBook(() => { if (!PID) drawNew(); })]);
+  papers = ps || {}; drawList(); drawNew();
+}
+const nVal = () => Math.max(1, Math.min(XMAX, Math.round(+$('#nN').value || 1)));
+function drawNew() {
+  const b = book || [];
+  if (!b.length) { $('#xsSrc').innerHTML = '⚠️ โหลดรายชื่อจากสมุดคะแนนไม่ได้ <button type="button" class="btn light sm" id="nRetry">ลองใหม่</button>'; $('#nRetry').onclick = async () => { book = null; $('#xsSrc').textContent = 'กำลังโหลด…'; await loadBook(); drawNew(); }; $('#nCreate').disabled = true; $('#nSubj').innerHTML = ''; $('#nCls').innerHTML = ''; return; }
+  const subs = [...new Set(b.map(subjOf))].sort((x, y) => (x === NOSUB) - (y === NOSUB) || x.localeCompare(y, 'th', { numeric: true }));
+  $('#xsSrc').innerHTML = `👥 รายชื่อจากสมุดคะแนน ${b.length} ห้อง${b.cachedAt ? ` <small>(สำเนาในเครื่อง ${new Date(b.cachedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })} — เน็ตไม่ดี)</small>` : ''}`;
+  const keep = $('#nSubj').value;
+  $('#nSubj').innerHTML = subs.map((s) => `<option value="${esc(s)}">${esc(s)} (${b.filter((c) => subjOf(c) === s).length} ห้อง)</option>`).join('');
+  if (subs.includes(keep)) $('#nSubj').value = keep;
+  $('#nSubj').onchange = drawCls; drawCls();
+}
+function drawCls() {
+  const s = $('#nSubj').value, list = (book || []).filter((c) => subjOf(c) === s).sort(clsSort);
+  $('#nCls').innerHTML = list.map((c) => `<label class="xs-chip"><input type="checkbox" data-cls="${esc(c.id)}" checked><span>${esc(c.name)} <small>${(c.students || []).length}</small></span></label>`).join('');
+  $('#nCls').onchange = clsCount; clsCount();
+}
+function clsCount() {
+  const ids = [...document.querySelectorAll('#nCls [data-cls]:checked')].map((i) => i.dataset.cls), n = (book || []).filter((c) => ids.includes(c.id)).reduce((t, c) => t + (c.students || []).length, 0);
+  $('#nClsN').textContent = ids.length ? `· ${ids.length} ห้อง ${n} คน` : '· ⚠ ยังไม่ได้เลือก'; $('#nCreate').disabled = !ids.length;
+}
+$('#xsNew').onsubmit = async (e) => {
+  e.preventDefault();
+  const ids = [...document.querySelectorAll('#nCls [data-cls]:checked')].map((i) => i.dataset.cls); if (!ids.length) return toast('เลือกห้องอย่างน้อย 1 ห้อง');
+  const n = nVal(), key = ked.key.slice(0, n), miss = key.filter((k) => k < 0).length, subj = $('#nSubj').value;
+  if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ\nสร้างไปก่อนได้ แล้วกด “🔑 เฉลย” ในหน้าตรวจภายหลัง`)) return;
+  const roster = {}, rosterCls = {}, classes = {}, picked = (book || []).filter((c) => ids.includes(c.id)).sort(clsSort);
+  for (const c of picked) { classes[c.id] = String(c.name || '').slice(0, 40); for (const s of c.students || []) { const k = sidOf(s); if (k) { roster[k] = String(s.name || '').slice(0, 60); rosterCls[k] = c.id; } } }
+  const d = new Date(), m = d.getMonth(), be = d.getFullYear() + 543, ay = m < 4 ? { year: String(be - 1), term: '2' } : m < 10 ? { year: String(be), term: '1' } : { year: String(be), term: '2' };
+  const sm = /^([ก-ฮA-Za-z]{1,2}\s?\d{4,5})\s+(.+)$/.exec(subj === NOSUB ? '' : subj);
+  const title = $('#nTitle').value.trim() || `สอบ ${n} ข้อ`;
+  const rec = { title, subject: sm ? sm[2] : subj === NOSUB ? '' : subj, subjCode: sm ? sm[1] : '', pts: $('#nPts').value === '0.5' ? 0.5 : 1, term: ay.term, year: ay.year,
+    sheetOnly: true, xsheet: true, sheetV: 3, idLen: 5, classId: '', className: picked.map((c) => c.name).join(', '), clsSel: picked.map((c) => c.id), roster, rosterCls, classes, n, key, nch: Array(n).fill(5), createdAt: Date.now() };
+  const pid = 'p' + Date.now().toString(36), btn = $('#nCreate'); btn.disabled = true; btn.textContent = 'กำลังสร้าง…';
+  const ok = await safeWrite(`quiz/banks/${me}/papers/${pid}`, rec);
+  btn.textContent = '＋ สร้างแล้วเริ่มตรวจ'; btn.disabled = false;
+  if (!ok) toast('ยังส่งไม่ถึงเซิร์ฟเวอร์ — เก็บไว้ในเครื่องแล้ว จะส่งให้เมื่อมีเน็ต', 4000);
+  papers[pid] = rec; $('#nTitle').value = ''; $('#nKey').value = ''; openPaper(pid, rec);
+};
+function drawList() {
+  const list = Object.entries(papers).filter(([, p]) => p && (p.xsheet || ((p.n || 0) <= XMAX && (p.nch || []).length && (p.nch || []).every((c) => c === 5)))).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+  $('#xsList').innerHTML = list.length ? list.map(([pid, p]) => { const tot = Object.keys(p.roster || {}).length, done = Object.keys(p.results || {}).length; return `<button type="button" class="xs-item" data-pid="${esc(pid)}"><span><b>${esc(p.title)}</b><small>${esc([p.subjCode, p.subject].filter(Boolean).join(' ') || 'ไม่ระบุวิชา')} · ${esc(p.className || '')}</small></span><em>${done}/${tot}<small>${p.n} ข้อ</small></em></button>`; }).join('')
+    : '<p class="xs-hint">ยังไม่มี — สร้างการตรวจใหม่ด้านบน</p>';
+  $('#xsList').onclick = (e) => { const b = e.target.closest('[data-pid]'); if (b) openPaper(b.dataset.pid); };
+}
+$('#xsBack').onclick = (e) => { e.preventDefault(); if (cur && !cur.saved && !confirm('ผลตรวจล่าสุดยังไม่ได้บันทึก — ออกเลยไหม?')) return; cur = null; home(); };
+
+/* ───── หน้าตรวจ ───── */
 const PTS = () => (+paper.pts === 0.5 ? 0.5 : 1);
 const fmtS = (v) => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1));
 const NQ = () => Math.min(paper.n, XMAX);
-const grade = (ans) => paper.key.reduce((a, k, i) => a + (i < ans.length && k >= 0 && ans[i] === k ? 1 : 0), 0) * PTS();
+const gradeWith = (key, ans) => key.reduce((a, k, i) => a + (i < ans.length && k >= 0 && ans[i] === k ? 1 : 0), 0) * PTS();
+const grade = (ans) => gradeWith(paper.key || [], ans);
 const total = () => paper.n * PTS();
-const stu = (sid) => { for (const g of groups) { const s = g.list.find((x) => x.sid === sid); if (s) return s; } return null; };
+const stu = (sid) => { for (const g of groups) { const s = g.list.find((x) => x.sid === sid); if (s) return { ...s, cls: g.id }; } return null; };
 
-async function bookApi(body) {
-  const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
-  const r = await fetch(SCOREBOOK_API, { method: 'POST', body: JSON.stringify({ ...body, idToken: tok }) });
-  const j = await r.json(); if (!j.ok) throw j; return j;
-}
-
-async function start() {
-  show('scan');
-  paper = PID ? await DB.get(`quiz/banks/${me}/papers/${PID}`) : null;
-  if (!paper) { $('#xsTitle').textContent = 'ไม่พบชุดข้อสอบนี้'; $('#xsSub').textContent = 'เปิดจากหน้า สอบนอกตาราง → ข้อสอบกระดาษ'; $('#xsPick').hidden = $('#xsShot').hidden = true; return; }
+async function openPaper(pid, rec) {
+  PID = pid; cur = null; sel = ''; offs.forEach((f) => f()); offs = [];
+  history.replaceState(null, '', `${location.pathname}?p=${encodeURIComponent(pid)}${qs.has('local') ? '&local=1' : ''}`);
+  show('scan'); netState(online); $('#xsRes').hidden = true;
+  paper = rec || (await DB.get(`quiz/banks/${me}/papers/${pid}`).catch(() => null)) || papers[pid] || null;
+  if (!paper) { $('#xsTitle').textContent = 'ไม่พบการตรวจนี้'; $('#xsSub').textContent = 'กด ‹ เพื่อกลับไปสร้างใหม่'; $('#xsPick').hidden = $('#xsShot').hidden = true; return; }
+  $('#xsPick').hidden = $('#xsShot').hidden = false;
+  if (!paper.key) paper.key = Array(paper.n).fill(-1);
+  results = { ...(paper.results || {}), ...localResults() };
   $('#xsTitle').textContent = paper.title;
-  $('#xsSub').textContent = `${paper.className} · ${paper.n} ข้อ${paper.n > XMAX ? ` (กระดาษนี้มี ${XMAX} ข้อ)` : ''}`;
-  await buildGroups();
-  DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = v || {}; drawPick(); });
-  DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) drawRes(); } });
+  drawSub();
+  await loadBook(() => { if (PID === pid) { buildGroups(); drawPick(); } }); buildGroups(); drawPick();
+  const base = `quiz/banks/${me}/papers/${PID}`;
+  const o1 = DB.on(`${base}/results`, (v) => { results = { ...(v || {}), ...localResults() }; drawPick(); });
+  const o2 = DB.on(`${base}/key`, (k) => { if (k) { paper.key = k; drawSub(); if (cur) drawRes(); } });
+  offs = [o1, o2].filter((f) => typeof f === 'function');
 }
+function drawSub() {
+  const miss = (paper.key || []).slice(0, paper.n).filter((k) => k < 0).length;
+  $('#xsSub').textContent = `${[paper.subjCode, paper.subject].filter(Boolean).join(' ') || paper.className} · ${paper.n} ข้อ${miss ? ` · ⚠ ยังไม่มีเฉลย ${miss} ข้อ` : ''}${paper.n > XMAX ? ` (กระดาษนี้มี ${XMAX} ข้อ)` : ''}`;
+  $('#xsKeyBtn').classList.toggle('warn', miss > 0);
+}
+// ผลที่บันทึกไว้ในเครื่องแต่ยังส่งไม่ถึง → ให้เห็นเป็น "ตรวจแล้ว" ด้วย
+function localResults() { const q = readQ(), out = {}, pre = `quiz/banks/${me}/papers/${PID}/results/`; for (const k in q) { const p = q[k].p || k; if (p.startsWith(pre) && q[k].k === 'set') out[p.slice(pre.length)] = { ...q[k].v, pending: true }; } return out; }
 
-/* รายชื่อแยกห้อง เรียงตามเลขที่ (ลำดับในสมุดคะแนน) */
-async function buildGroups() {
+/* รายชื่อแยกห้อง เรียงตามเลขที่ = ลำดับในสมุดคะแนน (ดึงสดทุกครั้ง นักเรียนที่เพิ่มทีหลังก็มี) */
+function buildGroups() {
   const roster = paper.roster || {}, byCls = {};
   for (const sid of Object.keys(roster)) { const c = paper.rosterCls?.[sid] ?? (paper.classId || '_'); (byCls[c] ||= []).push(sid); }
-  let book = null; try { book = (await bookApi({ action: 'classes' })).classes || null; } catch (e) { console.warn('classes', e); }
-  const ids = (paper.clsSel?.length ? paper.clsSel : Object.keys(byCls)).filter((c) => byCls[c]?.length);
+  const ids = [...new Set([...(paper.clsSel || []), ...Object.keys(byCls)])];
   groups = ids.map((c) => {
-    const name = paper.classes?.[c] || paper.className || 'ห้อง';
-    const bc = book?.find((k) => k.id === c);
+    const bc = (book || []).find((k) => k.id === c);
+    const name = bc?.name || paper.classes?.[c] || paper.className || 'ห้อง';
     let list;
     if (bc) {
-      const inSet = new Set(byCls[c]);
-      list = (bc.students || []).map((s, i) => ({ sid: String(s.code || '').replace(/\D/g, ''), no: s.no ?? i + 1, name: s.name })).filter((s) => inSet.has(s.sid));
-      for (const sid of byCls[c]) if (!list.some((s) => s.sid === sid)) list.push({ sid, no: list.length + 1, name: roster[sid] });
-    } else list = byCls[c].sort().map((sid, i) => ({ sid, no: i + 1, name: roster[sid], guess: true }));
+      list = (bc.students || []).map((s, i) => ({ sid: sidOf(s), no: i + 1, name: s.name })).filter((s) => s.sid);
+      for (const sid of byCls[c] || []) if (!list.some((s) => s.sid === sid)) list.push({ sid, no: '–', name: roster[sid], gone: true });
+    } else list = (byCls[c] || []).sort().map((sid, i) => ({ sid, no: i + 1, name: roster[sid], guess: true }));
     return { id: c, name, list };
-  }).sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
-  cls = groups[0]?.id || '';
-  $('#xsCls').innerHTML = groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} (${g.list.length} คน)</option>`).join('');
-  $('#xsCls').onchange = (e) => { cls = e.target.value; sel = ''; drawPick(); };
+  }).filter((g) => g.list.length).sort(clsSort);
+  if (!groups.some((g) => g.id === cls)) cls = groups[0]?.id || '';
+  $('#xsCls').innerHTML = groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} (${g.list.filter((s) => !s.gone).length} คน)</option>`).join('');
+  $('#xsCls').value = cls;
+  $('#xsCls').onchange = (e) => { if (!leaveCur()) { e.target.value = cls; return; } cls = e.target.value; sel = ''; drawPick(); };
 }
+const leaveCur = () => { if (cur && !cur.saved && !confirm('ผลตรวจที่ค้างอยู่ยังไม่ได้บันทึก — ทิ้งไปเลยไหม?')) return false; if (cur && !cur.saved) { cur = null; $('#xsRes').hidden = true; } return true; };
 
 function drawPick() {
-  const g = groups.find((x) => x.id === cls); if (!g) return;
-  const done = Object.keys(results).filter((s) => paper.roster?.[s]).length, all = groups.reduce((a, x) => a + x.list.length, 0);
-  $('#xsCount').textContent = `✅ ${done}/${all}`;
-  $('#xsNums').innerHTML = g.list.map((s) => { const r = results[s.sid]; return `<button type="button" role="listitem" class="xs-n${r ? ((+r.score || 0) >= PASS_AT ? ' done pass' : ' done fail') : ''}${sel === s.sid ? ' on' : ''}" data-sid="${esc(s.sid)}" title="${esc(s.name)}"><b>${esc(s.no)}</b>${r ? `<small>${fmtS(+r.score || 0)}</small>` : ''}</button>`; }).join('');
+  const g = groups.find((x) => x.id === cls); if (!g) { $('#xsNums').innerHTML = '<p class="xs-hint">ไม่มีรายชื่อ — ตรวจสมุดคะแนน</p>'; return; }
+  const all = groups.flatMap((x) => x.list.filter((s) => !s.gone)), done = all.filter((s) => results[s.sid]).length;
+  $('#xsCount').textContent = `✅ ${done}/${all.length}`;
+  $('#xsNums').innerHTML = g.list.map((s) => { const r = results[s.sid]; return `<button type="button" role="listitem" class="xs-n${r ? ((+r.score || 0) >= PASS_AT ? ' done pass' : ' done fail') : ''}${r?.pending ? ' pend' : ''}${sel === s.sid ? ' on' : ''}" data-sid="${esc(s.sid)}" title="${esc(s.name)}"><b>${esc(s.no)}</b>${r ? `<small>${fmtS(+r.score || 0)}${r.pending ? '⏳' : ''}</small>` : ''}</button>`; }).join('');
   const s = sel && stu(sel), r = sel && results[sel];
   $('#xsWho').innerHTML = s ? `<b>เลขที่ ${esc(s.no)} · ${esc(s.name)}</b><small>${esc(s.sid)}${r ? ` · ตรวจแล้ว ${fmtS(+r.score || 0)} คะแนน (ถ่ายใหม่ = แทนที่)` : ''}</small>`
     : `เลือกเลขที่ของนักเรียนก่อนถ่ายรูป${g.list.some((x) => x.guess) ? '<small>⚠ โหลดเลขที่จากสมุดคะแนนไม่ได้ — เรียงตามเลขประจำตัวแทน ตรวจชื่อก่อนบันทึก</small>' : ''}`;
   $('#xsCamBtn').classList.toggle('off', !sel);
 }
-$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b) return; sel = b.dataset.sid; drawPick(); if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } };
+$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b || b.dataset.sid === sel) return; if (!leaveCur()) return; sel = b.dataset.sid; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick(); };
 
-/* ───── ถ่ายรูป / อ่าน ───── */
-for (const id of ['#xsFile', '#xsFile2']) $(id).onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+/* ───── อ่านรูป (ในเธรดแยก ถ้าเครื่องไม่รองรับก็อ่านในหน้า) ───── */
+let W = null;
+function readAsync(img, n) {
+  return new Promise((res) => {
+    const local = () => { try { res(readXSheet(img, n)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221b', import.meta.url), { type: 'module' }); } catch { W = null; }
+    if (!W) return local();
+    const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
+    W.onmessage = (e) => { clearTimeout(t); res(e.data); };
+    W.onerror = (e) => { e.preventDefault?.(); clearTimeout(t); W?.terminate(); W = null; local(); };
+    W.postMessage({ img, n });
+  });
+}
+let busy = false;
+async function onPhoto(e) {
+  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
   if (!sel) return toast('เลือกเลขที่ของนักเรียนก่อน');
-  const img = new Image(); img.src = URL.createObjectURL(f);
-  try { await img.decode(); } catch { return toast('เปิดรูปไม่ได้'); }
-  const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(img.src);
+  if (busy) return; busy = true;
+  const sid = sel, url = URL.createObjectURL(f), img = new Image();
   $('#xsRes').hidden = false; $('#xsRes').innerHTML = '<p class="xs-busy">⏳ กำลังหาตารางและเครื่องหมายกากบาท…</p>';
-  await new Promise((r) => setTimeout(r, 30));
-  let r; try { r = readXSheet({ data: cx.getImageData(0, 0, w, h).data, w, h }, NQ()); } catch (err) { console.error(err); r = { ok: false }; }
-  if (!r.ok) {
-    cur = null;
-    $('#xsRes').innerHTML = `<div class="xs-err"><b>หาตารางคำตอบไม่เจอ</b><p>ถ่ายใหม่ให้เห็น <b>แถบเลขข้อสีน้ำตาลครบทั้ง 4 แถว</b> (ข้อ 1–15, 16–30, 31–45, 46–60) ตรง ๆ ไม่เอียงมาก แสงพอ ไม่มีเงามือบัง</p></div>`;
-    return;
-  }
-  const s = stu(sel);
-  cur = { sid: sel, name: s?.name || paper.roster?.[sel] || '', no: s?.no, ans: r.ans.slice(0, NQ()), unsure: r.unsure.slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv, edited: false };
-  drawRes();
-  $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
+  try {
+    img.src = url; await img.decode();
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+    const r = await readAsync({ data: cx.getImageData(0, 0, w, h).data, w, h }, NQ());
+    if (sid !== sel) return; // ระหว่างรอ ครูเปลี่ยนนักเรียน
+    if (!r?.ok) {
+      cur = null;
+      $('#xsRes').innerHTML = `<div class="xs-err"><b>หาตารางคำตอบไม่เจอ</b><p>ถ่ายใหม่ให้เห็น <b>แถบเลขข้อสีน้ำตาลครบทั้ง 4 แถว</b> (ข้อ 1–15, 16–30, 31–45, 46–60) ตรง ๆ ไม่เอียงมาก แสงพอ ไม่มีเงามือบัง</p></div>`;
+      return;
+    }
+    const s = stu(sid);
+    cur = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans: r.ans.slice(0, NQ()), unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv, edited: false, saved: false };
+    drawRes();
+    $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    console.error(err); cur = null;
+    $('#xsRes').innerHTML = '<div class="xs-err"><b>เปิดรูปไม่ได้</b><p>ลองถ่ายใหม่ หรือเลือกรูป .jpg / .png จากเครื่อง</p></div>';
+  } finally { URL.revokeObjectURL(url); busy = false; }
+}
+for (const id of ['#xsFile', '#xsFile2']) $(id).onchange = onPhoto;
 
 function drawRes() {
   const c = cur; if (!c) return;
   c.score = grade(c.ans);
   const ok = c.score >= PASS_AT, nUns = c.unsure.filter((u, i) => u && !c.fixed?.[i]).length, dup = c.ans.map((a, i) => (a === -2 ? i + 1 : 0)).filter(Boolean);
-  const prev = results[c.sid];
+  const prev = results[c.sid], key = paper.key || [];
   $('#xsRes').innerHTML = `
     <div class="sr-head"><div class="sr-who"><b>เลขที่ ${esc(c.no ?? '')} · ${esc(c.name)}</b><small>${esc(c.sid)}${prev ? ` · เดิม ${fmtS(+prev.score || 0)} คะแนน` : ''}</small></div>
       <div class="sr-score ${ok ? 'pass' : 'fail'}"><b>${fmtS(c.score)}</b><small>/ ${fmtS(total())} · ${ok ? 'ผ่าน' : 'ไม่ผ่าน'}</small></div></div>
@@ -116,11 +274,12 @@ function drawRes() {
     <p class="sr-tip">แตะช่องในภาพ หรือแตะข้อด้านล่าง เพื่อแก้คำตอบ</p>
     ${nUns ? `<div class="xs-warn">⚠ ระบบไม่แน่ใจ ${nUns} ข้อ (กรอบส้ม) — ดูภาพแล้วแก้ถ้าไม่ตรง</div>` : ''}
     ${dup.length ? `<div class="sr-dup">✋ กาเกิน 1 ช่อง ${dup.length} ข้อ — นับเป็นผิด: ข้อ ${dup.join(', ')}</div>` : ''}
-    <div class="sr-grid">${c.ans.map((a, i) => { const k = paper.key[i]; const cl = a === -2 ? 'dup' : a < 0 ? 'blank' : k < 0 ? 'nk' : a === k ? 'ok' : 'bad'; return `<button type="button" class="sr-q ${cl}${c.unsure[i] && !c.fixed?.[i] ? ' uns' : ''}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'เกิน' : '–'}</b><small>${k >= 0 && a !== k ? 'เฉลย ' + TH[k] : ''}</small></button>`; }).join('')}</div>
+    ${key.slice(0, paper.n).some((k) => k < 0) ? '<div class="sr-nokey">ยังมีข้อที่ไม่มีเฉลย — ข้อนั้นยังไม่นับคะแนน (กด 🔑 เฉลย ด้านบน)</div>' : ''}
+    <div class="sr-grid">${c.ans.map((a, i) => { const k = key[i] ?? -1; const cl = a === -2 ? 'dup' : a < 0 ? 'blank' : k < 0 ? 'nk' : a === k ? 'ok' : 'bad'; return `<button type="button" class="sr-q ${cl}${c.unsure[i] && !c.fixed?.[i] ? ' uns' : ''}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'เกิน' : '–'}</b><small>${k >= 0 && a !== k ? 'เฉลย ' + TH[k] : ''}</small></button>`; }).join('')}</div>
     <div class="sr-acts"><button class="btn green" id="xsSave">💾 บันทึกคะแนน</button><label class="btn light">📸 ถ่ายใหม่<input type="file" accept="image/*" capture="environment" id="xsFile3" hidden></label></div>`;
   paint();
   $('#xsSave').onclick = save;
-  $('#xsFile3').onchange = $('#xsFile').onchange;
+  $('#xsFile3').onchange = onPhoto;
   $('#xsRes').querySelector('.sr-grid').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const i = +b.dataset.q, a = c.ans[i]; setAns(i, a < 0 ? 0 : a >= XCH - 1 ? -1 : a + 1); };
 }
 function setAns(i, a) { cur.ans[i] = a; cur.edited = true; (cur.fixed ||= {})[i] = true; drawRes(); }
@@ -128,19 +287,20 @@ function setAns(i, a) { cur.ans[i] = a; cur.edited = true; (cur.fixed ||= {})[i]
 /* วาดภาพตาราง (ครอบเฉพาะตาราง) + กรอบผลรายช่อง */
 function paint() {
   const c = cur, cv = $('#xsCv'); if (!cv) return;
-  const pts = c.blocks.flatMap((b) => [...b.left, ...b.right]);
+  const key = paper.key || [], pts = c.blocks.flatMap((b) => [...b.left, ...b.right]);
   const x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - 70), x1 = Math.min(c.cv.width, Math.max(...pts.map((p) => p[0])) + 20);
   const y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - 20), y1 = Math.min(c.cv.height, Math.max(...pts.map((p) => p[1])) + 20);
-  const W = Math.min(1100, x1 - x0), s = W / (x1 - x0), H = Math.round((y1 - y0) * s);
-  cv.width = W; cv.height = H; c.view = { x0, y0, s };
-  const g = cv.getContext('2d'); g.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, 0, 0, W, H);
+  const W0 = Math.max(1, Math.min(1100, x1 - x0)), s = W0 / Math.max(1, x1 - x0), H = Math.max(1, Math.round((y1 - y0) * s));
+  cv.width = W0; cv.height = H;
+  const g = cv.getContext('2d'); g.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, 0, 0, W0, H);
   const P = (p) => [(p[0] - x0) * s, (p[1] - y0) * s];
-  const quad = (q, col, lw, dash) => { g.beginPath(); q.map(P).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.setLineDash(dash || []); g.lineWidth = lw; g.strokeStyle = col; g.stroke(); g.setLineDash([]); };
-  const fill = (q, col) => { g.beginPath(); q.map(P).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fillStyle = col; g.fill(); };
+  const path = (q) => { g.beginPath(); q.map(P).forEach((p, j) => (j ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); };
+  const quad = (q, col, lw, dash) => { path(q); g.setLineDash(dash || []); g.lineWidth = lw; g.strokeStyle = col; g.stroke(); g.setLineDash([]); };
+  const fill = (q, col) => { path(q); g.fillStyle = col; g.fill(); };
   for (let i = 0; i < c.ans.length; i++) {
     const bl = c.blocks[Math.floor(i / XROWS)]; if (!bl) continue;
-    const r = i % XROWS, a = c.ans[i], k = paper.key[i], q = (ch) => cellQuad(bl, r, ch);
-    if (a === -2) { c.scores[i].forEach((v, ch) => { if (v >= c.on * 0.8) { fill(q(ch), 'rgba(162,28,175,.22)'); quad(q(ch), '#A21CAF', 3); } }); }
+    const r = i % XROWS, a = c.ans[i], k = key[i] ?? -1, q = (ch) => cellQuad(bl, r, ch);
+    if (a === -2) { (c.scores[i] || []).forEach((v, ch) => { if (v >= c.on * 0.8) { fill(q(ch), 'rgba(162,28,175,.22)'); quad(q(ch), '#A21CAF', 3); } }); }
     else if (a >= 0) { const good = k < 0 || a === k; fill(q(a), good ? 'rgba(22,163,74,.22)' : 'rgba(225,29,72,.22)'); quad(q(a), good ? '#16A34A' : '#E11D48', 3); }
     if (k >= 0 && a !== k) quad(q(k), '#0EA5E9', 3, [6, 4]);
     if (c.unsure[i] && !c.fixed?.[i]) { const row = [q(0)[0], q(XCH - 1)[1], q(XCH - 1)[2], q(0)[3]]; quad(row, '#F59E0B', 3, [3, 3]); }
@@ -163,16 +323,34 @@ function inQuad(p, q) {
 }
 
 async function save() {
-  const c = cur; if (!c) return;
-  const b = $('#xsSave'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
-  try {
-    const ans = Array.from({ length: paper.n }, (_, i) => (i < c.ans.length ? c.ans[i] : -1));
-    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans, score: c.score, at: Date.now(), src: 'xmark', picked: true, ...(c.edited ? { edited: true } : {}) });
-    toast(`💾 บันทึกแล้ว · เลขที่ ${c.no ?? ''} ได้ ${fmtS(c.score)} คะแนน`);
-    // ไปเลขที่ถัดไปที่ยังไม่ได้ตรวจ
-    const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((s) => s.sid === c.sid) : -1;
-    const next = g?.list.slice(idx + 1).find((s) => !results[s.sid] && s.sid !== c.sid);
-    sel = next?.sid || ''; cur = null; $('#xsRes').hidden = true; drawPick();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'); b.disabled = false; b.textContent = '💾 บันทึกคะแนน'; }
+  const c = cur; if (!c || c.saving) return;
+  c.saving = true; const b = $('#xsSave'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
+  const base = `quiz/banks/${me}/papers/${PID}`;
+  const ans = Array.from({ length: paper.n }, (_, i) => (i < c.ans.length ? c.ans[i] : -1));
+  const rec = { sid: c.sid, name: c.name, ans, score: c.score, at: Date.now(), src: 'xmark', picked: true, ...(c.edited ? { edited: true } : {}) };
+  // นักเรียนที่เพิ่มในสมุดคะแนนหลังสร้างการตรวจ → เพิ่มเข้ารายชื่อของการตรวจนี้ด้วย (ให้ปุ่มบันทึกลงสมุดคะแนนเห็น)
+  if (!paper.roster?.[c.sid] && c.cls) { const up = { [`roster/${c.sid}`]: c.name, [`rosterCls/${c.sid}`]: c.cls }; (paper.roster ||= {})[c.sid] = c.name; (paper.rosterCls ||= {})[c.sid] = c.cls; safeWrite(base, up, 'update'); }
+  const ok = await safeWrite(`${base}/results/${c.sid}`, rec);
+  c.saved = true; results[c.sid] = ok ? rec : { ...rec, pending: true };
+  toast(ok ? `💾 บันทึกแล้ว · เลขที่ ${c.no ?? ''} ได้ ${fmtS(c.score)} คะแนน` : `📴 เก็บไว้ในเครื่องแล้ว (เลขที่ ${c.no ?? ''}) — จะส่งให้เองเมื่อมีเน็ต`, 3000);
+  const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((s) => s.sid === c.sid) : -1;
+  const next = g?.list.slice(idx + 1).find((s) => !results[s.sid] && !s.gone);
+  sel = next?.sid || ''; cur = null; $('#xsRes').hidden = true; drawPick();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+/* ───── แก้เฉลย (คิดคะแนนคนที่ตรวจแล้วใหม่) ───── */
+let kst = null;
+$('#xsKeyBtn').onclick = () => {
+  if (!paper) return;
+  kst = keyEditor($('#kKey'), $('#kKgrid'), $('#kKeyN'), () => Math.min(paper.n, XMAX), (paper.key || []).slice(0, paper.n));
+  $('#keyDlg').showModal();
+};
+$('#keyForm').onsubmit = async (e) => {
+  if (e.submitter?.value !== 'save' || !kst) return;
+  const key = Array.from({ length: paper.n }, (_, i) => kst.key[i] ?? paper.key?.[i] ?? -1), base = `quiz/banks/${me}/papers/${PID}`, up = { key };
+  for (const [sid, r] of Object.entries(results)) if (Array.isArray(r?.ans) && !r.pending) { const sc = gradeWith(key, r.ans); if (sc !== r.score) up[`results/${sid}/score`] = sc; }
+  paper.key = key; drawSub(); if (cur) drawRes();
+  const ok = await safeWrite(base, up, 'update');
+  toast(ok ? `🔑 บันทึกเฉลยแล้ว${Object.keys(up).length > 1 ? ` · คิดคะแนนใหม่ ${Object.keys(up).length - 1} คน` : ''}` : '📴 เก็บเฉลยไว้ในเครื่อง จะส่งให้เมื่อมีเน็ต', 3000);
+};
