@@ -331,7 +331,7 @@ const rotBy = (img, deg) => (deg === 0 ? img : deg === 90 ? rot90(img, true) : d
 // ลองตามลำดับ: มุมที่เคยใช้ได้ล่าสุด → 0° → 90° → 270° (→ 180° ถ้ากลับหัว) · คืน rot = องศาที่หมุน (ตามเข็ม) ให้หน้าเว็บหมุนภาพแสดงผลตาม
 export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
   if (manual) return { ...readX1(img, n, manual, opt), rot: 0 };
-  const order = [...new Set([opt.rot || 0, 0, 90, 270])], tried = new Set();
+  const order = opt.rots || [...new Set([opt.rot || 0, 0, 90, 270])], tried = new Set();
   let best = null;
   const tryRot = (rot) => { tried.add(rot); const r = readX1(rotBy(img, rot), n, null, opt); return { ...r, rot }; };
   for (const rot of order) {

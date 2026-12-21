@@ -97,10 +97,14 @@ function draw() {
         <button type="button" data-ppmode="sheet" class="${mode === 'sheet' ? 'on' : ''}">📄 กระดาษคำตอบอย่างเดียว (ใส่เฉลยเอง)</button>
         <button type="button" data-ppmode="bank" class="${mode === 'bank' ? 'on' : ''}">📚 ใช้ชุดข้อสอบจากคลัง</button>
       </div>
+      <div class="pp-sheettype"><span>ชนิดกระดาษคำตอบที่นักเรียนใช้</span><div class="seg" role="group" aria-label="ชนิดกระดาษคำตอบ">
+        <button type="button" data-ppsheet="sys" class="${sheetType === 'sys' ? 'on' : ''}">🖨 กระดาษของระบบ<small>พิมพ์เอง · ฝนวงกลม + เลขประจำตัว</small></button>
+        <button type="button" data-ppsheet="x" class="${sheetType === 'x' ? 'on' : ''}">🟫 กระดาษกากบาทแถบน้ำตาล<small>ซื้อจากร้าน · 60 ข้อ 5 ตัวเลือก</small></button>
+      </div></div>
       ${mode === 'sheet' ? `<p class="hint">ใช้กับข้อสอบที่ครูมีอยู่แล้ว (ข้อสอบกระดาษ/สไลด์) — ระบบทำกระดาษคำตอบ (แผ่นเดียวกันทั้งห้อง) + สแกนตรวจ · เฉลยใส่ตอนนี้หรือใส่ภายหลังก็ได้</p>
       ${headFields(saved.head)}
       <div class="ex-grid2">
-        <label class="field"><span>จำนวนข้อ (1–${MAXQ})</span><input class="input" type="number" id="ppN" min="1" max="${MAXQ}" value="${draft.n}"></label>
+        <label class="field"><span>จำนวนข้อ (1–${sheetType === 'x' ? 60 : MAXQ})</span><input class="input" type="number" id="ppN" min="1" max="${sheetType === 'x' ? 60 : MAXQ}" value="${draft.n}"></label>
         <label class="field"><span>จำนวนตัวเลือกต่อข้อ</span><select class="input" id="ppNC">${[5, 4, 3, 2].map((v) => `<option value="${v}" ${draft.nc === v ? 'selected' : ''}>${v} ตัวเลือก (${TH.slice(0, v).join(' ')})</option>`).join('')}</select></label>
       </div>
       <label class="field"><span>🔑 เฉลย — พิมพ์เร็ว (ก ข ค ง จ หรือ 1 2 3 4 5 · ขีด - = ยังไม่ใส่) หรือกดเลือกด้านล่าง</span><input class="input pp-ktxt" id="ppKeyTxt" value="${esc(keyTxt(draft.key))}" autocomplete="off" spellcheck="false"></label>
@@ -127,7 +131,7 @@ async function createSheet() {
   if (miss && !confirm(`ยังไม่ได้ใส่เฉลย ${miss} ข้อ\nสร้างไปก่อนได้ — พิมพ์กระดาษคำตอบได้เลย แล้วกด “🔑 แก้เฉลย” ภายหลัง (ข้อที่ยังไม่มีเฉลยจะยังไม่นับคะแนน)`)) return;
   const R = allRoster(sel), roster = R.roster;
   const pid = 'p' + Date.now().toString(36);
-  const rec = { ...head, title, sheetOnly: true, sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: draft.n, key: draft.key.slice(), nch: Array(draft.n).fill(draft.nc), createdAt: Date.now() };
+  const rec = { ...head, title, sheetOnly: true, ...(sheetType === 'x' ? { xsheet: true } : {}), sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: draft.n, key: draft.key.slice(), nch: Array(draft.n).fill(draft.nc), createdAt: Date.now() };
   $('#ppCreate').disabled = true;
   try { await X.DB.set(`quiz/banks/${X.me()}/papers/${pid}`, rec); papers[pid] = rec; view.open = pid; saved = {}; draft = { n: 20, nc: 4, key: Array(20).fill(-1) }; draw(); toast('สร้างแล้ว — กด “🖨 พิมพ์กระดาษคำตอบ” ได้เลย (แผ่นเดียวกันทั้งห้อง)', 4000); }
   catch (err) { console.error(err); toast('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง'); $('#ppCreate').disabled = false; }
@@ -188,21 +192,25 @@ function card(pid, p) {
   const avg = done ? Object.values(res).reduce((a, r) => a + (r.score || 0), 0) / done : 0;
   const open = view.open === pid;
   return `<article class="pp-card${open ? ' open' : ''}">
-    <div class="pp-top"><div><b>📄 ${esc(p.title)}${p.sheetOnly ? ' <span class="pp-tag">กระดาษคำตอบอย่างเดียว</span>' : ''}${keyMissing(p) ? ` <span class="pp-tag warn">🔑 ยังไม่ใส่เฉลย ${keyMissing(p)} ข้อ</span>` : ''}</b><small>📘 ${esc(subjOf(p))} · 🏫 ${esc(p.className)} · ${p.n} ข้อ${ptsOf(p) === 0.5 ? ' (หาร 2)' : ''}${p.year ? ` · ${p.term === '3' ? 'ฤดูร้อน' : 'ภาค ' + esc(p.term)}/${esc(p.year)}` : ''} · ${new Date(p.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
+    <div class="pp-top"><div><b>📄 ${esc(p.title)}${p.xsheet ? ' <span class="pp-tag xs">🟫 กระดาษกากบาทแถบน้ำตาล</span>' : p.sheetOnly ? ' <span class="pp-tag">กระดาษคำตอบอย่างเดียว</span>' : ''}${keyMissing(p) ? ` <span class="pp-tag warn">🔑 ยังไม่ใส่เฉลย ${keyMissing(p)} ข้อ</span>` : ''}</b><small>📘 ${esc(subjOf(p))} · 🏫 ${esc(p.className)} · ${p.n} ข้อ${ptsOf(p) === 0.5 ? ' (หาร 2)' : ''}${p.year ? ` · ${p.term === '3' ? 'ฤดูร้อน' : 'ภาค ' + esc(p.term)}/${esc(p.year)}` : ''} · ${new Date(p.createdAt).toLocaleDateString('th-TH', { dateStyle: 'medium' })}</small></div>
       <div class="pp-stat"><b>${done}</b>/${total} ตรวจแล้ว${done ? ` · เฉลี่ย ${avg.toFixed(1)}/${fmtS(p.n * ptsOf(p))}` : ''}<div class="rm-bar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></div></div></div>
     <div class="pp-acts">
       ${p.questions ? `<button class="btn light sm" data-pp="paper" data-id="${pid}">🖨 พิมพ์ข้อสอบ</button>` : ''}
-      <button class="btn light sm" data-pp="head" data-id="${pid}">✏️ หัวกระดาษ</button>
+      ${p.xsheet ? '' : `<button class="btn light sm" data-pp="head" data-id="${pid}">✏️ หัวกระดาษ</button>`}
       <button class="btn light sm" data-pp="key" data-id="${pid}">🔑 แก้เฉลย</button>
-      <button class="btn light sm" data-pp="sheets" data-id="${pid}">🖨 พิมพ์กระดาษคำตอบ</button>
-      <a class="btn gold sm" href="${scanUrl(pid)}" target="_blank" rel="noopener">📷 สแกนตรวจ</a>
-      <a class="btn light sm" href="${scanUrl(pid, 'xscan.html')}" target="_blank" rel="noopener" title="กระดาษคำตอบแบบกากบาท 60 ข้อ (ซื้อจากร้าน) — เลือกชั้น/เลขที่ แล้วถ่ายรูป">✍️ ตรวจกระดาษกากบาท</a>
+      ${p.xsheet ? '' : `<button class="btn light sm" data-pp="sheets" data-id="${pid}">🖨 พิมพ์กระดาษคำตอบ</button>`}
+      <a class="btn gold sm" href="${scanUrl(pid, pageOf(p))}" target="_blank" rel="noopener">📷 สแกนตรวจ${p.xsheet ? ' (กากบาท)' : ''}</a>
+      ${p.xsheet || canX(p) ? `<button class="btn light sm" data-pp="swap" data-id="${pid}" title="เปลี่ยนชนิดกระดาษคำตอบของชุดนี้">🔁 ${p.xsheet ? 'ใช้กระดาษของระบบ' : 'ใช้กระดาษกากบาทแทน'}</button>` : ''}
       <button class="btn light sm" data-pp="toggle" data-id="${pid}">${open ? '▲ ซ่อนผล' : '📊 ผลคะแนน / เช็คชื่อ'}</button>
       <button class="btn green sm" data-pp="book" data-id="${pid}" ${done ? '' : 'disabled'}>💾 บันทึกลงสมุดคะแนน</button>
       <button class="btn light sm ex-danger" data-pp="del" data-id="${pid}" title="ลบ">🗑</button>
     </div>
     ${open ? detail(pid, p) : ''}</article>`;
 }
+// ชุดที่ใช้กระดาษกากบาท (แถบน้ำตาล) → หน้าตรวจกากบาท · ชุดอื่น → หน้าสแกนกระดาษของระบบ
+const pageOf = (p) => (p?.xsheet ? 'xscan.html' : 'scan.html');
+const canX = (p) => (p.n || 0) <= 60 && (p.nch || []).every((c) => c <= 5);
+let sheetType = (() => { try { return localStorage.getItem('pp.sheetType') === 'x' ? 'x' : 'sys'; } catch { return 'sys'; } })();
 const scanUrl = (pid, page = 'scan.html') => { const u = new URL(page, location.href); u.search = ''; u.searchParams.set('p', pid); if (X.DB.mode === 'local' && new URLSearchParams(location.search).has('local')) u.searchParams.set('local', '1'); return u.href; };
 // เกณฑ์ผ่าน: ได้ 10 คะแนนขึ้นไป = ผ่าน (เขียว) · น้อยกว่า = ไม่ผ่าน (แดง)
 export const PASS_AT = 10;
@@ -213,7 +221,7 @@ function detail(pid, p) {
   const byCls = {}; for (const [sid] of roster) { const c = clsNameOf(p, sid) || '-'; (byCls[c] ||= [0, 0])[1]++; if (res[sid]) byCls[c][0]++; }
   const right = p.key.map((k, i) => Object.values(res).filter((r) => k >= 0 && r.ans?.[i] === k).length), done = Object.keys(res).length || 1;
   return `<div class="pp-detail">
-    <div class="pp-scanqr"><div id="ppQr-${pid}" class="pp-qr"></div><div><b>📱 เปิดหน้าสแกนบนมือถือครู</b><small>สแกน QR นี้ด้วยกล้องมือถือ (ต้องล็อกอินบัญชีครู) แล้วส่องกระดาษคำตอบทีละแผ่น — ระบบอ่านเลขประจำตัวจากวงที่นักเรียนฝน ตรวจ และบันทึกให้ทันที</small><code>${esc(scanUrl(pid))}</code></div></div>
+    <div class="pp-scanqr"><div id="ppQr-${pid}" class="pp-qr"></div><div><b>📱 เปิดหน้าสแกนบนมือถือครู</b><small>${p.xsheet ? 'สแกน QR นี้ด้วยกล้องมือถือ (ต้องล็อกอินบัญชีครู) → เลือกชั้น → ส่องกระดาษกากบาททีละแผ่นตามลำดับเลขที่ — ระบบตรวจและบันทึกให้ทันที' : 'สแกน QR นี้ด้วยกล้องมือถือ (ต้องล็อกอินบัญชีครู) แล้วส่องกระดาษคำตอบทีละแผ่น — ระบบอ่านเลขประจำตัวจากวงที่นักเรียนฝน ตรวจ และบันทึกให้ทันที'}</small><code>${esc(scanUrl(pid, pageOf(p)))}</code></div></div>
     <h4>🔑 เฉลย และร้อยละที่ตอบถูกรายข้อ</h4>
     <div class="pp-key">${p.key.map((k, i) => `<span class="${k < 0 ? 'nokey' : right[i] / done < 0.5 && Object.keys(res).length ? 'hard' : ''}"><i>${i + 1}</i><b>${k >= 0 ? TH[k] : '–'}</b><small>${Object.keys(res).length ? Math.round((right[i] / done) * 100) + '%' : ''}</small></span>`).join('')}</div>
     <h4>✅ เช็คชื่อ / คะแนนรายคน <small class="muted">${Object.keys(res).length}/${roster.length} คน${p.rosterCls && !Object.keys(res).length ? ' · ตารางจะแสดงเฉพาะห้องที่สแกนแล้ว' : ''}</small></h4>
@@ -227,7 +235,7 @@ function detail(pid, p) {
 function onChange(e) {
   const t = e.target;
   if (t.dataset?.cls != null) { pickCount(t.closest('.pp-cls')); return; }
-  if (t.id === 'ppN' || t.id === 'ppNC') { readDraft(); draft.n = Math.max(1, Math.min(MAXQ, +$('#ppN').value || 1)); draft.nc = +$('#ppNC').value || 4; draft.key = Array.from({ length: draft.n }, (_, i) => (draft.key[i] != null && draft.key[i] < draft.nc ? draft.key[i] : -1)); draw(); }
+  if (t.id === 'ppN' || t.id === 'ppNC') { readDraft(); draft.n = Math.max(1, Math.min(sheetType === 'x' ? 60 : MAXQ, +$('#ppN').value || 1)); draft.nc = +$('#ppNC').value || 4; draft.key = Array.from({ length: draft.n }, (_, i) => (draft.key[i] != null && draft.key[i] < draft.nc ? draft.key[i] : -1)); draw(); }
   if (t.id === 'ppKeyTxt') { draft.key = parseKey(t.value, draft.n, Array(draft.n).fill(draft.nc)); readDraft(); draw(); }
   if (t.id === 'kdTxt' && keyEdit) { keyEdit.key = parseKey(t.value, keyEdit.p.n, keyEdit.p.nch); drawKeyDlg(); }
 }
@@ -238,6 +246,12 @@ async function onClick(e) {
   if (ca) { const box = document.getElementById(ca.dataset.clsall + 'Cls'), all = box.querySelectorAll('[data-cls]'), on = [...all].every((i) => i.checked); all.forEach((i) => { i.checked = !on; }); pickCount(box); return; }
   if (e.target.closest('[data-ppbrand]')) return openBrandDlg();
   const md = e.target.closest('[data-ppmode]'); if (md) { readDraft(); mode = md.dataset.ppmode; draw(); return; }
+  const st = e.target.closest('[data-ppsheet]');
+  if (st) {
+    readDraft(); sheetType = st.dataset.ppsheet; try { localStorage.setItem('pp.sheetType', sheetType); } catch {}
+    if (sheetType === 'x') { draft.n = Math.min(draft.n, 60); draft.nc = 5; draft.key = draft.key.slice(0, draft.n); while (draft.key.length < draft.n) draft.key.push(-1); }
+    draw(); return;
+  }
   const kq = e.target.closest('[data-kq]');
   if (kq) {
     const grid = kq.closest('[data-kgrid]').dataset.kgrid, i = +kq.dataset.kq, c = +kq.dataset.kc;
@@ -254,23 +268,29 @@ async function onClick(e) {
   if (a === 'key') return openKeyDlg(pid, p);
   if (a === 'head') return openHeadDlg(pid, p);
   if (a === 'sheets') return printSheets(pid, p);
+  if (a === 'swap') {
+    const toX = !p.xsheet;
+    if (!confirm(toX ? `เปลี่ยน “${p.title}” เป็นกระดาษกากบาทแถบน้ำตาล (ซื้อจากร้าน)?\nปุ่ม 📷 สแกนตรวจ จะเปิดหน้าตรวจกากบาท (เลือกชั้น → เลขที่) · ผลที่ตรวจไว้แล้วยังอยู่` : `เปลี่ยน “${p.title}” กลับเป็นกระดาษของระบบ (ฝนวงกลม)?`)) return;
+    try { await X.DB.update(`quiz/banks/${X.me()}/papers/${pid}`, { xsheet: toX ? true : null }); if (toX) p.xsheet = true; else delete p.xsheet; draw(); if (view.open === pid) drawQr(pid); toast(toX ? 'เปลี่ยนเป็นกระดาษกากบาทแล้ว' : 'เปลี่ยนเป็นกระดาษของระบบแล้ว'); } catch { toast('บันทึกไม่สำเร็จ — ลองใหม่'); }
+    return;
+  }
   if (a === 'csv') return csv(p);
   if (a === 'book') return saveBook(pid, p);
   if (a === 'del') { if (!confirm(`ลบชุด “${p.title}” (${p.className})?\nผลการสแกนในชุดนี้จะหายด้วย (คะแนนที่บันทึกลงสมุดคะแนนแล้วยังอยู่)`)) return; await X.DB.remove(`quiz/banks/${X.me()}/papers/${pid}`); delete papers[pid]; draw(); toast('ลบแล้ว'); }
 }
-function drawQr(pid) { const el = document.getElementById('ppQr-' + pid); if (el && window.QRCode) { el.innerHTML = ''; new window.QRCode(el, { text: scanUrl(pid), width: 132, height: 132, colorDark: '#2B2350', colorLight: '#ffffff' }); } }
+function drawQr(pid) { const el = document.getElementById('ppQr-' + pid); if (el && window.QRCode) { el.innerHTML = ''; new window.QRCode(el, { text: scanUrl(pid, pageOf(papers[pid])), width: 132, height: 132, colorDark: '#2B2350', colorLight: '#ffffff' }); } }
 
 async function create() {
   const set = X.sets()[$('#ppSet').value];
   if (!set) return toast('เลือกชุดข้อสอบก่อน');
   if (!classes?.length) return toast('โหลดรายชื่อจากสมุดคะแนนไม่ได้ — ลองรีเฟรช');
-  const qs = set.questions.filter(usableQ).slice(0, MAXQ);
+  const qs = set.questions.filter(usableQ).slice(0, sheetType === 'x' ? 60 : MAXQ);
   const questions = qs.map((q) => { const ch = (q.choices || []).slice(0, q.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')); while (ch.length > 2 && !ch[ch.length - 1].trim()) ch.pop(); return { text: String(q.text), choices: ch }; });
   const sel = readPick('pp'); if (!sel.length) { document.getElementById('ppCls')?.scrollIntoView({ block: 'center' }); return toast('เลือกห้องที่เข้าสอบอย่างน้อย 1 ห้อง'); }
   const R = allRoster(sel);
   const pid = 'p' + Date.now().toString(36);
   const head = readHead();
-  const rec = { ...head, title: head.title || set.title, subject: head.subject || set.subject || '', sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), setId: set.id, classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: qs.length, key: qs.map((q) => Math.min(+q.correct || 0, (q.type === 'tf' ? 2 : 4) - 1)), nch: questions.map((q) => Math.min(5, q.choices.length)), questions, createdAt: Date.now() };
+  const rec = { ...head, title: head.title || set.title, subject: head.subject || set.subject || '', ...(sheetType === 'x' ? { xsheet: true } : {}), sheetV: 3, idLen: idLenOf({ roster: allRoster().roster }), setId: set.id, classId: '', className: clsLabel(sel), clsSel: sel, ...R, n: qs.length, key: qs.map((q) => Math.min(+q.correct || 0, (q.type === 'tf' ? 2 : 4) - 1)), nch: questions.map((q) => Math.min(5, q.choices.length)), questions, createdAt: Date.now() };
   $('#ppCreate').disabled = true;
   try { await X.DB.set(`quiz/banks/${X.me()}/papers/${pid}`, rec); papers[pid] = rec; view.open = pid; draw(); drawQr(pid); toast('สร้างแล้ว — พิมพ์ข้อสอบและกระดาษคำตอบได้เลย', 4000); }
   catch (err) { console.error(err); toast('สร้างไม่สำเร็จ ลองใหม่อีกครั้ง'); $('#ppCreate').disabled = false; }

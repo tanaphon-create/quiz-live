@@ -4,7 +4,7 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221e';
+import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221h';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -221,11 +221,11 @@ $('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b
 
 /* ───── อ่านรูป (ในเธรดแยก ถ้าเครื่องไม่รองรับก็อ่านในหน้า) ───── */
 let W = null;
-function readAsync(img, n, manual = null) {
+function readAsync(img, n, manual = null, extra = {}) {
   return new Promise((res) => {
-    const opt = { type: TYPE, rot: lastRot };
+    const opt = { type: TYPE, rot: lastRot, ...extra };
     const local = () => { try { const v = readXSheet(img, n, manual, opt); if (v?.ok) lastRot = v.rot || 0; res(v); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221e', import.meta.url), { type: 'module' }); } catch { W = null; }
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221h', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
     W.onmessage = (e) => { clearTimeout(t); if (e.data?.ok) lastRot = e.data.rot || 0; res(e.data); };
@@ -439,7 +439,7 @@ function autoSel() {
 }
 
 /* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
-let flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
+let seenAt = 0, flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
 const video = $('#xsVideo'), fcv = document.createElement('canvas');
 const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
 $('#xsCamOn').onclick = startCam;
@@ -463,32 +463,32 @@ async function tick() {
   if (!sel) { hint('เลือกเลขที่ด้านบนก่อน (หรือตรวจครบห้องแล้ว)'); return wait(500); }
   const vw = video.videoWidth, vh = video.videoHeight; if (!vw || liveBusy) return wait(300);
   liveBusy = true;
-  const k = Math.min(1, 1600 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+  const k = Math.min(1, 1280 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
   fcv.width = w; fcv.height = h; const g = fcv.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, w, h);
   const sid = sel; let r;
-  try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ()); } catch { r = null; }
+  try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ(), null, miss % 4 === 3 ? {} : { rots: [lastRot] }); } catch { r = null; }
   liveBusy = false;
   if (!liveOn) return;
   if (sid !== sel) { agree = null; return wait(100); }
   if (!r?.ok) {
     agree = null; miss++;
-    if (miss >= 3) needClear = false;   // ต้องหายไปต่อเนื่อง ~1 วิ ถึงนับว่าเอาแผ่นออกแล้ว (กันภาพเบลอเฟรมเดียวทำให้บันทึกซ้ำให้คนถัดไป)
+    if (performance.now() - seenAt > 700) needClear = false;   // ต้องหายไปต่อเนื่อง ~1 วิ ถึงนับว่าเอาแผ่นออกแล้ว (กันภาพเบลอเฟรมเดียวทำให้บันทึกซ้ำให้คนถัดไป)
     const f = r?.found || 0;
     hint(f ? `เห็นแถบเลขข้อ ${f}/4 แถว — ถอยกล้องออกให้เห็นครบทั้ง 4 แถว` : miss > 12 ? `ยังหาตารางไม่เจอ — ลองเปลี่ยนชนิดกระดาษ (ตอนนี้: ${TYPE === 'brown' ? 'แถบน้ำตาล' : TYPE === 'gray' ? 'ขาวดำ' : 'ไม่แน่ใจ'}) หรือเพิ่มแสง` : 'ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)');
-    return wait(200);
+    return wait(needClear ? 60 : 120);
   }
-  miss = 0;
+  miss = 0; seenAt = performance.now();
   const diff = (a, b) => a.reduce((t, v, i) => t + (v !== b[i] ? 1 : 0), 0);
   // แผ่นเดิมยังอยู่ (คำตอบต่างจากแผ่นที่เพิ่งบันทึกไม่มาก) → ไม่บันทึกซ้ำให้คนถัดไป · แผ่นใหม่ของคนอื่นคำตอบจะต่างกันมาก
-  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
+  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(150); }
   needClear = false;
   // อ่าน 2 ครั้งต่างกันไม่เกิน 2 ข้อ → บันทึก (ข้อที่อ่านไม่ตรงกันติดป้าย "ไม่แน่ใจ" ให้ครูดู)
-  if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(60); }
+  if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(0); }
   r.unsure = r.ans.map((v, i) => !!(r.unsure?.[i] || v !== agree.ans[i]));
   agree = null; lastAns = r.ans.slice(); needClear = true;
   const snap0 = document.createElement('canvas'); snap0.width = w; snap0.height = h; snap0.getContext('2d').drawImage(fcv, 0, 0);
   await liveSave(r, sid, rotC(snap0, r.rot));
-  wait(400);
+  wait(150);
 }
 async function liveSave(r, sid, snap) {
   const s = stu(sid), ans = r.ans.slice(0, NQ()), score = grade(ans), nUns = (r.unsure || []).slice(0, NQ()).filter(Boolean).length;
@@ -498,7 +498,7 @@ async function liveSave(r, sid, snap) {
   const f = $('#xsFlash'); f.hidden = false; f.className = 'xs-flash xs-flash-res';
   f.innerHTML = `<canvas class="xs-flash-cv"></canvas><div class="xs-flash-bar ${score >= PASS_AT ? 'pass' : 'fail'}">✅ เลขที่ ${esc(c.no ?? '')} · ${fmtS(score)}/${fmtS(total())}<small>${esc(c.name)}${ok ? '' : ' · เก็บในเครื่อง รอส่ง'}${nUns ? ` · ⚠ ไม่แน่ใจ ${nUns} ข้อ` : ''}</small></div>`;
   paintTo(f.querySelector('canvas'), c, false, 900);
-  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; }, 2600);
+  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; }, 1800);
   liveLog.unshift({ ...c, nUns, ok }); liveLog = liveLog.slice(0, 6); drawLog();
   const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((x) => x.sid === sid) : -1;
   sel = g?.list.slice(idx + 1).find((x) => !results[x.sid] && !x.gone)?.sid || g?.list.find((x) => !results[x.sid] && !x.gone)?.sid || '';
