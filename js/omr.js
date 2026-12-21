@@ -178,6 +178,69 @@ export function homography(src, dst) {
   return (x, y) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
 }
 
+/* ───────── เห็นแค่ 3 มุม (อีกมุมโดนเย็บ/พับ/บัง) ─────────
+   3 มุมให้ภาพแบบ affine → เดาตำแหน่งมุมที่ 4 → ขยับหาจุดที่ "เส้นที่พิมพ์ไว้" ตรงที่สุด (ค้นหยาบ → ละเอียด) */
+const PAGE_CW = [MARK_C[0], MARK_C[1], MARK_C[3], MARK_C[2]], CW_IDX = [0, 1, 3, 2];   // ซ้ายบน ขวาบน ขวาล่าง ซ้ายล่าง
+function sampler(gray, w, h) {
+  return (x, y) => {   // bilinear · นอกภาพ = -1
+    if (!(x >= 0 && y >= 0 && x < w - 1 && y < h - 1)) return -1;
+    const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * w + x0;
+    return (gray[i] * (1 - fx) + gray[i + 1] * fx) * (1 - fy) + (gray[i + w] * (1 - fx) + gray[i + w + 1] * fx) * fy;
+  };
+}
+// known: จุดในภาพของมุม (เรียงตาม MARK_C) · m = มุมที่หาย · score(H) ยิ่งมากยิ่งตรง
+function refine4(known, m, score, span = 8, init = [0, 0], passes = null) {
+  const ids = [0, 1, 2, 3].filter((i) => i !== m), [a, b, c] = ids;
+  const P = MARK_C, Q = known;
+  // affine page→image จาก 3 จุด
+  const det = (P[b][0] - P[a][0]) * (P[c][1] - P[a][1]) - (P[c][0] - P[a][0]) * (P[b][1] - P[a][1]); if (!det) return null;
+  const aff = (u, v) => {
+    const s1 = ((u - P[a][0]) * (P[c][1] - P[a][1]) - (P[c][0] - P[a][0]) * (v - P[a][1])) / det;
+    const s2 = ((P[b][0] - P[a][0]) * (v - P[a][1]) - (u - P[a][0]) * (P[b][1] - P[a][1])) / det;
+    return [Q[a][0] + s1 * (Q[b][0] - Q[a][0]) + s2 * (Q[c][0] - Q[a][0]), Q[a][1] + s1 * (Q[b][1] - Q[a][1]) + s2 * (Q[c][1] - Q[a][1])];
+  };
+  const mk = (du, dv) => { const pts = [0, 1, 2, 3].map((i) => (i === m ? aff(P[m][0] + du, P[m][1] + dv) : Q[i])); const H = homography(MARK_C, pts); return H && { H, pts }; };
+  if (!span && !passes) { const t = mk(init[0], init[1]); return t && { ...t, sc: 0, du: init[0], dv: init[1] }; }
+  let best = null, [cu, cv] = init;
+  for (const [step, rad] of passes || [[2, span], [0.5, 2], [0.15, 0.6]]) {
+    const bu = cu, bv = cv, n = Math.round(rad / step);
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+      const du = i * step, dv = j * step, t = mk(bu + du, bv + dv); if (!t) continue;
+      const sc = score(t.H, step * 0.6); if (!best || sc > best.sc || (best.step !== step)) { best = { ...t, sc, step }; cu = bu + du; cv = bv + dv; }
+    }
+  }
+  return best && { ...best, du: cu, dv: cv };
+}
+// เส้นพิมพ์ที่มีทุกแผ่น (แบบที่ 3): เส้นดำหนาใต้หัวกระดาษ y≈50 มม. + ขอบกล่องเลขประจำตัว (ซ้าย) และกล่องคำชี้แจง (ขวา)
+// tol = ระยะคลาดที่ยอม (มม.) — ตอนค้นหยาบยอมกว้าง (เส้นบาง ถ้าไม่ยอมจะหาไม่เจอเลย) ตอนค้นละเอียดยอมแคบ
+function lineScore(sm, H, tol = 0.1) {
+  const at = (u, v) => { const [x, y] = H(u, v); return sm(x, y); }, ks = [];
+  for (let k = -tol; k <= tol + 1e-9; k += Math.max(0.1, tol / 3)) ks.push(k);
+  let t = 0, c = 0;
+  for (let u = 18; u <= 192; u += 3) {
+    let d = 256; for (const k of ks) { const g = at(u, 50.05 + k); if (g >= 0 && g < d) d = g; }
+    let wt = -1; for (const v of [44.5, 45.5, 46.5, 47.5, 51.2 + tol, 52 + tol]) wt = Math.max(wt, at(u, v));
+    if (d > 255 || wt < 0) continue; t += wt - d; c++;
+  }
+  for (let v = 64; v <= 120; v += 3) for (const [x, o] of [[16.17, -1], [193.83, 1]]) {
+    let d = 256; for (const k of ks) { const g = at(x + k, v); if (g >= 0 && g < d) d = g; }
+    const wo = Math.max(at(x + o * (tol + 1.2), v), at(x + o * (tol + 2), v)); if (d > 255 || wo < 0) continue; t += (wo - d) * 0.6; c++;
+  }
+  return c ? t / c : 0;
+}
+// วงกลมคำตอบ/เลขประจำตัว: เส้นขอบวงต้องเข้มกว่ากระดาษรอบนอก (รู้ตำแหน่งจากแบบของชุดข้อสอบ)
+function bubbleScore(sm, H, L, tol = 0.1) {
+  const ring = [], ang = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+  L.qs.forEach((q) => q.box.forEach((b) => ring.push([b.x, b.y, L.r])));
+  L.id.forEach((col) => col.d.forEach((d) => ring.push([col.x, d.y, ID3.r])));
+  let t = 0, c = 0;
+  for (const [cx, cy, r] of ring) for (const [ca, sa] of ang) {
+    let d = 256; for (let k = -tol; k <= tol + 1e-9; k += Math.max(0.1, tol / 2)) { const [x1, y1] = H(cx + ca * (r + k), cy + sa * (r + k)), g = sm(x1, y1); if (g >= 0 && g < d) d = g; }
+    const [x2, y2] = H(cx + ca * (r + tol + 0.8), cy + sa * (r + tol + 0.8)), o = sm(x2, y2); if (d > 255 || o < 0) continue; t += o - d; c++;
+  }
+  return c ? t / c : 0;
+}
+
 /* ───────── อ่านกระดาษคำตอบ ───────── */
 // gray: Uint8Array (w×h) · qr: มุม QR 4 มุม (px) เรียง ซ้ายบน ขวาบน ขวาล่าง ซ้ายล่าง · nch: จำนวนตัวเลือกต่อข้อ
 function locate(gray, w, h, qr) {
@@ -326,7 +389,13 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
 /* แบบที่ 3 (ฝนวงกลม): ฝนเต็มวง ≈ 0.7–1 · วงว่าง (มีตัวอักษรจาง ๆ) ≈ 0–0.15 · รอยลบไม่สะอาด = จางกว่าวงที่ฝนชัด */
 export function readSheet3(gray, w, h, qr, nch, idLen) {
   const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
-  const { H } = loc, L = layout3(nch, idLen), ink = inkReader(gray, w, h, H, loc.meanAt);
+  const L = layout3(nch, idLen);
+  let { H } = loc;
+  if (loc.missing >= 0 && loc.known) {   // เห็น 3 มุม: ขยับมุมที่ 4 ให้วงกลมทุกวงตรงกับที่พิมพ์ (ละเอียดกว่าเส้นหัวกระดาษ)
+    const sm = sampler(gray, w, h), r = refine4(loc.known, loc.missing, (Hc, tol) => bubbleScore(sm, Hc, L, tol) + lineScore(sm, Hc, tol) * 0.5, 0, loc.off || [0, 0], loc.missing >= 2 ? [[2, 18], [0.6, 2.4], [0.2, 0.8], [0.07, 0.28]] : [[1, 4], [0.33, 1.33], [0.11, 0.44]]);   // มุมล่างหาย: เส้นหัวกระดาษบอกได้น้อย ต้องค้นกว้าง
+    if (r) H = r.H;
+  }
+  const ink = inkReader(gray, w, h, H, loc.meanAt);
   const answers = [], fills = [], multi = [];
   for (const q of L.qs) {
     const f = q.box.map((b) => ink(b.x, b.y, L.r - 0.55, true));
@@ -402,6 +471,16 @@ export function findSheet(gray, w, h) {
     const m = ys.reduce((a, b) => a + b, 0) / ys.length, sd = Math.sqrt(ys.reduce((a, b) => a + (b - m) ** 2, 0) / ys.length);
     return sd < 0.75;
   };
+  // ขอบซ้ายของกล่องเลขประจำตัว (x 16) และขอบขวาของกล่องคำชี้แจง (x 194): ใช้ยืนยันกรณีเห็น 3 มุม (กันภาพเบี้ยวที่มุมบนตรงแต่ล่างผิด)
+  const edgeOk = (H) => {
+    let ok = 0, c = 0;
+    for (let v = 64; v <= 120; v += 2) for (const [x, o] of [[16.17, -1], [193.83, 1]]) {   // หาเส้นในช่วง ±1.6 มม. (ภาพเบี้ยวจริงคลาดเป็นสิบ มม.)
+      let mn = 256; for (let d = -1.6; d <= 1.6; d += 0.2) { const g = px(H, x + d, v); if (g >= 0 && g < mn) mn = g; }
+      const wo = Math.max(px(H, x + o * 2.4, v), px(H, x + o * 3, v)); if (mn > 255 || wo < 0) continue;
+      c++; if (mn < wo * 0.8) ok++;
+    }
+    return c > 20 && ok / c >= 0.7;
+  };
   let best = null;
   const n = top.length;
   for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) {
@@ -422,6 +501,29 @@ export function findSheet(gray, w, h) {
       const rule = ruleOk(H), sc = tot * (1 + qs) * (rule ? 3 : 1);
       if (!best || sc > best.sc) best = { sc, tot, H, pts: byIdx, qs, rule };
     }
+  }
+  if (!best?.rule) {   // ไม่ครบ 4 มุม → ลองจาก 3 มุม (มุมที่ 4 ถูกเย็บ/พับ/บัง) · รับเฉพาะเมื่อเส้นหัวกระดาษและ QR ตรงตำแหน่งเป๊ะ
+    const sm = sampler(gray, w, h), t3 = top.slice(0, 8);
+    let b3 = null;
+    for (let a = 0; a < t3.length; a++) for (let b = a + 1; b < t3.length; b++) for (let c = b + 1; c < t3.length; c++) {
+      const pts = [t3[a], t3[b], t3[c]], ar = pts.map((p) => p.area).sort((x, y) => y - x);
+      if (ar[0] / ar[2] > 2.3) continue;
+      const cx = (pts[0].x + pts[1].x + pts[2].x) / 3, cy = (pts[0].y + pts[1].y + pts[2].y) / 3;
+      const cw = pts.slice().sort((p1, p2) => Math.atan2(p1.y - cy, p1.x - cx) - Math.atan2(p2.y - cy, p2.x - cx));
+      for (let miss = 0; miss < 4; miss++) for (let r = 0; r < 3; r++) {
+        const known = []; let k = 0;
+        for (let t = 0; t < 4; t++) { const i = CW_IDX[(miss + 1 + t) % 4]; if (t < 3) { const p = cw[(r + k++) % 3]; known[i] = [p.x, p.y]; known[i].area = p.area; } }
+        const m = CW_IDX[miss];
+        const est = refine4(known, m, (H) => 0, 0); if (!est) continue;   // แค่ affine
+        if (![0, 1, 2, 3].every((i) => i === m || (known[i].area / sq(est.H, i) > 0.5 && known[i].area / sq(est.H, i) < 1.8))) continue;
+        if (qrScore(est.H) < 0.24) continue;
+        const ref = refine4(known, m, (H, tol) => lineScore(sm, H, tol), 0, [0, 0], [[2.5, 22.5], [0.8, 3.2], [0.25, 1], [0.08, 0.32]]); if (!ref) continue;
+        if (qrScore(ref.H) < 0.28 || !ruleOk(ref.H) || !edgeOk(ref.H)) continue;
+        const tot = pts.reduce((s1, p) => s1 + p.area, 0), sc = tot * (1 + ref.sc / 40);
+        if (!b3 || sc > b3.sc) b3 = { sc, H: ref.H, pts: ref.pts, m, known, off: [ref.du, ref.dv] };
+      }
+    }
+    if (b3) return { ok: true, H: b3.H, meanAt, marks: 3, missing: b3.m, known: b3.known, off: b3.off, rule: true, pts: b3.pts, cands: top };
   }
   if (!best) return { ok: false, marks: Math.min(3, cands.filter((c) => c.area > (top[0]?.area || 0) * 0.35).length), cands: top };
   return { ok: true, H: best.H, meanAt, marks: 4, rule: best.rule, pts: best.pts.map((p) => [p.x, p.y]), cands: top };

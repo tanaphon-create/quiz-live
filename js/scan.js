@@ -3,8 +3,8 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261218a';
-import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261218a';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt } from './omr.js?v=20261221a';
+import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261221a';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const doneN = () => Object.keys(results).filter((s) => paper?.roster?.[s]).length;   // ไม่นับเลขที่ครูพิมพ์เองนอกรายชื่อ
@@ -66,7 +66,7 @@ $('#scFile').onchange = async (e) => {
   const img = new Image(); img.src = URL.createObjectURL(f); await img.decode().catch(() => {});
   if (!img.naturalWidth) return toast('เปิดรูปไม่ได้');
   const r = analyse(img, img.naturalWidth, img.naturalHeight, true);
-  if (!r) toast('อ่านรูปนี้ไม่ได้ — ถ่ายให้เห็นสี่เหลี่ยมดำครบ 4 มุม ชัด ๆ', 4000);
+  if (!r) toast('อ่านรูปนี้ไม่ได้ — ถ่ายให้เห็นสี่เหลี่ยมดำอย่างน้อย 3 มุม และเห็นหัวกระดาษ/QR ชัด ๆ', 4000);
 };
 
 /* ───────── อ่าน 1 ภาพ ─────────
@@ -88,7 +88,7 @@ function analyse(src, sw, sh, still) {
   }
   if (!still) overlay(f, g, sw, sh, !!qtxt);
   if (!f.ok && !whole) {
-    if (!cur) hint(f.marks ? `เห็นสี่เหลี่ยมดำ ${f.marks}/4 มุม — ถอยกล้องให้เห็น <b>ครบทั้งแผ่น</b>` : 'ส่องกระดาษคำตอบให้เห็น <b>สี่เหลี่ยมดำครบ 4 มุม</b>');
+    if (!cur) hint(f.marks ? `เห็นสี่เหลี่ยมดำ ${f.marks}/4 มุม — ถอยกล้องให้เห็น <b>ทั้งแผ่น</b> (มุมที่ถูกเย็บไม่เห็นก็ได้ ขอให้เห็นอีก 3 มุม)` : 'ส่องกระดาษคำตอบให้เห็น <b>สี่เหลี่ยมดำอย่างน้อย 3 มุม</b>');
     guide(f.marks ? 'half' : ''); return null;
   }
   const m = qtxt && (/^GCP1:([^:]+):(\d+)$/.exec(qtxt) || /^GCP([23]):([^:]+)$/.exec(qtxt));
@@ -105,11 +105,11 @@ function analyse(src, sw, sh, still) {
   if (!f.ok) { const L = whole.location; arg = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner].map((c) => [c.x, c.y]); }
   const v2 = ver > 1;   // แผ่นเดียวทั้งห้อง (2 = กากบาท, 3 = ฝนวงกลม)
   const r = ver === 3 ? readSheet3(g.gray, g.w, g.h, arg, paper.nch, idLenOf(paper)) : ver === 2 ? readSheet2(g.gray, g.w, g.h, arg, paper.nch, idLenOf(paper)) : readSheet(g.gray, g.w, g.h, arg, paper.nch);
-  if (!r.ok) { hint(`เห็นสี่เหลี่ยมดำ ${r.marks || 0}/4 มุม — ถอยกล้องออกให้เห็น <b>ครบทั้งแผ่น</b>`); guide('half'); return null; }
+  if (!r.ok) { hint(`เห็นสี่เหลี่ยมดำ ${r.marks || 0}/4 มุม — ถอยกล้องออกให้เห็น <b>ทั้งแผ่น</b>`); guide('half'); return null; }
   guide('ok');
   const sid = v2 ? matchId(r.id) : m[2], sig = (sid || '?' + r.idRaw) + '|' + r.answers.join(',');
   if (still) { same = 2; lastSig = sig; } else { same = sig === lastSig ? same + 1 : 1; lastSig = sig; }
-  if (same < 2) { hint('✅ อ่านได้แล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
+  if (same < 2) { hint(f.missing >= 0 ? '✅ อ่านได้จาก 3 มุม (มุมที่ถูกเย็บไม่ต้องเห็น)… ถือนิ่ง ๆ อีกนิด' : '✅ อ่านได้แล้ว… ถือนิ่ง ๆ อีกนิด'); return r; }
   if (sig === savedSig) return r;                           // แผ่นเดิมที่บันทึกไปแล้ว
   let warp = null; try { warp = warpSheet(src, sw, sh, r.H, g.k); } catch (e) { console.warn(e); }   // ภาพกระดาษที่ยืดตรงแล้ว (ไว้วาดผลตรวจ)
   showResult(sid, r.answers, still, v2 ? { raw: r.idRaw, unverified, crop: ver === 3 ? cropMM(g.gray, g.w, g.h, r.H, 15, 51, 195, 76.5, 3) : cropMM(g.gray, g.w, g.h, r.H, 20, 25.5, 168, 52, 3) } : null, { warp, ver, multi: r.multi });
@@ -126,7 +126,7 @@ function overlay(f, g, sw, sh, qrOk) {
   if (f.ok && !f.weak) {
     const H = f.H, rect = (x, y, w2, h2) => [[x, y], [x + w2, y], [x + w2, y + h2], [x, y + h2]].map(([u, v]) => H(u, v));
     poly(rect(0, 0, 210, 297), '#22C55E', 'rgba(34,197,94,.10)', 4);
-    for (const [x, y] of [[8, 8], [192, 8], [8, 279], [192, 279]]) poly(rect(x - 1.5, y - 1.5, 13, 13), '#22C55E', 'rgba(34,197,94,.35)', 3);
+    [[8, 8], [192, 8], [8, 279], [192, 279]].forEach(([x, y], i) => (i === f.missing ? poly(rect(x - 1.5, y - 1.5, 13, 13), '#F5A524', null, 3, [6, 5]) : poly(rect(x - 1.5, y - 1.5, 13, 13), '#22C55E', 'rgba(34,197,94,.35)', 3)));   // มุมที่ถูกเย็บ/บัง = เส้นประส้ม
     poly(rect(168, 20, 30, 30), qrOk ? '#22C55E' : '#F5A524', null, 3, qrOk ? [] : [6, 5]);
   } else {
     const big = (f.cands || []).filter((k) => k.area > (f.cands[0]?.area || 0) * 0.35).slice(0, 4);
