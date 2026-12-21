@@ -535,3 +535,10 @@ body.ex-aiblock .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
 .pp-bprev { position: relative; width: 100%; aspect-ratio: 210 / 62; overflow: hidden; border: 1px solid #DDD7F2; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(40,30,90,.08); }
 .pp-bprev iframe { position: absolute; left: 0; top: 0; width: 794px; height: 236px; border: 0; transform-origin: 0 0; transform: scale(var(--k, .75)); pointer-events: none; }
 @media (max-width: 600px) { .pp-bgrid { grid-template-columns: 1fr; } }
+
+/* ผ่าน (≥ 10 คะแนน) = เขียว · ไม่ผ่าน = แดง */
+.pp-sc{display:inline-block;min-width:2.6em;text-align:center;padding:3px 10px;border-radius:999px;font-weight:800;font-variant-numeric:tabular-nums}
+.pp-sc.pass{background:#DCFCE7;color:#15803D;border:1px solid #86EFAC}
+.pp-sc.fail{background:#FEE2E2;color:#B91C1C;border:1px solid #FCA5A5}
+.pp-pf{font-weight:700;font-size:.88rem}.pp-pf.pass{color:#15803D}.pp-pf.fail{color:#B91C1C}
+.pp-passsum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 8px}

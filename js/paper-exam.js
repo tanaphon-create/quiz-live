@@ -202,8 +202,12 @@ function card(pid, p) {
     ${open ? detail(pid, p) : ''}</article>`;
 }
 const scanUrl = (pid) => { const u = new URL('scan.html', location.href); u.search = ''; u.searchParams.set('p', pid); if (X.DB.mode === 'local' && new URLSearchParams(location.search).has('local')) u.searchParams.set('local', '1'); return u.href; };
+// เกณฑ์ผ่าน: ได้ 10 คะแนนขึ้นไป = ผ่าน (เขียว) · น้อยกว่า = ไม่ผ่าน (แดง)
+export const PASS_AT = 10;
+const passed = (r) => (+r.score || 0) >= PASS_AT;
 function detail(pid, p) {
   const res = p.results || {}, roster = activeRoster(p);
+  const doneR = roster.map(([sid]) => res[sid]).filter(Boolean), nPass = doneR.filter(passed).length;
   const byCls = {}; for (const [sid] of roster) { const c = clsNameOf(p, sid) || '-'; (byCls[c] ||= [0, 0])[1]++; if (res[sid]) byCls[c][0]++; }
   const right = p.key.map((k, i) => Object.values(res).filter((r) => k >= 0 && r.ans?.[i] === k).length), done = Object.keys(res).length || 1;
   return `<div class="pp-detail">
@@ -212,8 +216,9 @@ function detail(pid, p) {
     <div class="pp-key">${p.key.map((k, i) => `<span class="${k < 0 ? 'nokey' : right[i] / done < 0.5 && Object.keys(res).length ? 'hard' : ''}"><i>${i + 1}</i><b>${k >= 0 ? TH[k] : '–'}</b><small>${Object.keys(res).length ? Math.round((right[i] / done) * 100) + '%' : ''}</small></span>`).join('')}</div>
     <h4>✅ เช็คชื่อ / คะแนนรายคน <small class="muted">${Object.keys(res).length}/${roster.length} คน${p.rosterCls && !Object.keys(res).length ? ' · ตารางจะแสดงเฉพาะห้องที่สแกนแล้ว' : ''}</small></h4>
     ${p.rosterCls && Object.keys(res).length ? `<p class="muted">${Object.entries(byCls).map(([c, [d, t]]) => `🏫 ${esc(c)} <b>${d}</b>/${t}`).join(' · ')}</p>` : ''}
-    <div class="ex-tbl-wrap"><table class="ex-tbl"><thead><tr><th>ห้อง</th><th>เลขประจำตัว</th><th>ชื่อ</th><th>สถานะ</th><th>คะแนน (เต็ม ${fmtS(p.n * ptsOf(p))})</th><th>เวลา</th></tr></thead><tbody>
-    ${roster.map(([sid, name]) => { const r = res[sid]; return `<tr class="${r ? '' : 'r-miss'}"><td>${esc(clsNameOf(p, sid))}</td><td>${esc(sid)}</td><td>${esc(name)}</td><td>${r ? '✅ ตรวจแล้ว' : '⬜ ยังไม่ส่ง'}</td><td>${r ? `<b>${r.score}</b>` : '–'}</td><td>${r ? new Date(r.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''}</td></tr>`; }).join('')}
+    ${doneR.length ? `<p class="pp-passsum"><span class="pp-sc pass">ผ่าน ${nPass} คน</span><span class="pp-sc fail">ไม่ผ่าน ${doneR.length - nPass} คน</span><small class="muted">เกณฑ์ผ่าน ${PASS_AT} คะแนนขึ้นไป</small></p>` : ''}
+    <div class="ex-tbl-wrap"><table class="ex-tbl"><thead><tr><th>ห้อง</th><th>เลขประจำตัว</th><th>ชื่อ</th><th>สถานะ</th><th>คะแนน (เต็ม ${fmtS(p.n * ptsOf(p))})</th><th>ผล (≥ ${PASS_AT})</th><th>เวลา</th></tr></thead><tbody>
+    ${roster.map(([sid, name]) => { const r = res[sid], ok = r && passed(r); return `<tr class="${r ? '' : 'r-miss'}"><td>${esc(clsNameOf(p, sid))}</td><td>${esc(sid)}</td><td>${esc(name)}</td><td>${r ? '✅ ตรวจแล้ว' : '⬜ ยังไม่ส่ง'}</td><td>${r ? `<span class="pp-sc ${ok ? 'pass' : 'fail'}">${fmtS(+r.score || 0)}</span>` : '–'}</td><td>${r ? `<span class="pp-pf ${ok ? 'pass' : 'fail'}">${ok ? 'ผ่าน' : 'ไม่ผ่าน'}</span>` : ''}</td><td>${r ? new Date(r.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''}</td></tr>`; }).join('')}
     </tbody></table></div>
     <div class="row end"><button class="btn light sm" data-pp="csv" data-id="${pid}">⤓ ดาวน์โหลด CSV</button><button class="btn light sm" data-pp="reload" data-id="${pid}">🔄 โหลดผลล่าสุด</button></div></div>`;
 }
@@ -290,8 +295,8 @@ function printSheets(pid, p) {
 }
 function csv(p) {
   const res = p.results || {};
-  const rows = [['ห้อง', 'เลขประจำตัว', 'ชื่อ', 'สถานะ', 'คะแนน', 'เต็ม', ...p.key.map((_, i) => 'ข้อ ' + (i + 1))],
-    ...activeRoster(p).map(([sid, name]) => { const r = res[sid]; return [clsNameOf(p, sid), sid, name, r ? 'ตรวจแล้ว' : 'ยังไม่ส่ง', r ? r.score : '', p.n * ptsOf(p), ...p.key.map((_, i) => (r ? (r.ans?.[i] >= 0 ? TH[r.ans[i]] : r.ans?.[i] === -2 ? 'ซ้ำ' : '-') : ''))]; })];
+  const rows = [['ห้อง', 'เลขประจำตัว', 'ชื่อ', 'สถานะ', 'คะแนน', 'เต็ม', `ผล (ผ่าน ≥ ${PASS_AT})`, ...p.key.map((_, i) => 'ข้อ ' + (i + 1))],
+    ...activeRoster(p).map(([sid, name]) => { const r = res[sid]; return [clsNameOf(p, sid), sid, name, r ? 'ตรวจแล้ว' : 'ยังไม่ส่ง', r ? r.score : '', p.n * ptsOf(p), r ? (passed(r) ? 'ผ่าน' : 'ไม่ผ่าน') : '', ...p.key.map((_, i) => (r ? (r.ans?.[i] >= 0 ? TH[r.ans[i]] : r.ans?.[i] === -2 ? 'ซ้ำ' : '-') : ''))]; })];
   const s = '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = `ผลสอบ-${p.title}-${p.className}.csv`; a.click();
 }

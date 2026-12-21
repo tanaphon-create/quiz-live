@@ -167,7 +167,7 @@ function drawResult() {
   const canId = !!c.raw || c.unknown;
   $('#scResult').innerHTML = `<div class="sr-head ${c.unknown ? 'warn' : ''}">
       <div class="sr-who"><b>${esc(who)}</b><small>เลขประจำตัว ${esc(c.sid || (c.raw ? 'ที่ฝน: ' + c.raw.replace(/_/g, '·') : ''))}${c.sid && clsOf(c.sid) ? ' · ' + esc(clsOf(c.sid)) : ''}</small></div>
-      <div class="sr-score"><b>${fmtS(c.score)}</b><small>/ ${kn < paper.n ? fmtS(kn * PTS()) + ' (มีเฉลย)' : fmtS(paper.n * PTS())} · ${pct}%</small></div></div>
+      <div class="sr-score ${c.score >= 10 ? 'pass' : 'fail'}"><b>${fmtS(c.score)}</b><small>/ ${kn < paper.n ? fmtS(kn * PTS()) + ' (มีเฉลย)' : fmtS(paper.n * PTS())} · ${pct}%</small></div></div>
     ${kn < paper.n ? `<div class="sr-nokey">🔑 ยังไม่ได้ใส่เฉลย ${paper.n - kn} ข้อ — บันทึกคำตอบไว้ก่อนได้ ใส่เฉลยภายหลังระบบจะตรวจใหม่ให้</div>` : ''}
     ${(() => { const d = c.ans.map((a, i) => (a === -2 ? i : -1)).filter((i) => i >= 0);
       return d.length ? `<div class="sr-dup">✋ ฝนเกิน 1 ตัวเลือก ${d.length} ข้อ — นับเป็นผิดทันที: ${d.map((i) => `ข้อ ${i + 1}${c.multi[i]?.length ? ' (' + c.multi[i].map((k) => TH[k]).join('+') + ')' : ''}`).join(', ')}</div>` : ''; })()}
@@ -359,6 +359,6 @@ $('#scCount').onclick = () => {
   const list = activeIds().map((s) => [s, paper.roster[s]]).sort((a, b) => clsOf(a[0]).localeCompare(clsOf(b[0]), 'th', { numeric: true }) || a[0].localeCompare(b[0]));
   $('#rosterBody').innerHTML = `<div class="sc-dhead"><b>✅ เช็คชื่อ · ${esc(paper.className)}</b><button class="btn light sm" id="rsX">ปิด ✕</button></div>
     <p class="muted">ตรวจแล้ว ${doneN()} จาก ${list.length} คน</p>
-    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em>${r ? fmtS(+r.score || 0) + '/' + fmtS(paper.n * PTS()) : ''}</em></li>`; }).join('')}</ul>`;
+    <ul class="sc-roster">${list.map(([sid, nm]) => { const r = results[sid]; return `<li class="${r ? 'ok' : ''}"><span>${r ? '✅' : '⬜'}</span><small>${clsOf(sid) ? esc(clsOf(sid)) + ' · ' : ''}${esc(sid)}</small><b>${esc(nm)}</b><em class="${r ? ((+r.score || 0) >= 10 ? 'pass' : 'fail') : ''}">${r ? fmtS(+r.score || 0) + '/' + fmtS(paper.n * PTS()) + ((+r.score || 0) >= 10 ? ' · ผ่าน' : ' · ไม่ผ่าน') : ''}</em></li>`; }).join('')}</ul>`;
   $('#rosterDlg').showModal(); $('#rsX').onclick = () => $('#rosterDlg').close();
 };

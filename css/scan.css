@@ -80,3 +80,7 @@
 .sc-queue[hidden] { display: none; }
 @keyframes scq { 50% { opacity: .65; } }
 .sr-drive.queued, .sr-drive.saving { background: #E0F2FE; } .sr-drive.retry { background: #FEF3C7; color: #92400E; }
+
+/* ผ่าน (≥ 10) เขียว · ไม่ผ่าน แดง */
+.sc-roster em.pass{color:#15803D;font-weight:700}.sc-roster em.fail{color:#B91C1C;font-weight:700}
+.sr-score.pass b{color:#15803D}.sr-score.fail b{color:#B91C1C}
