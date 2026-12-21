@@ -63,3 +63,20 @@
 .xs-tapwrap { border-radius: 12px; overflow: hidden; background: #000; }
 .xs-tapcv { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: crosshair; }
 .xs-retap { display: flex; margin: 8px auto 0; white-space: normal; text-align: center; }
+
+/* ชนิดกระดาษ + วิธีตรวจ */
+.xs-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+.xs-seg button { display: grid; gap: 1px; padding: 8px 6px; border-radius: 14px; border: 2px solid #E4E0F5; background: #F7F6FC; font: 700 .95rem inherit; font-family: inherit; color: var(--ink); cursor: pointer; }
+.xs-seg button small { font-weight: 500; font-size: .72rem; color: #6B6291; }
+.xs-seg button.on { border-color: #6C4DFF; background: #EEEAFF; color: #3B2A99; box-shadow: 0 0 0 3px rgba(108,77,255,.18); }
+.xs-mode { margin-top: 12px; } .xs-mode button { padding: 10px 6px; font-size: 1rem; }
+.xs-livecam { margin-top: 12px; border-radius: 16px; aspect-ratio: 3 / 4; max-height: 60vh; }
+.xs-livecam .sc-off { gap: 10px; } .xs-livecam .sc-off small { color: #FCA5A5; max-width: 260px; }
+.xs-livecam canvas.xs-ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.xs-flash { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(22,163,74,.55); color: #fff; font: 700 1.6rem/1.4 'IBM Plex Sans Thai Looped', sans-serif; text-align: center; padding: 20px; }
+.xs-flash.fail { background: rgba(225,29,72,.55); }
+.xs-hint-ok { background: rgba(22,163,74,.85) !important; }
+.xs-last { margin-top: 10px; display: grid; gap: 6px; }
+.xs-last-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #F6F5FA; }
+.xs-last-row span { flex: 1; min-width: 0; display: grid; } .xs-last-row span small { color: #6B6291; }
+.xs-last-row b.pass { color: #15803D; } .xs-last-row b.fail { color: #B91C1C; } .xs-last-row .warn { color: #B45309; font-size: .78rem; font-weight: 700; }

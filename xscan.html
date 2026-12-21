@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/readable.css">
 <link rel="stylesheet" href="css/scan.css?v=20261221a">
-<link rel="stylesheet" href="css/xscan.css?v=20261221c">
+<link rel="stylesheet" href="css/xscan.css?v=20261221d">
 </head>
 <body class="scan-body">
 
@@ -83,9 +83,34 @@
   </section>
 
   <section class="xs-card" id="xsShot">
-    <label class="btn big xs-cam" id="xsCamBtn">📸 ถ่ายรูปกระดาษคำตอบ<input type="file" accept="image/*" capture="environment" id="xsFile" hidden></label>
-    <label class="btn light sm xs-pickimg">🖼 เลือกรูปจากเครื่อง<input type="file" accept="image/*" id="xsFile2" hidden></label>
-    <p class="xs-tip">วางกระดาษบนโต๊ะที่สว่าง ถ่ายให้เห็น <b>ตารางคำตอบครบทั้ง 4 แถว</b> (แถบเลขข้อ 1–60 · กระดาษถ่ายเอกสารขาวดำก็ได้) ไม่ต้องเห็นมุมกระดาษ — ถ้าระบบหาไม่เจอ จะให้แตะเลขข้อ 1 · 15 · 46 · 60 แทน</p>
+    <div class="xs-f"><span>ชนิดกระดาษคำตอบ</span>
+      <div class="xs-seg" role="group" aria-label="ชนิดกระดาษคำตอบ" id="xsType">
+        <button type="button" data-type="brown">🟫 แถบน้ำตาล<small>กระดาษซื้อจากร้าน</small></button>
+        <button type="button" data-type="gray">⬜ ขาวดำ<small>ถ่ายเอกสาร</small></button>
+        <button type="button" data-type="auto">🔎 ไม่แน่ใจ<small>ให้ระบบหาเอง</small></button>
+      </div>
+    </div>
+    <div class="xs-seg xs-mode" role="group" aria-label="วิธีตรวจ" id="xsMode">
+      <button type="button" data-mode="live">📹 สแกนอัตโนมัติ<small>จับเอง · บันทึกทันที</small></button>
+      <button type="button" data-mode="photo">📸 ถ่ายทีละรูป<small>ตรวจก่อนบันทึก</small></button>
+    </div>
+
+    <div id="xsLive" hidden>
+      <div class="sc-cam xs-livecam" id="xsCam">
+        <video id="xsVideo" playsinline muted autoplay></video>
+        <div class="sc-off" id="xsCamOff"><p>📹</p><button class="btn big green" type="button" id="xsCamOn">เปิดกล้อง</button><small id="xsCamErr"></small></div>
+        <div class="xs-flash" id="xsFlash" hidden></div>
+        <div class="sc-hint" id="xsHint">เลือกเลขที่ แล้วส่องกล้องให้เห็นตารางคำตอบครบ 4 แถว</div>
+      </div>
+      <p class="xs-tip">ระบบจับตารางเอง อ่านตรงกัน 2 ครั้งแล้ว<b>บันทึกทันที</b> แล้วเลื่อนไปเลขที่ถัดไป — เปลี่ยนแผ่นได้เลย</p>
+      <div class="xs-last" id="xsLast" hidden></div>
+    </div>
+
+    <div id="xsPhoto" hidden>
+      <label class="btn big xs-cam" id="xsCamBtn">📸 ถ่ายรูปกระดาษคำตอบ<input type="file" accept="image/*" capture="environment" id="xsFile" hidden></label>
+      <label class="btn light sm xs-pickimg">🖼 เลือกรูปจากเครื่อง<input type="file" accept="image/*" id="xsFile2" hidden></label>
+      <p class="xs-tip">วางกระดาษบนโต๊ะที่สว่าง ถ่ายให้เห็น <b>ตารางคำตอบครบทั้ง 4 แถว</b> ไม่ต้องเห็นมุมกระดาษ — ถ้าระบบหาไม่เจอ จะให้แตะเลขข้อ 1 · 15 · 46 · 60 แทน</p>
+    </div>
   </section>
 
   <section class="xs-card xs-res" id="xsRes" hidden></section>
@@ -102,6 +127,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/xscan.js?v=20261221c"></script>
+<script type="module" src="js/xscan.js?v=20261221d"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ function shrink(img, maxW) {
 }
 
 /* หาแถบเลขข้อ: กลุ่มพิกเซลสีอุ่นที่ยาวแนวตั้ง แคบ และขนานกัน 4 แถบ */
-function findStrips(sm) {
+function findStrips(sm, type = 'auto') {
   const { warm, lum, w, h } = sm, N = w * h;
   // สีกระดาษ = ค่ากลางของพิกเซลสว่าง
   const bright = []; for (let i = 0; i < N; i += 7) if (lum[i] > 120) bright.push(warm[i]);
@@ -33,7 +33,7 @@ function findStrips(sm) {
   const best = []; let bg = null;
   // รอบแรก: แถบเลขข้อสีน้ำตาล · ไม่เจอ → รอบสอง: กระดาษถ่ายเอกสาร (ขาวดำ) ใช้ "แถบเทาเข้มกว่ากระดาษ" แทน
   const passes = [[9, 0], [6, 0], [13, 0], [4, 0], [0, 0.16], [0, 0.10], [0, 0.24], [0, 0.07]];
-  for (const [dT, gT] of passes) {
+  for (const [dT, gT] of passes.filter(([, g]) => type === 'auto' || (type === 'gray' ? g : !g))) {
     if (gT && best.some((b) => b.length === 4)) break;
     const mask = new Uint8Array(N);
     if (!gT) for (let i = 0; i < N; i++) { const d = warm[i] - paperW; mask[i] = d > dT && d < 55 && lum[i] > paperL * 0.38 && lum[i] < paperL - Math.max(6, paperL * 0.05) ? 1 : 0; }
@@ -318,7 +318,7 @@ function sheetOn(all) {
 }
 
 /* อ่านทั้งแผ่น: img = {data (RGBA), w, h} · n = จำนวนข้อที่ใช้ (≤ 60) · quads = กำหนดเอง (ถ้าหาอัตโนมัติไม่ได้) */
-export function readXSheet(img, n = XMAX, manual = null) {
+export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
   let quads;
   if (manual?.nums) {
     // ตำแหน่งที่แตะคลาดได้ → ขยับให้ตรงแถบเลขข้อจริง (ถ้าหาเจอและไม่ห่างจากที่แตะเกินครึ่งช่อง)
@@ -334,7 +334,7 @@ export function readXSheet(img, n = XMAX, manual = null) {
   }
   else if (manual) quads = manualQuads(manual);
   else {
-    const sm = shrink(img, 900), strips = findStrips(sm);
+    const sm = shrink(img, 900), strips = findStrips(sm, opt.type || 'auto');
     if (!strips || strips.length < Math.min(XBLOCKS, Math.ceil(n / XROWS))) return { ok: false, why: strips ? 'strips' : 'none', found: strips?.length || 0 };
     quads = strips.map((c) => refineStrip(img, stripQuad(c, sm.k), strips.paper));
   }

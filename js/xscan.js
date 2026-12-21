@@ -4,7 +4,7 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221c';
+import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221d';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -96,6 +96,7 @@ function keyEditor(inp, grid, cnt, getN, key) {
 /* ───── หน้าแรก ───── */
 let ked = null;
 async function home() {
+  stopCam();
   PID = ''; paper = null; offs.forEach((f) => f()); offs = [];
   history.replaceState(null, '', location.pathname + (qs.has('local') ? '?local=1' : ''));
   show('home'); netState(online);
@@ -170,7 +171,7 @@ async function openPaper(pid, rec) {
   results = { ...(paper.results || {}), ...localResults() };
   $('#xsTitle').textContent = paper.title;
   drawSub();
-  await loadBook(() => { if (PID === pid) { buildGroups(); drawPick(); } }); buildGroups(); drawPick();
+  await loadBook(() => { if (PID === pid) { buildGroups(); drawPick(); } }); buildGroups(); autoSel(); drawPick(); setMode(MODE);
   const base = `quiz/banks/${me}/papers/${PID}`;
   const o1 = DB.on(`${base}/results`, (v) => { results = { ...(v || {}), ...localResults() }; drawPick(); });
   const o2 = DB.on(`${base}/key`, (k) => { if (k) { paper.key = k; drawSub(); if (cur) drawRes(); } });
@@ -202,7 +203,7 @@ function buildGroups() {
   if (!groups.some((g) => g.id === cls)) cls = groups[0]?.id || '';
   $('#xsCls').innerHTML = groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} (${g.list.filter((s) => !s.gone).length} คน)</option>`).join('');
   $('#xsCls').value = cls;
-  $('#xsCls').onchange = (e) => { if (!leaveCur()) { e.target.value = cls; return; } cls = e.target.value; sel = ''; drawPick(); };
+  $('#xsCls').onchange = (e) => { if (!leaveCur()) { e.target.value = cls; return; } cls = e.target.value; sel = ''; autoSel(); drawPick(); };
 }
 const leaveCur = () => { if (cur && !cur.saved && !confirm('ผลตรวจที่ค้างอยู่ยังไม่ได้บันทึก — ทิ้งไปเลยไหม?')) return false; if (cur && !cur.saved) { cur = null; $('#xsRes').hidden = true; } return true; };
 
@@ -222,13 +223,14 @@ $('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b
 let W = null;
 function readAsync(img, n, manual = null) {
   return new Promise((res) => {
-    const local = () => { try { res(readXSheet(img, n, manual)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221c', import.meta.url), { type: 'module' }); } catch { W = null; }
+    const opt = { type: TYPE };
+    const local = () => { try { res(readXSheet(img, n, manual, opt)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221d', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
     W.onmessage = (e) => { clearTimeout(t); res(e.data); };
     W.onerror = (e) => { e.preventDefault?.(); clearTimeout(t); W?.terminate(); W = null; local(); };
-    W.postMessage({ img, n, manual });
+    W.postMessage({ img, n, manual, opt });
   });
 }
 let busy = false, shot = null;   // shot = รูปล่าสุด (ใช้ซ้ำตอนครูแตะเลขข้อเอง)
@@ -368,20 +370,25 @@ function inQuad(p, q) {
   return inside;
 }
 
+async function writeResult(c) {
+  const base = `quiz/banks/${me}/papers/${PID}`;
+  const ans = Array.from({ length: paper.n }, (_, i) => (i < c.ans.length ? c.ans[i] : -1));
+  const rec = { sid: c.sid, name: c.name, ans, score: c.score, at: Date.now(), src: 'xmark', picked: true, ...(c.edited ? { edited: true } : {}), ...(c.unsure?.some(Boolean) && !c.edited ? { unsure: c.unsure.filter(Boolean).length } : {}) };
+  if (!paper.roster?.[c.sid] && c.cls) { const up = { [`roster/${c.sid}`]: c.name, [`rosterCls/${c.sid}`]: c.cls }; (paper.roster ||= {})[c.sid] = c.name; (paper.rosterCls ||= {})[c.sid] = c.cls; safeWrite(base, up, 'update'); }
+  const ok = await safeWrite(`${base}/results/${c.sid}`, rec);
+  results[c.sid] = ok ? rec : { ...rec, pending: true };
+  return ok;
+}
 async function save() {
   const c = cur; if (!c || c.saving) return;
   c.saving = true; const b = $('#xsSave'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
-  const base = `quiz/banks/${me}/papers/${PID}`;
-  const ans = Array.from({ length: paper.n }, (_, i) => (i < c.ans.length ? c.ans[i] : -1));
-  const rec = { sid: c.sid, name: c.name, ans, score: c.score, at: Date.now(), src: 'xmark', picked: true, ...(c.edited ? { edited: true } : {}) };
-  // นักเรียนที่เพิ่มในสมุดคะแนนหลังสร้างการตรวจ → เพิ่มเข้ารายชื่อของการตรวจนี้ด้วย (ให้ปุ่มบันทึกลงสมุดคะแนนเห็น)
-  if (!paper.roster?.[c.sid] && c.cls) { const up = { [`roster/${c.sid}`]: c.name, [`rosterCls/${c.sid}`]: c.cls }; (paper.roster ||= {})[c.sid] = c.name; (paper.rosterCls ||= {})[c.sid] = c.cls; safeWrite(base, up, 'update'); }
-  const ok = await safeWrite(`${base}/results/${c.sid}`, rec);
-  c.saved = true; results[c.sid] = ok ? rec : { ...rec, pending: true };
+  const ok = await writeResult(c);
+  c.saved = true;
   toast(ok ? `💾 บันทึกแล้ว · เลขที่ ${c.no ?? ''} ได้ ${fmtS(c.score)} คะแนน` : `📴 เก็บไว้ในเครื่องแล้ว (เลขที่ ${c.no ?? ''}) — จะส่งให้เองเมื่อมีเน็ต`, 3000);
   const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((s) => s.sid === c.sid) : -1;
   const next = g?.list.slice(idx + 1).find((s) => !results[s.sid] && !s.gone);
-  sel = next?.sid || ''; cur = null; $('#xsRes').hidden = true; drawPick();
+  sel = next?.sid || ''; cur = null; $('#xsRes').hidden = true; autoSel(); drawPick();
+  const li = liveLog.find((x) => x.sid === c.sid); if (li) { Object.assign(li, { ans: c.ans.slice(), score: c.score, nUns: 0, ok }); drawLog(); }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -400,3 +407,84 @@ $('#keyForm').onsubmit = async (e) => {
   const ok = await safeWrite(base, up, 'update');
   toast(ok ? `🔑 บันทึกเฉลยแล้ว${Object.keys(up).length > 1 ? ` · คิดคะแนนใหม่ ${Object.keys(up).length - 1} คน` : ''}` : '📴 เก็บเฉลยไว้ในเครื่อง จะส่งให้เมื่อมีเน็ต', 3000);
 };
+
+
+/* ───── ชนิดกระดาษ + วิธีตรวจ (จำไว้ในเครื่อง) ───── */
+let TYPE = localStorage.getItem('xscan.type') || 'brown', MODE = localStorage.getItem('xscan.mode') || 'live';
+const segOn = (box, attr, v) => box.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === v));
+segOn($('#xsType'), 'type', TYPE);
+$('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; localStorage.setItem('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); agree = null; };
+$('#xsMode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
+function setMode(m) {
+  MODE = m === 'photo' ? 'photo' : 'live'; localStorage.setItem('xscan.mode', MODE); segOn($('#xsMode'), 'mode', MODE);
+  $('#xsLive').hidden = MODE !== 'live'; $('#xsPhoto').hidden = MODE !== 'photo';
+  if (MODE !== 'live') stopCam(); else { autoSel(); drawPick(); }
+}
+// โหมดอัตโนมัติ: เลือกเลขที่แรกที่ยังไม่ได้ตรวจให้เอง
+function autoSel() {
+  if (MODE !== 'live' || (sel && !results[sel])) return;
+  const g = groups.find((x) => x.id === cls); const s = g?.list.find((x) => !results[x.sid] && !x.gone); if (s) sel = s.sid;
+}
+
+/* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
+let cam = null, liveOn = false, liveBusy = false, agree = null, lastSig = '', needClear = false, liveLog = [];
+const video = $('#xsVideo'), fcv = document.createElement('canvas');
+const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
+$('#xsCamOn').onclick = startCam;
+async function startCam() {
+  $('#xsCamErr').textContent = '';
+  try {
+    cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    video.srcObject = cam; await video.play();
+    $('#xsCamOff').hidden = true; liveOn = true; agree = null; needClear = false; tick();
+  } catch (e) {
+    console.warn('camera', e);
+    $('#xsCamErr').textContent = e?.name === 'NotAllowedError' ? 'ไม่ได้รับอนุญาตให้ใช้กล้อง — กดอนุญาตในเบราว์เซอร์ หรือใช้ "ถ่ายทีละรูป"' : 'เปิดกล้องไม่ได้ — ลองรีเฟรช หรือใช้ "ถ่ายทีละรูป"';
+  }
+}
+function stopCam() { liveOn = false; cam?.getTracks().forEach((t) => t.stop()); cam = null; if (video) video.srcObject = null; const o = $('#xsCamOff'); if (o) o.hidden = false; }
+addEventListener('pagehide', stopCam);
+async function tick() {
+  if (!liveOn) return;
+  const wait = (ms) => setTimeout(tick, ms);
+  if (!paper || document.hidden || (cur && !cur.saved)) return wait(500);
+  if (!sel) { hint('เลือกเลขที่ด้านบนก่อน (หรือตรวจครบห้องแล้ว)'); return wait(500); }
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || liveBusy) return wait(300);
+  liveBusy = true;
+  const k = Math.min(1, 1600 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+  fcv.width = w; fcv.height = h; const g = fcv.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, w, h);
+  const sid = sel; let r;
+  try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ()); } catch { r = null; }
+  liveBusy = false;
+  if (!liveOn) return;
+  if (sid !== sel) { agree = null; return wait(100); }
+  if (!r?.ok) { agree = null; needClear = false; hint('ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)'); return wait(250); }
+  const sig = r.ans.join(',');
+  if (needClear && sig === lastSig) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
+  needClear = false;
+  if (!agree || agree.sig !== sig) { agree = { sig }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(80); }
+  // อ่านได้ตรงกัน 2 ครั้ง → บันทึก
+  agree = null; lastSig = sig; needClear = true;
+  const snap = document.createElement('canvas'); snap.width = w; snap.height = h; snap.getContext('2d').drawImage(fcv, 0, 0);
+  await liveSave(r, sid, snap);
+  wait(400);
+}
+async function liveSave(r, sid, snap) {
+  const s = stu(sid), ans = r.ans.slice(0, NQ()), score = grade(ans), nUns = (r.unsure || []).slice(0, NQ()).filter(Boolean).length;
+  const c = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans, unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv: snap, edited: false, saved: true, score };
+  const ok = await writeResult(c);
+  navigator.vibrate?.(ok ? 60 : [60, 60, 60]);
+  const f = $('#xsFlash'); f.hidden = false; f.className = 'xs-flash';
+  f.innerHTML = `✅ เลขที่ ${esc(c.no ?? '')} · ${fmtS(score)}/${fmtS(total())}<br><small>${esc(c.name)}${ok ? '' : ' · เก็บในเครื่อง รอส่ง'}</small>`;
+  setTimeout(() => { f.hidden = true; }, 1300);
+  liveLog.unshift({ ...c, nUns, ok }); liveLog = liveLog.slice(0, 6); drawLog();
+  const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((x) => x.sid === sid) : -1;
+  sel = g?.list.slice(idx + 1).find((x) => !results[x.sid] && !x.gone)?.sid || g?.list.find((x) => !results[x.sid] && !x.gone)?.sid || '';
+  drawPick();
+  if (!sel) hint('🎉 ตรวจครบทุกคนในห้องนี้แล้ว', true);
+}
+function drawLog() {
+  const box = $('#xsLast'); box.hidden = !liveLog.length;
+  box.innerHTML = liveLog.map((c, i) => `<div class="xs-last-row"><span><b class="${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}</b><small>${esc(c.name)}${c.ok ? '' : ' · ⏳ รอส่ง'}</small>${c.nUns ? `<em class="warn">⚠ ไม่แน่ใจ ${c.nUns} ข้อ — ควรดู</em>` : ''}</span><button class="btn light sm" type="button" data-log="${i}">ดู/แก้</button></div>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; sel = c.sid; cur = { ...c, ans: c.ans.slice(), saved: false, edited: false, fixed: {} }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
