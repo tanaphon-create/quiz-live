@@ -53,3 +53,13 @@
 .xs-n.pend { border-style: dashed; }
 .xs-dlg form { display: grid; gap: 10px; } .xs-dlg .xs-kgrid { max-height: 46vh; }
 @media (max-width: 380px) { .xs-2 { grid-template-columns: 1fr; } .sc-top .sc-count { padding: 7px 10px; font-size: .85rem; } }
+
+/* แตะเลขข้อเอง */
+.xs-tapbar { display: grid; gap: 2px; text-align: center; margin-top: 4px; } .xs-tapbar b { font-size: 1.15rem; } .xs-tapbar small { color: #6B6291; }
+.xs-tnum { display: inline-grid; place-items: center; min-width: 2.2em; padding: 0 .4em; border-radius: 10px; background: #8B5E3C; color: #fff; font: 700 1.2rem 'Fredoka', sans-serif; }
+.xs-steps { display: flex; justify-content: center; gap: 6px; margin: 8px 0; }
+.xs-steps span { min-width: 40px; text-align: center; padding: 3px 8px; border-radius: 99px; background: #F1EEFF; color: #8A84A8; font-weight: 700; font-size: .85rem; }
+.xs-steps span.on { background: #6C4DFF; color: #fff; } .xs-steps span.ok { background: #DCFCE7; color: #15803D; }
+.xs-tapwrap { border-radius: 12px; overflow: hidden; background: #000; }
+.xs-tapcv { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: crosshair; }
+.xs-retap { display: flex; margin: 8px auto 0; white-space: normal; text-align: center; }

@@ -4,7 +4,7 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221a';
+import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221c';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -220,18 +220,18 @@ $('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b
 
 /* ───── อ่านรูป (ในเธรดแยก ถ้าเครื่องไม่รองรับก็อ่านในหน้า) ───── */
 let W = null;
-function readAsync(img, n) {
+function readAsync(img, n, manual = null) {
   return new Promise((res) => {
-    const local = () => { try { res(readXSheet(img, n)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221b', import.meta.url), { type: 'module' }); } catch { W = null; }
+    const local = () => { try { res(readXSheet(img, n, manual)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221c', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
     W.onmessage = (e) => { clearTimeout(t); res(e.data); };
     W.onerror = (e) => { e.preventDefault?.(); clearTimeout(t); W?.terminate(); W = null; local(); };
-    W.postMessage({ img, n });
+    W.postMessage({ img, n, manual });
   });
 }
-let busy = false;
+let busy = false, shot = null;   // shot = รูปล่าสุด (ใช้ซ้ำตอนครูแตะเลขข้อเอง)
 async function onPhoto(e) {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
   if (!sel) return toast('เลือกเลขที่ของนักเรียนก่อน');
@@ -243,21 +243,65 @@ async function onPhoto(e) {
     const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+    shot = { sid, cv, w, h };
     const r = await readAsync({ data: cx.getImageData(0, 0, w, h).data, w, h }, NQ());
     if (sid !== sel) return; // ระหว่างรอ ครูเปลี่ยนนักเรียน
-    if (!r?.ok) {
-      cur = null;
-      $('#xsRes').innerHTML = `<div class="xs-err"><b>หาตารางคำตอบไม่เจอ</b><p>ถ่ายใหม่ให้เห็น <b>แถบเลขข้อสีน้ำตาลครบทั้ง 4 แถว</b> (ข้อ 1–15, 16–30, 31–45, 46–60) ตรง ๆ ไม่เอียงมาก แสงพอ ไม่มีเงามือบัง</p></div>`;
-      return;
-    }
-    const s = stu(sid);
-    cur = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans: r.ans.slice(0, NQ()), unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv, edited: false, saved: false };
-    drawRes();
-    $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!r?.ok) { cur = null; return tapNumbers(true); }
+    showRead(r, sid, cv, false);
   } catch (err) {
     console.error(err); cur = null;
     $('#xsRes').innerHTML = '<div class="xs-err"><b>เปิดรูปไม่ได้</b><p>ลองถ่ายใหม่ หรือเลือกรูป .jpg / .png จากเครื่อง</p></div>';
   } finally { URL.revokeObjectURL(url); busy = false; }
+}
+function showRead(r, sid, cv, manual) {
+  const s = stu(sid);
+  cur = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans: r.ans.slice(0, NQ()), unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv, edited: false, saved: false, manual };
+  drawRes();
+  $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ───── แตะเลขข้อเอง: กระดาษกากบาทไม่มีจุดจับ → ใช้ "เลขข้อ" 1 · 15 · 46 · 60 เป็นจุดอ้างอิง
+   แตะคร่าว ๆ บนรูปเต็ม → ขยายรอบจุดนั้น → แตะกลางเลขให้ตรงอีกครั้ง ───── */
+const TAPS = ['1', '15', '46', '60'], TAP_HINT = ['ซ้ายบน — ข้อแรก', 'ซ้ายล่าง — ท้ายแถวแรก', 'ขวาบน — ต้นแถวสุดท้าย', 'ขวาล่าง — ข้อสุดท้าย'];
+function tapNumbers(failed) {
+  if (!shot || shot.sid !== sel) return toast('ถ่ายรูปก่อน');
+  const st = { pts: [], zoom: null };
+  const draw = () => {
+    const i = st.pts.length;
+    $('#xsRes').innerHTML = `
+      ${failed ? '<div class="xs-err"><b>หาแถบเลขข้ออัตโนมัติไม่เจอ</b><p>ไม่เป็นไร — แตะ <b>กลางเลขข้อ</b> 4 จุดบนรูปแทน (หรือถ่ายใหม่ให้เห็นตารางครบ ตรง ๆ แสงพอ)</p></div>' : ''}
+      <div class="xs-tapbar"><b>${i < 4 ? `แตะกลางเลข <span class="xs-tnum">${TAPS[i]}</span>` : 'กำลังอ่าน…'}</b><small>${i < 4 ? TAP_HINT[i] : ''} · จุดที่ ${Math.min(i + 1, 4)}/4</small></div>
+      <div class="xs-steps">${TAPS.map((t, k) => `<span class="${k < i ? 'ok' : k === i ? 'on' : ''}">${t}</span>`).join('')}</div>
+      <div class="xs-tapwrap"><canvas id="xsTapCv" class="xs-tapcv"></canvas></div>
+      <p class="sr-tip">${st.zoom ? 'แตะ <b>กลางเลข</b> ในภาพขยายให้ตรงที่สุด' : 'แตะใกล้ ๆ เลขนั้น แล้วระบบจะขยายให้แตะอีกครั้ง'}</p>
+      <div class="sr-acts"><button class="btn light" id="xsTapBack" type="button">↶ ย้อน</button><label class="btn light">📸 ถ่ายใหม่<input type="file" accept="image/*" capture="environment" id="xsFile4" hidden></label></div>`;
+    $('#xsFile4').onchange = onPhoto;
+    $('#xsTapBack').onclick = () => { if (st.zoom) st.zoom = null; else st.pts.pop(); draw(); };
+    const cv = $('#xsTapCv'), src = shot.cv;
+    // มุมมอง: ทั้งรูป หรือ ขยายรอบจุดที่แตะ (กว้าง 1/5 ของรูป)
+    const v = st.zoom ? (() => { const zw = Math.round(shot.w / 5), zh = Math.round(zw * 0.75); return { x: Math.max(0, Math.min(shot.w - zw, st.zoom[0] - zw / 2)), y: Math.max(0, Math.min(shot.h - zh, st.zoom[1] - zh / 2)), w: zw, h: zh }; })() : { x: 0, y: 0, w: shot.w, h: shot.h };
+    const W0 = Math.min(1000, Math.max(320, v.w)), s = W0 / v.w; cv.width = W0; cv.height = Math.round(v.h * s);
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, v.x, v.y, v.w, v.h, 0, 0, cv.width, cv.height);
+    const mark = (p, label, col) => { const x = (p[0] - v.x) * s, y = (p[1] - v.y) * s, R = st.zoom ? 16 : 9; g.lineWidth = 3; g.strokeStyle = col; g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke(); g.beginPath(); g.moveTo(x - R * 1.6, y); g.lineTo(x + R * 1.6, y); g.moveTo(x, y - R * 1.6); g.lineTo(x, y + R * 1.6); g.stroke(); g.font = `700 ${st.zoom ? 22 : 15}px sans-serif`; g.fillStyle = col; g.fillText(label, x + R + 4, y - R); };
+    st.pts.forEach((p, k) => mark(p, TAPS[k], '#16A34A'));
+    if (st.zoom) { g.strokeStyle = 'rgba(108,77,255,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cv.width / 2, 0); g.lineTo(cv.width / 2, cv.height); g.moveTo(0, cv.height / 2); g.lineTo(cv.width, cv.height / 2); g.stroke(); }
+    cv.onclick = (e) => {
+      const rc = cv.getBoundingClientRect(), p = [v.x + (e.clientX - rc.left) * (cv.width / rc.width) / s, v.y + (e.clientY - rc.top) * (cv.height / rc.height) / s];
+      if (!st.zoom) { st.zoom = p; return draw(); }
+      st.pts.push(p); st.zoom = null;
+      if (st.pts.length < 4) return draw();
+      draw(); run();
+    };
+  };
+  const run = async () => {
+    const sid = shot.sid, cx = shot.cv.getContext('2d', { willReadFrequently: true });
+    const r = await readAsync({ data: cx.getImageData(0, 0, shot.w, shot.h).data, w: shot.w, h: shot.h }, NQ(), { nums: st.pts });
+    if (sid !== sel) return;
+    if (!r?.ok) { toast('อ่านไม่ได้ — ลองแตะใหม่'); st.pts = []; return draw(); }
+    showRead(r, sid, shot.cv, true);
+  };
+  draw();
+  $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 for (const id of ['#xsFile', '#xsFile2']) $(id).onchange = onPhoto;
 
@@ -276,10 +320,12 @@ function drawRes() {
     ${dup.length ? `<div class="sr-dup">✋ กาเกิน 1 ช่อง ${dup.length} ข้อ — นับเป็นผิด: ข้อ ${dup.join(', ')}</div>` : ''}
     ${key.slice(0, paper.n).some((k) => k < 0) ? '<div class="sr-nokey">ยังมีข้อที่ไม่มีเฉลย — ข้อนั้นยังไม่นับคะแนน (กด 🔑 เฉลย ด้านบน)</div>' : ''}
     <div class="sr-grid">${c.ans.map((a, i) => { const k = key[i] ?? -1; const cl = a === -2 ? 'dup' : a < 0 ? 'blank' : k < 0 ? 'nk' : a === k ? 'ok' : 'bad'; return `<button type="button" class="sr-q ${cl}${c.unsure[i] && !c.fixed?.[i] ? ' uns' : ''}" data-q="${i}"><i>${i + 1}</i><b>${a >= 0 ? TH[a] : a === -2 ? 'เกิน' : '–'}</b><small>${k >= 0 && a !== k ? 'เฉลย ' + TH[k] : ''}</small></button>`; }).join('')}</div>
-    <div class="sr-acts"><button class="btn green" id="xsSave">💾 บันทึกคะแนน</button><label class="btn light">📸 ถ่ายใหม่<input type="file" accept="image/*" capture="environment" id="xsFile3" hidden></label></div>`;
+    <div class="sr-acts"><button class="btn green" id="xsSave">💾 บันทึกคะแนน</button><label class="btn light">📸 ถ่ายใหม่<input type="file" accept="image/*" capture="environment" id="xsFile3" hidden></label></div>
+    <button class="btn light sm xs-retap" id="xsRetap" type="button">📍 ตารางไม่ตรงช่อง? แตะเลขข้อ 1 · 15 · 46 · 60 เอง</button>`;
   paint();
   $('#xsSave').onclick = save;
   $('#xsFile3').onchange = onPhoto;
+  $('#xsRetap').onclick = () => { if (cur?.edited && !confirm('คำตอบที่แก้ไว้จะหาย — แตะเลขข้อใหม่เลยไหม?')) return; cur = null; tapNumbers(false); };
   $('#xsRes').querySelector('.sr-grid').onclick = (e) => { const b = e.target.closest('[data-q]'); if (!b) return; const i = +b.dataset.q, a = c.ans[i]; setAns(i, a < 0 ? 0 : a >= XCH - 1 ? -1 : a + 1); };
 }
 function setAns(i, a) { cur.ans[i] = a; cur.edited = true; (cur.fixed ||= {})[i] = true; drawRes(); }

@@ -30,10 +30,14 @@ function findStrips(sm) {
   const paperW = median(bright);
   const pl = []; for (let i = 0; i < N; i += 7) if (Math.abs(warm[i] - paperW) < 6 && lum[i] > 50) pl.push(lum[i]);
   const paperL = median(pl);   // แถบน้ำตาลเข้มกว่ากระดาษเสมอ (หัวตาราง "ข้อ" สีอ่อนจะไม่ถูกนับรวม)
-  const best = [];
-  for (const dT of [9, 6, 13, 4]) {
+  const best = []; let bg = null;
+  // รอบแรก: แถบเลขข้อสีน้ำตาล · ไม่เจอ → รอบสอง: กระดาษถ่ายเอกสาร (ขาวดำ) ใช้ "แถบเทาเข้มกว่ากระดาษ" แทน
+  const passes = [[9, 0], [6, 0], [13, 0], [4, 0], [0, 0.16], [0, 0.10], [0, 0.24], [0, 0.07]];
+  for (const [dT, gT] of passes) {
+    if (gT && best.some((b) => b.length === 4)) break;
     const mask = new Uint8Array(N);
-    for (let i = 0; i < N; i++) { const d = warm[i] - paperW; mask[i] = d > dT && d < 55 && lum[i] > paperL * 0.38 && lum[i] < paperL - Math.max(6, paperL * 0.05) ? 1 : 0; }
+    if (!gT) for (let i = 0; i < N; i++) { const d = warm[i] - paperW; mask[i] = d > dT && d < 55 && lum[i] > paperL * 0.38 && lum[i] < paperL - Math.max(6, paperL * 0.05) ? 1 : 0; }
+    else { bg ||= localPaper(lum, w, h); for (let i = 0; i < N; i++) mask[i] = lum[i] > bg[i] * 0.3 && lum[i] < bg[i] * (1 - gT) && Math.abs(warm[i] - paperW) < 40 ? 1 : 0; }
     // ตัดเส้นตารางบาง ๆ ทิ้ง (opening ด้วยกล่องกว้าง ~เส้นตาราง×4) เหลือแต่แถบหนา แล้วต่อช่องในแถบกลับ (ปิดแนวตั้ง)
     const rx = Math.max(2, Math.round(w / 260)), ry = Math.max(1, Math.round(w / 400));
     let m = minmax(minmax(mask, w, h, rx, ry, 0), w, h, rx, ry, 1);
@@ -41,9 +45,11 @@ function findStrips(sm) {
     const maxRun = Math.round(w / 22);
     for (let y = 0; y < h; y++) { let x = 0; while (x < w) { if (!m[y * w + x]) { x++; continue; } let e = x; while (e < w && m[y * w + e]) e++; if (e - x > maxRun) m.fill(0, y * w + x, y * w + e); x = e; } }
     m = minmax(minmax(m, w, h, 0, ry * 3, 1), w, h, 0, ry * 3, 0);
+    // โหมดขาวดำ: หัวตาราง ก–จ ก็เทาเหมือนกัน → เก็บเฉพาะสิ่งที่ยาวแนวตั้งต่อเนื่อง (opening แนวตั้ง) ตัดหัวตารางออกจากแถบ
+    if (gT) { const R = Math.max(4, Math.round(h / 45)); m = minmax(minmax(m, w, h, 0, R, 0), w, h, 0, R, 1); }
     const comps = components(m, w, h).filter((c) => c.len > h * 0.2 && c.len / Math.max(1, c.wid) > 5 && c.fill > 0.45);
     const set = pickFour(comps, w);
-    if (set) best.push(set);
+    if (set) { set.gray = !!gT; best.push(set); }
     if (set && set.length === 4) break;
   }
   if (!best.length) return null;
@@ -52,6 +58,22 @@ function findStrips(sm) {
   return set;
 }
 
+// ความสว่างของ "กระดาษเปล่า" รายตำแหน่ง (แสงไม่เท่ากันทั้งแผ่น) = เปอร์เซ็นไทล์ 85 ต่อช่องตาราง แล้วเกลี่ยแบบ bilinear
+function localPaper(lum, w, h) {
+  const cs = Math.max(8, Math.round(w / 28)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs), g = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const v = []; for (let y = gy * cs; y < Math.min(h, gy * cs + cs); y += 2) for (let x = gx * cs; x < Math.min(w, gx * cs + cs); x += 2) v.push(lum[y * w + x]);
+    v.sort((a, b) => a - b); g[gy * gw + gx] = v[Math.floor(v.length * 0.85)] || 0;
+  }
+  // ช่องที่เป็นแถบ/ตัวหนังสือล้วนจะมืดเกินจริง → ยกด้วยค่าสูงสุดของเพื่อนบ้าน 3×3
+  const g2 = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { let m = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = gx + dx, Y = gy + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) m = Math.max(m, g[Y * gw + X]); } g2[gy * gw + gx] = m; }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { const fy = Math.min(gh - 1, Math.max(0, y / cs - 0.5)), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < w; x++) { const fx = Math.min(gw - 1, Math.max(0, x / cs - 0.5)), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+      out[y * w + x] = (g2[y0 * gw + x0] * (1 - tx) + g2[y0 * gw + x1] * tx) * (1 - ty) + (g2[y1 * gw + x0] * (1 - tx) + g2[y1 * gw + x1] * tx) * ty; } }
+  return out;
+}
 // กรองต่ำสุด/สูงสุดแบบกล่อง (แยกแกน) · mx=1 ขยาย, 0 กร่อน
 function minmax(m, w, h, rx, ry, mx) {
   const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
@@ -298,7 +320,19 @@ function sheetOn(all) {
 /* อ่านทั้งแผ่น: img = {data (RGBA), w, h} · n = จำนวนข้อที่ใช้ (≤ 60) · quads = กำหนดเอง (ถ้าหาอัตโนมัติไม่ได้) */
 export function readXSheet(img, n = XMAX, manual = null) {
   let quads;
-  if (manual) quads = manualQuads(manual);
+  if (manual?.nums) {
+    // ตำแหน่งที่แตะคลาดได้ → ขยับให้ตรงแถบเลขข้อจริง (ถ้าหาเจอและไม่ห่างจากที่แตะเกินครึ่งช่อง)
+    const sm = shrink(img, 900), N = sm.w * sm.h, br = [], pl = [];
+    for (let i = 0; i < N; i += 7) if (sm.lum[i] > 120) br.push(sm.warm[i]);
+    const W = median(br); for (let i = 0; i < N; i += 7) if (Math.abs(sm.warm[i] - W) < 6 && sm.lum[i] > 50) pl.push(sm.lum[i]);
+    const ref = { L: median(pl), W };
+    quads = numberQuads(manual.nums).map((q) => {
+      const cw = Math.hypot(q.tr[0] - q.tl[0], q.tr[1] - q.tl[1]), r = refineStrip(img, q, ref);
+      const d = Math.max(...['tl', 'tr', 'bl', 'br'].map((k) => Math.hypot(r[k][0] - q[k][0], r[k][1] - q[k][1])));
+      return d < cw * 0.9 ? r : q;
+    });
+  }
+  else if (manual) quads = manualQuads(manual);
   else {
     const sm = shrink(img, 900), strips = findStrips(sm);
     if (!strips || strips.length < Math.min(XBLOCKS, Math.ceil(n / XROWS))) return { ok: false, why: strips ? 'strips' : 'none', found: strips?.length || 0 };
@@ -329,3 +363,14 @@ function manualQuads([tl, tr, br, bl]) {
   }
   return out;
 }
+
+/* โหมดแตะเลขข้อ: ครูแตะ "กลางช่องเลขข้อ" 1 · 15 · 46 · 60 (กระดาษไม่มีจุดจับ ใช้เลขข้อเป็นจุดอ้างอิงแทน)
+   ตารางกว้าง 24 หน่วย (แต่ละแถว = ช่องเลขข้อ 1 + ช่องตอบ 5) → เลข 1/15 อยู่ที่ u=0.5 · เลข 46/60 อยู่ที่ u=18.5 */
+export function numberQuads([p1, p15, p46, p60]) {
+  const u0 = 0.5, u1 = 18.5, t0 = 0.5 / XROWS, t1 = (XROWS - 0.5) / XROWS;
+  const M = (u, t) => { const a = (u - u0) / (u1 - u0), b = (t - t0) / (t1 - t0), top = lerp(p1, p46, a), bot = lerp(p15, p60, a); return lerp(top, bot, b); };
+  const out = [];
+  for (let b = 0; b < XBLOCKS; b++) out.push({ tl: M(b * 6, 0), tr: M(b * 6 + 1, 0), bl: M(b * 6, 1), br: M(b * 6 + 1, 1) });
+  return out;
+}
+
