@@ -342,12 +342,14 @@ function drawRes() {
 function setAns(i, a) { cur.ans[i] = a; cur.edited = true; (cur.fixed ||= {})[i] = true; drawRes(); }
 
 /* วาดภาพตาราง (ครอบเฉพาะตาราง) + กรอบผลรายช่อง */
-function paint() {
-  const c = cur, cv = $('#xsCv'); if (!cv) return;
+function paint() { paintTo($('#xsCv'), cur, true); }
+// วาดผลตรวจลงภาพ: เขียว = ถูก · แดง = ผิด · ฟ้าเส้นประ = เฉลย · ม่วง = กาเกิน · ส้ม = ไม่แน่ใจ
+function paintTo(cv, c, tap, maxW = 1100) {
+  if (!cv || !c?.blocks?.length || !c.cv) return;
   const key = paper.key || [], pts = c.blocks.flatMap((b) => [...b.left, ...b.right]);
   const x0 = Math.max(0, Math.min(...pts.map((p) => p[0])) - 70), x1 = Math.min(c.cv.width, Math.max(...pts.map((p) => p[0])) + 20);
   const y0 = Math.max(0, Math.min(...pts.map((p) => p[1])) - 20), y1 = Math.min(c.cv.height, Math.max(...pts.map((p) => p[1])) + 20);
-  const W0 = Math.max(1, Math.min(1100, x1 - x0)), s = W0 / Math.max(1, x1 - x0), H = Math.max(1, Math.round((y1 - y0) * s));
+  const W0 = Math.max(1, Math.min(maxW, x1 - x0)), s = W0 / Math.max(1, x1 - x0), H = Math.max(1, Math.round((y1 - y0) * s));
   cv.width = W0; cv.height = H;
   const g = cv.getContext('2d'); g.drawImage(c.cv, x0, y0, x1 - x0, y1 - y0, 0, 0, W0, H);
   const P = (p) => [(p[0] - x0) * s, (p[1] - y0) * s];
@@ -362,6 +364,7 @@ function paint() {
     if (k >= 0 && a !== k) quad(q(k), '#0EA5E9', 3, [6, 4]);
     if (c.unsure[i] && !c.fixed?.[i]) { const row = [q(0)[0], q(XCH - 1)[1], q(XCH - 1)[2], q(0)[3]]; quad(row, '#F59E0B', 3, [3, 3]); }
   }
+  if (!tap) { cv.onclick = null; return; }
   cv.onclick = (e) => {
     const rc = cv.getBoundingClientRect(), px = (e.clientX - rc.left) * (cv.width / rc.width) / s + x0, py = (e.clientY - rc.top) * (cv.height / rc.height) / s + y0;
     for (let i = 0; i < c.ans.length; i++) {
@@ -436,7 +439,7 @@ function autoSel() {
 }
 
 /* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
-let cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
+let flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
 const video = $('#xsVideo'), fcv = document.createElement('canvas');
 const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
 $('#xsCamOn').onclick = startCam;
@@ -468,14 +471,16 @@ async function tick() {
   if (!liveOn) return;
   if (sid !== sel) { agree = null; return wait(100); }
   if (!r?.ok) {
-    agree = null; needClear = false; miss++;
+    agree = null; miss++;
+    if (miss >= 3) needClear = false;   // ต้องหายไปต่อเนื่อง ~1 วิ ถึงนับว่าเอาแผ่นออกแล้ว (กันภาพเบลอเฟรมเดียวทำให้บันทึกซ้ำให้คนถัดไป)
     const f = r?.found || 0;
     hint(f ? `เห็นแถบเลขข้อ ${f}/4 แถว — ถอยกล้องออกให้เห็นครบทั้ง 4 แถว` : miss > 12 ? `ยังหาตารางไม่เจอ — ลองเปลี่ยนชนิดกระดาษ (ตอนนี้: ${TYPE === 'brown' ? 'แถบน้ำตาล' : TYPE === 'gray' ? 'ขาวดำ' : 'ไม่แน่ใจ'}) หรือเพิ่มแสง` : 'ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)');
     return wait(200);
   }
   miss = 0;
   const diff = (a, b) => a.reduce((t, v, i) => t + (v !== b[i] ? 1 : 0), 0);
-  if (needClear && lastAns && diff(r.ans, lastAns) <= 2) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
+  // แผ่นเดิมยังอยู่ (คำตอบต่างจากแผ่นที่เพิ่งบันทึกไม่มาก) → ไม่บันทึกซ้ำให้คนถัดไป · แผ่นใหม่ของคนอื่นคำตอบจะต่างกันมาก
+  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
   needClear = false;
   // อ่าน 2 ครั้งต่างกันไม่เกิน 2 ข้อ → บันทึก (ข้อที่อ่านไม่ตรงกันติดป้าย "ไม่แน่ใจ" ให้ครูดู)
   if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(60); }
@@ -490,9 +495,10 @@ async function liveSave(r, sid, snap) {
   const c = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans, unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv: snap, edited: false, saved: true, score };
   const ok = await writeResult(c);
   navigator.vibrate?.(ok ? 60 : [60, 60, 60]);
-  const f = $('#xsFlash'); f.hidden = false; f.className = 'xs-flash';
-  f.innerHTML = `✅ เลขที่ ${esc(c.no ?? '')} · ${fmtS(score)}/${fmtS(total())}<br><small>${esc(c.name)}${ok ? '' : ' · เก็บในเครื่อง รอส่ง'}</small>`;
-  setTimeout(() => { f.hidden = true; }, 1300);
+  const f = $('#xsFlash'); f.hidden = false; f.className = 'xs-flash xs-flash-res';
+  f.innerHTML = `<canvas class="xs-flash-cv"></canvas><div class="xs-flash-bar ${score >= PASS_AT ? 'pass' : 'fail'}">✅ เลขที่ ${esc(c.no ?? '')} · ${fmtS(score)}/${fmtS(total())}<small>${esc(c.name)}${ok ? '' : ' · เก็บในเครื่อง รอส่ง'}${nUns ? ` · ⚠ ไม่แน่ใจ ${nUns} ข้อ` : ''}</small></div>`;
+  paintTo(f.querySelector('canvas'), c, false, 900);
+  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; }, 2600);
   liveLog.unshift({ ...c, nUns, ok }); liveLog = liveLog.slice(0, 6); drawLog();
   const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((x) => x.sid === sid) : -1;
   sel = g?.list.slice(idx + 1).find((x) => !results[x.sid] && !x.gone)?.sid || g?.list.find((x) => !results[x.sid] && !x.gone)?.sid || '';
@@ -501,6 +507,7 @@ async function liveSave(r, sid, snap) {
 }
 function drawLog() {
   const box = $('#xsLast'); box.hidden = !liveLog.length;
-  box.innerHTML = liveLog.map((c, i) => `<div class="xs-last-row"><span><b class="${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}</b><small>${esc(c.name)}${c.ok ? '' : ' · ⏳ รอส่ง'}</small>${c.nUns ? `<em class="warn">⚠ ไม่แน่ใจ ${c.nUns} ข้อ — ควรดู</em>` : ''}</span><button class="btn light sm" type="button" data-log="${i}">ดู/แก้</button></div>`).join('');
+  box.innerHTML = (liveLog[0] ? `<div class="xs-last-img"><div class="xs-last-cap">แผ่นล่าสุด · <span class="lg g">■ ถูก</span> <span class="lg r">■ ผิด</span> <span class="lg b">□ เฉลย</span> <span class="lg o">□ ไม่แน่ใจ</span> <span class="lg p">■ กาเกิน</span></div><canvas id="xsLastCv"></canvas></div>` : '') + liveLog.map((c, i) => `<div class="xs-last-row"><span><b class="${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}</b><small>${esc(c.name)}${c.ok ? '' : ' · ⏳ รอส่ง'}</small>${c.nUns ? `<em class="warn">⚠ ไม่แน่ใจ ${c.nUns} ข้อ — ควรดู</em>` : ''}</span><button class="btn light sm" type="button" data-log="${i}">ดู/แก้</button></div>`).join('');
+  if (liveLog[0]) paintTo($('#xsLastCv'), liveLog[0], false, 900);
   box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; sel = c.sid; cur = { ...c, ans: c.ans.slice(), saved: false, edited: false, fixed: {} }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }
