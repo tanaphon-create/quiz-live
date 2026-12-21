@@ -216,8 +216,52 @@ function drawPick() {
   $('#xsWho').innerHTML = s ? `<b>เลขที่ ${esc(s.no)} · ${esc(s.name)}</b><small>${esc(s.sid)}${r ? ` · ตรวจแล้ว ${fmtS(+r.score || 0)} คะแนน (ถ่ายใหม่ = แทนที่)` : ''}</small>`
     : `เลือกเลขที่ของนักเรียนก่อนถ่ายรูป${g.list.some((x) => x.guess) ? '<small>⚠ โหลดเลขที่จากสมุดคะแนนไม่ได้ — เรียงตามเลขประจำตัวแทน ตรวจชื่อก่อนบันทึก</small>' : ''}`;
   $('#xsCamBtn').classList.toggle('off', !sel);
+  // รายชื่อทั้งห้อง: เลือก / ดูคะแนน / ลบรายคน
+  const dn = g.list.filter((x) => results[x.sid]).length;
+  $('#xsRosterN').textContent = `· ${g.name} ตรวจแล้ว ${dn}/${g.list.filter((x) => !x.gone).length}`;
+  $('#xsRoster').innerHTML = g.list.map((x) => { const rr = results[x.sid]; return `<div class="xs-r${sel === x.sid ? ' on' : ''}${x.gone ? ' gone' : ''}" data-rsid="${esc(x.sid)}"><b>${esc(x.no)}</b><span>${esc(x.name)}<small>${esc(x.sid)}</small></span>${rr ? `<em class="${(+rr.score || 0) >= PASS_AT ? 'pass' : 'fail'}">${fmtS(+rr.score || 0)}${rr.pending ? ' ⏳' : ''}</em><button type="button" class="xs-rdel" data-del="${esc(x.sid)}" title="ลบคะแนนของคนนี้" aria-label="ลบคะแนน ${esc(x.name)}">🗑</button>` : '<i>ยังไม่ตรวจ</i>'}</div>`; }).join('');
+  const cw = $('#xsCamWho');
+  if (cw) { cw.hidden = !s; if (s) cw.innerHTML = `<small>กำลังตรวจ</small><b>เลขที่ ${esc(s.no)} · ${esc(s.name)}</b>${r ? `<em>⚠ มีคะแนนแล้ว ${fmtS(+r.score || 0)} — ถ้าสแกนจะถามก่อนบันทึกทับ</em>` : ''}`; }
 }
-$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b || b.dataset.sid === sel) return; if (!leaveCur()) return; sel = b.dataset.sid; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick(); };
+$('#xsRoster').onclick = async (e) => {
+  const d = e.target.closest('[data-del]');
+  if (d) { e.stopPropagation(); return delResult(d.dataset.del); }
+  const row = e.target.closest('[data-rsid]'); if (!row || row.dataset.rsid === sel) return;
+  if (!leaveCur()) return; sel = row.dataset.rsid; needClear = false; lastCancel = false; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick();
+};
+// กล่องยืนยัน (ไม่ปิดกล้อง) → true = ยืนยัน
+let asking = false;
+function ask(title, html, yes = 'ยืนยัน', danger = false) {
+  return new Promise((res) => {
+    const d = $('#askDlg'); asking = true;
+    $('#askT').textContent = title; $('#askM').innerHTML = html; $('#askYes').textContent = yes; $('#askYes').className = 'btn ' + (danger ? 'red' : 'gold');
+    d.returnValue = ''; d.onclose = () => { asking = false; res(d.returnValue === 'yes'); };
+    d.showModal();
+  });
+}
+async function delResult(sid) {
+  const s = stu(sid), r = results[sid]; if (!r) return;
+  if (!(await ask('ลบคะแนนรายคน', `ลบผลตรวจของ <b>เลขที่ ${esc(s?.no ?? '')} · ${esc(s?.name || r.name || sid)}</b> (${fmtS(+r.score || 0)} คะแนน)?<br><small>สแกนใหม่ได้ภายหลัง · ถ้าบันทึกลงสมุดคะแนนไปแล้ว คะแนนในสมุดยังอยู่</small>`, '🗑 ลบ', true))) return;
+  const ok = await safeWrite(`quiz/banks/${me}/papers/${PID}/results/${sid}`, null);
+  delete results[sid]; liveLog = liveLog.filter((x) => x.sid !== sid); drawLog();
+  if (cur?.sid === sid) { cur = null; $('#xsRes').hidden = true; }
+  if (lastAns && needClear) needClear = false;
+  sel = sid; drawPick();
+  toast(ok ? `🗑 ลบคะแนนเลขที่ ${s?.no ?? ''} แล้ว — สแกนใหม่ได้เลย` : '📴 ลบในเครื่องแล้ว — จะส่งให้เองเมื่อมีเน็ต', 2500);
+}
+// ก่อนบันทึก: คนนี้มีคะแนนแล้ว หรือ คำตอบเหมือนแผ่นของคนอื่น (อาจสแกนแผ่นเดิมซ้ำ) → ถามยืนยัน
+async function dupOk(sid, ans) {
+  const s = stu(sid), old = results[sid], msgs = [];
+  if (old) msgs.push(`<b>เลขที่ ${esc(s?.no ?? '')} · ${esc(s?.name || '')}</b> มีคะแนนแล้ว <b>${fmtS(+old.score || 0)}</b> คะแนน`);
+  const filled = ans.filter((v) => v !== -1).length;
+  if (filled >= 5) {
+    const same = Object.entries(results).find(([o, r]) => o !== sid && Array.isArray(r.ans) && ans.reduce((t, v, i) => t + (v !== (r.ans[i] ?? -1) ? 1 : 0), 0) <= 1);
+    if (same) { const os = stu(same[0]); msgs.push(`คำตอบ<b>เหมือนแผ่นของเลขที่ ${esc(os?.no ?? '')} · ${esc(os?.name || same[1].name || '')}</b> เกือบทุกข้อ — อาจสแกนแผ่นเดิมซ้ำ`); }
+  }
+  if (!msgs.length) return true;
+  return ask('⚠ ซ้ำ — บันทึกไหม?', `${msgs.join('<br>')}<br><br>คะแนนใหม่: <b>${fmtS(grade(ans))}</b> · กด <b>ยืนยัน</b> เพื่อบันทึกให้เลขที่ ${esc(s?.no ?? '')} หรือ <b>ยกเลิก</b>`, 'ยืนยัน บันทึก');
+}
+$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b || b.dataset.sid === sel) return; if (!leaveCur()) return; sel = b.dataset.sid; needClear = false; lastCancel = false; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick(); };
 
 /* ───── อ่านรูป (ในเธรดแยก ถ้าเครื่องไม่รองรับก็อ่านในหน้า) ───── */
 let W = null;
@@ -393,6 +437,7 @@ async function writeResult(c) {
 }
 async function save() {
   const c = cur; if (!c || c.saving) return;
+  if (!c.fromLog && !(await dupOk(c.sid, c.ans))) return;
   c.saving = true; const b = $('#xsSave'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
   const ok = await writeResult(c);
   c.saved = true;
@@ -439,7 +484,7 @@ function autoSel() {
 }
 
 /* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
-let seenAt = 0, flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
+let lastCancel = false, seenAt = 0, flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
 const video = $('#xsVideo'), fcv = document.createElement('canvas');
 const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
 $('#xsCamOn').onclick = startCam;
@@ -448,23 +493,52 @@ async function startCam() {
   try {
     cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = cam; await video.play();
+    focusMode('continuous'); sharpMax = 0;
     $('#xsCamOff').hidden = true; liveOn = true; agree = null; needClear = false; tick();
   } catch (e) {
     console.warn('camera', e);
     $('#xsCamErr').textContent = e?.name === 'NotAllowedError' ? 'ไม่ได้รับอนุญาตให้ใช้กล้อง — กดอนุญาตในเบราว์เซอร์ หรือใช้ "ถ่ายทีละรูป"' : 'เปิดกล้องไม่ได้ — ลองรีเฟรช หรือใช้ "ถ่ายทีละรูป"';
   }
 }
+// ขอให้กล้องโฟกัสอัตโนมัติต่อเนื่อง (มือถือที่ไม่รองรับก็ข้ามไป) · แตะภาพกล้อง = โฟกัสใหม่
+async function focusMode(m) {
+  const t = cam?.getVideoTracks?.()[0], caps = t?.getCapabilities?.() || {};
+  try { if (caps.focusMode?.includes(m)) await t.applyConstraints({ advanced: [{ focusMode: m }] }); } catch {}
+}
+$('#xsVideo')?.addEventListener('click', async () => { sharpMax = 0; hint('📷 กำลังโฟกัสใหม่…'); await focusMode('single-shot'); setTimeout(() => focusMode('continuous'), 700); });
+let sharpMax = 0;
+// ความคมของภาพ: ค่าเฉลี่ยความต่างของพิกเซลข้างเคียง (บริเวณกลางภาพ, ย่อขนาด)
+function sharpness(g, w, h) {
+  const x0 = Math.round(w * 0.2), y0 = Math.round(h * 0.2), cw = Math.round(w * 0.6), ch = Math.round(h * 0.6);
+  const d = g.getImageData(x0, y0, cw, ch).data; let sum = 0, n = 0;
+  for (let y = 1; y < ch - 1; y += 3) for (let x = 1; x < cw - 1; x += 3) {
+    const i = (y * cw + x) * 4, c = d[i + 1], r = d[i + 5], b = d[i + cw * 4 + 1];
+    sum += Math.abs(c - r) + Math.abs(c - b); n++;
+  }
+  return n ? sum / n : 0;
+}
+function focusUi(ok) { const f = $('#xsFocus'); if (!f) return; f.hidden = false; f.className = 'xs-focus ' + (ok ? 'ok' : 'wait'); f.textContent = ok ? '● โฟกัสแล้ว' : '◌ กำลังโฟกัส'; }
 function stopCam() { liveOn = false; cam?.getTracks().forEach((t) => t.stop()); cam = null; if (video) video.srcObject = null; const o = $('#xsCamOff'); if (o) o.hidden = false; }
 addEventListener('pagehide', stopCam);
 async function tick() {
   if (!liveOn) return;
   const wait = (ms) => setTimeout(tick, ms);
-  if (!paper || document.hidden || (cur && !cur.saved)) return wait(500);
+  if (!paper || document.hidden || asking || (cur && !cur.saved)) return wait(400);
   if (!sel) { hint('เลือกเลขที่ด้านบนก่อน (หรือตรวจครบห้องแล้ว)'); return wait(500); }
   const vw = video.videoWidth, vh = video.videoHeight; if (!vw || liveBusy) return wait(300);
   liveBusy = true;
   const k = Math.min(1, 1280 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
   fcv.width = w; fcv.height = h; const g = fcv.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, w, h);
+  // โฟกัสก่อน: ภาพต้องคมพอ (เทียบกับความคมสูงสุดช่วงที่ผ่านมา) ถึงจะอ่าน
+  const sh = sharpness(g, w, h); sharpMax = Math.max(sh, sharpMax * 0.985);
+  const focused = sh >= sharpMax * 0.62 && sh > 2.2;
+  focusUi(focused);
+  if (!focused) {
+    liveBusy = false; agree = null;
+    const away = performance.now() - seenAt; if (away > 700) needClear = false;
+    hint(away < 1500 ? '📷 กำลังโฟกัส… ถือนิ่ง ๆ' : '📷 ส่องให้เห็นตารางคำตอบครบ 4 แถว — รอให้ภาพคมก่อน (แตะภาพเพื่อโฟกัส)');
+    return wait(90);
+  }
   const sid = sel; let r;
   try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ(), null, miss % 4 === 3 ? {} : { rots: [lastRot] }); } catch { r = null; }
   liveBusy = false;
@@ -480,7 +554,7 @@ async function tick() {
   miss = 0; seenAt = performance.now();
   const diff = (a, b) => a.reduce((t, v, i) => t + (v !== b[i] ? 1 : 0), 0);
   // แผ่นเดิมยังอยู่ (คำตอบต่างจากแผ่นที่เพิ่งบันทึกไม่มาก) → ไม่บันทึกซ้ำให้คนถัดไป · แผ่นใหม่ของคนอื่นคำตอบจะต่างกันมาก
-  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(150); }
+  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint(lastCancel ? '✋ ยกเลิกแล้ว — ไม่ได้บันทึก · เอาแผ่นออกแล้ววางใหม่ หรือเลือกเลขที่อื่น' : '✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', !lastCancel); return wait(150); }
   needClear = false;
   // อ่าน 2 ครั้งต่างกันไม่เกิน 2 ข้อ → บันทึก (ข้อที่อ่านไม่ตรงกันติดป้าย "ไม่แน่ใจ" ให้ครูดู)
   if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(0); }
@@ -491,6 +565,9 @@ async function tick() {
   wait(150);
 }
 async function liveSave(r, sid, snap) {
+  if (!(await dupOk(sid, r.ans.slice(0, NQ())))) { lastCancel = true; hint('ยกเลิกแล้ว — ไม่ได้บันทึก (เปลี่ยนเลขที่ หรือวางแผ่นใหม่)'); return; }
+  lastCancel = false;
+  if (sel !== sid) return;
   const s = stu(sid), ans = r.ans.slice(0, NQ()), score = grade(ans), nUns = (r.unsure || []).slice(0, NQ()).filter(Boolean).length;
   const c = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans, unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv: snap, edited: false, saved: true, score };
   const ok = await writeResult(c);
@@ -509,5 +586,5 @@ function drawLog() {
   const box = $('#xsLast'); box.hidden = !liveLog.length;
   box.innerHTML = (liveLog[0] ? `<div class="xs-last-img"><div class="xs-last-cap">แผ่นล่าสุด · <span class="lg g">■ ถูก</span> <span class="lg r">■ ผิด</span> <span class="lg b">□ เฉลย</span> <span class="lg o">□ ไม่แน่ใจ</span> <span class="lg p">■ กาเกิน</span></div><canvas id="xsLastCv"></canvas></div>` : '') + liveLog.map((c, i) => `<div class="xs-last-row"><span><b class="${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}</b><small>${esc(c.name)}${c.ok ? '' : ' · ⏳ รอส่ง'}</small>${c.nUns ? `<em class="warn">⚠ ไม่แน่ใจ ${c.nUns} ข้อ — ควรดู</em>` : ''}</span><button class="btn light sm" type="button" data-log="${i}">ดู/แก้</button></div>`).join('');
   if (liveLog[0]) paintTo($('#xsLastCv'), liveLog[0], false, 900);
-  box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; sel = c.sid; cur = { ...c, ans: c.ans.slice(), saved: false, edited: false, fixed: {} }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; sel = c.sid; cur = { ...c, ans: c.ans.slice(), saved: false, edited: false, fixed: {}, fromLog: true }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }

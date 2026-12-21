@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/readable.css">
 <link rel="stylesheet" href="css/scan.css?v=20261221a">
-<link rel="stylesheet" href="css/xscan.css?v=20261221f">
+<link rel="stylesheet" href="css/xscan.css?v=20261221i">
 </head>
 <body class="scan-body">
 
@@ -80,6 +80,10 @@
     </div>
     <div class="xs-nums" id="xsNums" role="list" aria-label="เลือกเลขที่"></div>
     <p class="xs-who" id="xsWho">เลือกเลขที่ของนักเรียนก่อนถ่ายรูป</p>
+    <details class="xs-roster" id="xsRosterBox" open>
+      <summary>📋 รายชื่อนักเรียน <span id="xsRosterN"></span></summary>
+      <div class="xs-rlist" id="xsRoster"></div>
+    </details>
   </section>
 
   <section class="xs-card" id="xsShot">
@@ -98,6 +102,8 @@
     <div id="xsLive" hidden>
       <div class="sc-cam xs-livecam" id="xsCam">
         <video id="xsVideo" playsinline muted autoplay></video>
+        <div class="xs-camwho" id="xsCamWho" hidden></div>
+        <div class="xs-focus" id="xsFocus" hidden></div>
         <div class="sc-off" id="xsCamOff"><p>📹</p><button class="btn big green" type="button" id="xsCamOn">เปิดกล้อง</button><small id="xsCamErr"></small></div>
         <div class="xs-flash" id="xsFlash" hidden></div>
         <div class="sc-hint" id="xsHint">เลือกเลขที่ แล้วส่องกล้องให้เห็นตารางคำตอบครบ 4 แถว</div>
@@ -127,6 +133,14 @@
   </form>
 </dialog>
 
-<script type="module" src="js/xscan.js?v=20261221h"></script>
+<dialog class="sc-dlg xs-dlg xs-ask" id="askDlg">
+  <form method="dialog">
+    <b class="xs-ask-t" id="askT"></b>
+    <div class="xs-ask-m" id="askM"></div>
+    <div class="xs-ask-b"><button class="btn light" value="no" id="askNo">ยกเลิก</button><button class="btn gold" value="yes" id="askYes">ยืนยัน</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/xscan.js?v=20261221i"></script>
 </body>
 </html>
