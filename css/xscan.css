@@ -1,0 +1,24 @@
+/* ตรวจกระดาษคำตอบแบบกากบาท (มือถือครู) */
+.xs-card { margin: 10px; padding: 14px; border-radius: 20px; background: #fff; color: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.xs-row { display: flex; align-items: center; gap: 10px; }
+.xs-lbl { font-weight: 700; }
+.xs-sel { flex: 1; min-height: 44px; border-radius: 12px; border: 2px solid #E4E0F5; padding: 6px 10px; font: inherit; font-weight: 600; background: #fff; color: var(--ink); }
+.xs-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin-top: 12px; max-height: 38vh; overflow: auto; }
+.xs-n { display: grid; justify-items: center; align-content: center; min-height: 48px; border-radius: 12px; border: 2px solid #E4E0F5; background: #F7F6FC; color: var(--ink); font: inherit; cursor: pointer; padding: 2px; }
+.xs-n b { font: 700 1.1rem/1.1 'Fredoka', sans-serif; } .xs-n small { font-size: .7rem; font-weight: 700; }
+.xs-n.done.pass { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
+.xs-n.done.fail { background: #FEE2E2; border-color: #FCA5A5; color: #B91C1C; }
+.xs-n.on { border-color: #6C4DFF; box-shadow: 0 0 0 3px rgba(108,77,255,.3); background: #EEEAFF; color: #3B2A99; }
+.xs-who { margin: 12px 0 0; display: grid; gap: 2px; text-align: center; } .xs-who small { color: #6B6291; }
+.xs-cam { width: 100%; justify-content: center; } .xs-cam.off { opacity: .55; }
+.xs-pickimg { margin: 8px auto 0; display: flex; width: max-content; }
+.xs-tip { margin: 8px 0 0; font-size: .85rem; color: #6B6291; text-align: center; line-height: 1.7; }
+.xs-busy { text-align: center; margin: 8px 0; font-weight: 600; }
+.xs-err { text-align: center; color: #9F1239; line-height: 1.7; } .xs-err p { margin: 4px 0 0; color: #6B6291; }
+.xs-cv { display: block; width: 100%; height: auto; margin-top: 10px; border-radius: 12px; touch-action: manipulation; cursor: pointer; }
+.xs-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin: 10px 0 0; font-size: .8rem; font-weight: 700; }
+.xs-legend .g { color: #16A34A; } .xs-legend .r { color: #E11D48; } .xs-legend .b { color: #0EA5E9; } .xs-legend .o { color: #D97706; } .xs-legend .p { color: #A21CAF; }
+.xs-warn { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: #FFF4DB; color: #92400E; font-size: .85rem; font-weight: 700; text-align: center; }
+.sr-q.uns { outline: 3px dashed #F59E0B; outline-offset: -3px; }
+.sr-q.dup { background: #FAE8FF; color: #86198F; }
+.xs-res .sr-grid { max-height: none; margin-top: 8px; }

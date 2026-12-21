@@ -195,13 +195,14 @@ function card(pid, p) {
       <button class="btn light sm" data-pp="key" data-id="${pid}">🔑 แก้เฉลย</button>
       <button class="btn light sm" data-pp="sheets" data-id="${pid}">🖨 พิมพ์กระดาษคำตอบ</button>
       <a class="btn gold sm" href="${scanUrl(pid)}" target="_blank" rel="noopener">📷 สแกนตรวจ</a>
+      <a class="btn light sm" href="${scanUrl(pid, 'xscan.html')}" target="_blank" rel="noopener" title="กระดาษคำตอบแบบกากบาท 60 ข้อ (ซื้อจากร้าน) — เลือกชั้น/เลขที่ แล้วถ่ายรูป">✍️ ตรวจกระดาษกากบาท</a>
       <button class="btn light sm" data-pp="toggle" data-id="${pid}">${open ? '▲ ซ่อนผล' : '📊 ผลคะแนน / เช็คชื่อ'}</button>
       <button class="btn green sm" data-pp="book" data-id="${pid}" ${done ? '' : 'disabled'}>💾 บันทึกลงสมุดคะแนน</button>
       <button class="btn light sm ex-danger" data-pp="del" data-id="${pid}" title="ลบ">🗑</button>
     </div>
     ${open ? detail(pid, p) : ''}</article>`;
 }
-const scanUrl = (pid) => { const u = new URL('scan.html', location.href); u.search = ''; u.searchParams.set('p', pid); if (X.DB.mode === 'local' && new URLSearchParams(location.search).has('local')) u.searchParams.set('local', '1'); return u.href; };
+const scanUrl = (pid, page = 'scan.html') => { const u = new URL(page, location.href); u.search = ''; u.searchParams.set('p', pid); if (X.DB.mode === 'local' && new URLSearchParams(location.search).has('local')) u.searchParams.set('local', '1'); return u.href; };
 // เกณฑ์ผ่าน: ได้ 10 คะแนนขึ้นไป = ผ่าน (เขียว) · น้อยกว่า = ไม่ผ่าน (แดง)
 export const PASS_AT = 10;
 const passed = (r) => (+r.score || 0) >= PASS_AT;

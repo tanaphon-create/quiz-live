@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F1A3D">
+<title>ตรวจกระดาษคำตอบแบบกากบาท · Ghost Class</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261203a">
+<link rel="stylesheet" href="css/bright.css">
+<link rel="stylesheet" href="css/readable.css">
+<link rel="stylesheet" href="css/scan.css?v=20261221a">
+<link rel="stylesheet" href="css/xscan.css?v=20261221a">
+</head>
+<body class="scan-body">
+
+<section class="screen on" id="scr-login">
+  <div class="sc-center">
+    <div class="logo big"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small>ตรวจกระดาษกากบาท</small><span>Ghost <b>Class</b></span></span></div>
+    <div class="card sc-card">
+      <h2>เข้าสู่ระบบสำหรับครู</h2>
+      <p class="muted">ใช้บัญชี Google ของครูเท่านั้น</p>
+      <button class="btn big g-btn" id="loginBtn">เข้าสู่ระบบด้วย Google</button>
+      <button class="btn light" id="switchBtn" hidden>สลับบัญชี</button>
+      <p class="login-msg" id="loginMsg">กำลังตรวจสอบการเข้าสู่ระบบ…</p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="scr-scan">
+  <header class="sc-top">
+    <a class="sc-back" href="exam.html" aria-label="กลับหน้าสอบนอกตาราง">‹</a>
+    <div class="sc-title"><b id="xsTitle">กำลังโหลด…</b><small id="xsSub"></small></div>
+    <span class="sc-count" id="xsCount">0/0</span>
+  </header>
+
+  <section class="xs-card" id="xsPick">
+    <div class="xs-row">
+      <label class="xs-lbl" for="xsCls">ชั้น</label>
+      <select id="xsCls" class="xs-sel"></select>
+    </div>
+    <div class="xs-nums" id="xsNums" role="list" aria-label="เลือกเลขที่"></div>
+    <p class="xs-who" id="xsWho">เลือกเลขที่ของนักเรียนก่อนถ่ายรูป</p>
+  </section>
+
+  <section class="xs-card" id="xsShot">
+    <label class="btn big xs-cam" id="xsCamBtn">📸 ถ่ายรูปกระดาษคำตอบ<input type="file" accept="image/*" capture="environment" id="xsFile" hidden></label>
+    <label class="btn light sm xs-pickimg">🖼 เลือกรูปจากเครื่อง<input type="file" accept="image/*" id="xsFile2" hidden></label>
+    <p class="xs-tip">วางกระดาษบนโต๊ะที่สว่าง ถ่ายให้เห็น <b>ตารางคำตอบครบทั้ง 4 แถว</b> (แถบเลขข้อสีน้ำตาล 1–60) ไม่ต้องเห็นมุมกระดาษ</p>
+  </section>
+
+  <section class="xs-card xs-res" id="xsRes" hidden></section>
+</section>
+
+<script type="module" src="js/xscan.js?v=20261221a"></script>
+</body>
+</html>
