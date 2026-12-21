@@ -4,7 +4,7 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221d';
+import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221e';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -223,15 +223,24 @@ $('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b
 let W = null;
 function readAsync(img, n, manual = null) {
   return new Promise((res) => {
-    const opt = { type: TYPE };
-    const local = () => { try { res(readXSheet(img, n, manual, opt)); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221d', import.meta.url), { type: 'module' }); } catch { W = null; }
+    const opt = { type: TYPE, rot: lastRot };
+    const local = () => { try { const v = readXSheet(img, n, manual, opt); if (v?.ok) lastRot = v.rot || 0; res(v); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221e', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
-    W.onmessage = (e) => { clearTimeout(t); res(e.data); };
+    W.onmessage = (e) => { clearTimeout(t); if (e.data?.ok) lastRot = e.data.rot || 0; res(e.data); };
     W.onerror = (e) => { e.preventDefault?.(); clearTimeout(t); W?.terminate(); W = null; local(); };
     W.postMessage({ img, n, manual, opt });
   });
+}
+let lastRot = 0;
+// หมุนภาพแสดงผลให้ตรงกับมุมที่ระบบอ่านได้ (กระดาษตะแคง/กลับหัว)
+function rotC(src, deg) {
+  if (!deg) return src;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = deg === 180 ? src.width : src.height; c.height = deg === 180 ? src.height : src.width;
+  g.translate(c.width / 2, c.height / 2); g.rotate((deg * Math.PI) / 180); g.drawImage(src, -src.width / 2, -src.height / 2);
+  return c;
 }
 let busy = false, shot = null;   // shot = รูปล่าสุด (ใช้ซ้ำตอนครูแตะเลขข้อเอง)
 async function onPhoto(e) {
@@ -249,7 +258,7 @@ async function onPhoto(e) {
     const r = await readAsync({ data: cx.getImageData(0, 0, w, h).data, w, h }, NQ());
     if (sid !== sel) return; // ระหว่างรอ ครูเปลี่ยนนักเรียน
     if (!r?.ok) { cur = null; return tapNumbers(true); }
-    showRead(r, sid, cv, false);
+    showRead(r, sid, rotC(cv, r.rot), false);
   } catch (err) {
     console.error(err); cur = null;
     $('#xsRes').innerHTML = '<div class="xs-err"><b>เปิดรูปไม่ได้</b><p>ลองถ่ายใหม่ หรือเลือกรูป .jpg / .png จากเครื่อง</p></div>';
@@ -427,7 +436,7 @@ function autoSel() {
 }
 
 /* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
-let cam = null, liveOn = false, liveBusy = false, agree = null, lastSig = '', needClear = false, liveLog = [];
+let cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
 const video = $('#xsVideo'), fcv = document.createElement('canvas');
 const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
 $('#xsCamOn').onclick = startCam;
@@ -458,15 +467,22 @@ async function tick() {
   liveBusy = false;
   if (!liveOn) return;
   if (sid !== sel) { agree = null; return wait(100); }
-  if (!r?.ok) { agree = null; needClear = false; hint('ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)'); return wait(250); }
-  const sig = r.ans.join(',');
-  if (needClear && sig === lastSig) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
+  if (!r?.ok) {
+    agree = null; needClear = false; miss++;
+    const f = r?.found || 0;
+    hint(f ? `เห็นแถบเลขข้อ ${f}/4 แถว — ถอยกล้องออกให้เห็นครบทั้ง 4 แถว` : miss > 12 ? `ยังหาตารางไม่เจอ — ลองเปลี่ยนชนิดกระดาษ (ตอนนี้: ${TYPE === 'brown' ? 'แถบน้ำตาล' : TYPE === 'gray' ? 'ขาวดำ' : 'ไม่แน่ใจ'}) หรือเพิ่มแสง` : 'ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)');
+    return wait(200);
+  }
+  miss = 0;
+  const diff = (a, b) => a.reduce((t, v, i) => t + (v !== b[i] ? 1 : 0), 0);
+  if (needClear && lastAns && diff(r.ans, lastAns) <= 2) { hint('✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', true); return wait(350); }
   needClear = false;
-  if (!agree || agree.sig !== sig) { agree = { sig }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(80); }
-  // อ่านได้ตรงกัน 2 ครั้ง → บันทึก
-  agree = null; lastSig = sig; needClear = true;
-  const snap = document.createElement('canvas'); snap.width = w; snap.height = h; snap.getContext('2d').drawImage(fcv, 0, 0);
-  await liveSave(r, sid, snap);
+  // อ่าน 2 ครั้งต่างกันไม่เกิน 2 ข้อ → บันทึก (ข้อที่อ่านไม่ตรงกันติดป้าย "ไม่แน่ใจ" ให้ครูดู)
+  if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(60); }
+  r.unsure = r.ans.map((v, i) => !!(r.unsure?.[i] || v !== agree.ans[i]));
+  agree = null; lastAns = r.ans.slice(); needClear = true;
+  const snap0 = document.createElement('canvas'); snap0.width = w; snap0.height = h; snap0.getContext('2d').drawImage(fcv, 0, 0);
+  await liveSave(r, sid, rotC(snap0, r.rot));
   wait(400);
 }
 async function liveSave(r, sid, snap) {

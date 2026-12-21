@@ -318,7 +318,47 @@ function sheetOn(all) {
 }
 
 /* อ่านทั้งแผ่น: img = {data (RGBA), w, h} · n = จำนวนข้อที่ใช้ (≤ 60) · quads = กำหนดเอง (ถ้าหาอัตโนมัติไม่ได้) */
+// หมุนรูป 90° (cw = ตามเข็ม) — ถือมือถือแนวนอนแต่ล็อกจอแนวตั้ง กระดาษจะมาแบบตะแคง
+function rot90(img, cw) {
+  const { data, w, h } = img, out = new Uint8ClampedArray(w * h * 4), W = h, H = w;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = cw ? h - 1 - y : y, Y = cw ? x : w - 1 - x, s = (y * w + x) * 4, d = (Y * W + X) * 4;
+    out[d] = data[s]; out[d + 1] = data[s + 1]; out[d + 2] = data[s + 2]; out[d + 3] = 255;
+  }
+  return { data: out, w: W, h: H };
+}
+const rotBy = (img, deg) => (deg === 0 ? img : deg === 90 ? rot90(img, true) : deg === 270 ? rot90(img, false) : rot90(rot90(img, true), true));
+// ลองตามลำดับ: มุมที่เคยใช้ได้ล่าสุด → 0° → 90° → 270° (→ 180° ถ้ากลับหัว) · คืน rot = องศาที่หมุน (ตามเข็ม) ให้หน้าเว็บหมุนภาพแสดงผลตาม
 export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
+  if (manual) return { ...readX1(img, n, manual, opt), rot: 0 };
+  const order = [...new Set([opt.rot || 0, 0, 90, 270])], tried = new Set();
+  let best = null;
+  const tryRot = (rot) => { tried.add(rot); const r = readX1(rotBy(img, rot), n, null, opt); return { ...r, rot }; };
+  for (const rot of order) {
+    if (tried.has(rot)) continue;
+    let r = tryRot(rot);
+    if (r.ok && r.upside) { const f = (rot + 180) % 360; if (!tried.has(f)) { const r2 = tryRot(f); if (r2.ok && !r2.upside) return r2; } }
+    if (r.ok && !r.upside) return r;
+    if (r.ok) best = r;   // กลับหัวแต่หาทางอื่นไม่ได้ → ใช้ถ้าไม่มีทางเลือก
+    else if (!best || (!best.ok && (r.found || 0) > (best.found || 0))) best = r;
+  }
+  return best;
+}
+// กลับหัวไหม: แถวหัวตาราง "1 2 3 4 5" (สีเข้ม) ต้องอยู่ "เหนือ" ข้อแรกของทุกช่วง · ใต้ข้อสุดท้ายเป็นขอบกระดาษ (สว่าง)
+function upsideDown(img, blocks, ref) {
+  let above = 0, below = 0, n = 0;
+  for (const bl of blocks) {
+    const L = bl.left, R = bl.right, dT = [L[1][0] - L[0][0], L[1][1] - L[0][1]], dB = [L[XROWS][0] - L[XROWS - 1][0], L[XROWS][1] - L[XROWS - 1][1]];
+    for (let u = 0.1; u <= 0.9; u += 0.05) for (const f of [0.35, 0.5, 0.65]) {
+      const t = lerp(L[0], R[0], u), b = lerp(L[XROWS], R[XROWS], u);
+      const a1 = lumAt(img, t[0] - dT[0] * f, t[1] - dT[1] * f), b1 = lumAt(img, b[0] + dB[0] * f, b[1] + dB[1] * f);
+      if (a1 < 0 || b1 < 0) continue;
+      above += ref - a1; below += ref - b1; n++;
+    }
+  }
+  return n > 20 && below / n > above / n + 12;
+}
+function readX1(img, n = XMAX, manual = null, opt = {}) {
   let quads;
   if (manual?.nums) {
     // ตำแหน่งที่แตะคลาดได้ → ขยับให้ตรงแถบเลขข้อจริง (ถ้าหาเจอและไม่ห่างจากที่แตะเกินครึ่งช่อง)
@@ -339,6 +379,7 @@ export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
     quads = strips.map((c) => refineStrip(img, stripQuad(c, sm.k), strips.paper));
   }
   const blocks = buildGrid(img, quads), paper = paperOf(img, blocks);
+  const upside = !manual && upsideDown(img, blocks, paper.lum);
   const scores = [], spreads = [];
   // วัดทุกช่องของตาราง (แม้ข้อที่ไม่ได้ใช้) เพื่อหาระดับรอยเปื้อนของแผ่น
   for (let i = 0; i < blocks.length * XROWS; i++) {
@@ -350,7 +391,7 @@ export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
   scores.length = Math.min(scores.length, n);
   const dd = scores.map((sc, i) => decide(sc, on, spreads[i])), ans = dd.map((d) => d[0]), unsure = dd.map((d) => d[1]);
   while (ans.length < n) { ans.push(-1); unsure.push(false); scores.push([0, 0, 0, 0, 0]); }
-  return { ok: true, ans, unsure, scores, on, blocks, quads, paper };
+  return { ok: true, ans, unsure, scores, on, blocks, quads, paper, upside };
 }
 
 /* โหมดกำหนดเอง: ครูแตะ 4 มุมของ "ตัวตาราง" (ซ้ายบนของช่องข้อ 1 · ขวาบนของช่อง จ ข้อ 46 · ขวาล่าง · ซ้ายล่าง)
