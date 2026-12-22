@@ -6,7 +6,9 @@
 @property --on { syntax: '<color>'; inherits: true; initial-value: #2A1A00; }
 @property --paper { syntax: '<color>'; inherits: true; initial-value: #F3F0FF; }
 body.gc-body.hm { --out: cubic-bezier(.2, .8, .2, 1); --pad: clamp(18px, 4vw, 64px);
-  margin: 0; background: var(--paper); overflow-x: clip;
+  --bg: #5B3DF5; --bg2: #8D74FF; --ink: #fff; --acc: #FFD54A; --on: #2A1A00; --paper: #F3F0FF;
+  margin: 0; background: var(--paper); overflow-x: clip; }
+body.gc-body.hm.live {   /* เปิดหน้าครั้งแรกขึ้นสีทันที หลังจากนั้นจึงไล่สี */
   transition: --bg .7s, --bg2 .7s, --ink .45s, --acc .6s, --on .45s, --paper .7s; }
 .hm-stage { position: relative; isolation: isolate; height: 100svh; min-height: 540px; max-height: 1300px; overflow: hidden; color: var(--ink);
   background: radial-gradient(46% 50% at 50% 48%, var(--bg2), transparent 100%), var(--bg);

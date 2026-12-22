@@ -38,6 +38,7 @@ function swap(box, html, dir) {
 export function go(i, dir = 0) {
   cur = (i + list.length) % list.length; const s = list[cur];
   for (const [k, v] of Object.entries(s.c)) document.body.style.setProperty('--' + k, v);
+  if (!document.body.classList.contains('live')) { getComputedStyle(document.body).backgroundColor; document.body.classList.add('live'); }
   document.querySelector('meta[name=theme-color]').content = s.c.bg;
   swap(word, parts(s.word).map((g, n) => `<i style="--n:${n}">${g}</i>`).join(''), dir); fit();
   swap(hero, ghost(s.pose), dir);
