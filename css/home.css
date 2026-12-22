@@ -1,0 +1,99 @@
+/* หน้าแรก Ghost Class — เวทีปัดเปลี่ยนสีทั้งหน้า (ผีน้อยเป็นพระเอก) */
+@property --bg { syntax: '<color>'; inherits: true; initial-value: #5B3DF5; }
+@property --bg2 { syntax: '<color>'; inherits: true; initial-value: #8D74FF; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --acc { syntax: '<color>'; inherits: true; initial-value: #FFD54A; }
+@property --on { syntax: '<color>'; inherits: true; initial-value: #2A1A00; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #F3F0FF; }
+body.gc-body.hm { --out: cubic-bezier(.2, .8, .2, 1); --pad: clamp(18px, 4vw, 64px);
+  margin: 0; background: var(--paper); overflow-x: clip;
+  transition: --bg .7s, --bg2 .7s, --ink .45s, --acc .6s, --on .45s, --paper .7s; }
+.hm-stage { position: relative; isolation: isolate; height: 100svh; min-height: 540px; max-height: 1300px; overflow: hidden; color: var(--ink);
+  background: radial-gradient(46% 50% at 50% 48%, var(--bg2), transparent 100%), var(--bg);
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.hm-stage.drag { cursor: grabbing; }
+.hm-stage :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 12px; }
+
+/* แถบบน */
+.hm-top { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) var(--pad) 0; }
+.hm-logo { flex: none; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font: 600 23px/1.2 'Fredoka', 'Mitr', sans-serif; white-space: nowrap; }
+.hm-logo img { width: 40px; height: 40px; }
+body.hm .hm-top .acct { width: auto; flex: 0 1 auto; flex-wrap: nowrap; margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+body.hm .hm-top .acct .pill, body.hm .hm-top .acct .btn, .hm-stu { background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); box-shadow: none; border: 0; border-radius: 99px;
+  font: 500 14px/1.4 'IBM Plex Sans Thai Looped', sans-serif; min-height: 40px; padding: 0 16px; display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; cursor: pointer; }
+body.hm .hm-top .acct .pill { flex: 0 1 auto; display: block; line-height: 40px; padding-top: 0; padding-bottom: 0; cursor: default; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.hm .hm-top .acct #inBtn { background: var(--acc); color: var(--on); font-weight: 600; }
+
+/* คำยักษ์ */
+.hm-word { position: absolute; inset: 0 0 26%; z-index: -1; display: grid; place-items: center; pointer-events: none; color: color-mix(in srgb, var(--ink) 17%, transparent); font: 600 100px/1.6 'Mitr', sans-serif; white-space: nowrap; translate: calc(var(--dx, 0) * -.12px) 0; }
+.hm-word span { grid-area: 1 / 1; }
+.hm-word i { display: inline-block; font-style: normal; }
+.hm-word .hey i { animation: hm-in .8s var(--out) calc(.16s + var(--n) * 40ms) both; }
+.hm-word .bye i { animation: hm-bye .3s cubic-bezier(.4, 0, .8, .5) calc(var(--n) * 12ms) both; }
+@keyframes hm-in { from { opacity: 0; transform: translateX(calc(var(--d) * 34vw)); } }
+@keyframes hm-bye { to { opacity: 0; transform: translateX(calc(var(--d) * -34vw)); } }
+
+/* ตัวเอก */
+.hm-hero { position: absolute; left: 50%; top: 46%; width: min(60vh, 46vw, 620px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+.hm-hero > div { position: absolute; inset: 0; translate: calc(var(--dx, 0) * .55px) 0; rotate: calc(var(--dx, 0) * .02deg); }
+.hm-hero > .back { transition: translate .5s var(--out), rotate .5s var(--out); }
+.hm-hero .hey svg.ghost { animation: hm-pop .75s cubic-bezier(.3, 1.35, .5, 1) .1s both; }
+.hm-hero .bye svg.ghost { animation: hm-fly .36s cubic-bezier(.5, 0, .9, .5) both; }
+@keyframes hm-pop { from { opacity: 0; transform: translateX(calc(var(--d) * 44vw)) rotate(calc(var(--d) * 16deg)) scale(.72); } }
+@keyframes hm-fly { to { opacity: 0; transform: translateX(calc(var(--d) * -50vw)) rotate(calc(var(--d) * -14deg)) scale(.8); } }
+
+/* ข้อความ + ปุ่ม */
+.hm-info { position: absolute; z-index: 3; left: var(--pad); bottom: clamp(28px, 6vh, 60px); width: min(29vw, 400px); }
+.hm-info > * { animation: hm-slide .6s var(--out) calc(.16s + var(--k, 0) * 60ms) both; }
+.hm-info > :nth-child(2) { --k: 1; } .hm-info > :nth-child(3) { --k: 2; }
+.hm-info.still > * { animation: none; }
+@keyframes hm-slide { from { opacity: 0; transform: translateX(calc(var(--d, 1) * 70px)); } }
+.hm-info h1 { margin: 0; font: 600 clamp(28px, 3.1vw, 46px)/1.4 'Mitr', sans-serif; text-wrap: balance; }
+.hm-info p { margin: 4px 0 18px; font: 400 17px/1.7 'IBM Plex Sans Thai Looped', sans-serif; line-break: loose; }
+.hm-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 0 30px; border-radius: 99px; background: var(--acc); color: var(--on); font: 600 18px/1.4 'Mitr', sans-serif; text-decoration: none; transition: scale .2s var(--out); }
+.hm-go:hover { scale: 1.04; } .hm-go:active { scale: .97; }
+.hm-go svg, .hm-arrow svg, .hm-all svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* แถบเลือก */
+.hm-nav { position: absolute; z-index: 4; left: 50%; translate: -50% 0; bottom: clamp(28px, 6vh, 60px); display: flex; align-items: center; gap: 8px; }
+.hm-arrow { width: 46px; height: 46px; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; }
+.hm-arrow:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.hm-dots { display: flex; gap: 4px; }
+.hm-dot { width: 28px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.hm-dot::before { content: ''; width: 14px; height: 14px; border-radius: 99px; background: var(--c); box-shadow: 0 0 0 2.5px var(--ink); transition: width .35s var(--out); }
+.hm-dot[aria-current=true] { width: 48px; } .hm-dot[aria-current=true]::before { width: 38px; background: var(--ink); }
+.hm-all { position: absolute; z-index: 4; right: var(--pad); bottom: clamp(28px, 6vh, 60px); display: inline-flex; align-items: center; gap: 8px; min-height: 46px; color: inherit; font: 500 16px 'IBM Plex Sans Thai Looped', sans-serif; text-decoration: none; }
+.hm-all svg { animation: hm-nudge 1.8s ease-in-out infinite; }
+@keyframes hm-nudge { 50% { transform: translateY(5px); } }
+
+/* รายการทั้งหมด */
+.hm-list { position: relative; max-width: 1120px; margin: 0 auto; padding: clamp(28px, 5vw, 56px) 16px 24px; scroll-margin-top: 0; }
+body.gc-body .hm-list .sec:first-child { margin-top: 0; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hm-list .gtile { animation: hm-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+    @keyframes hm-rise { from { opacity: .2; translate: 0 36px; } }
+  }
+}
+
+/* แท็บเล็ตแนวตั้ง + มือถือ: ตัวเอกบน ข้อความกลาง แถบเลือกล่าง */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  .hm-hero { top: 37%; width: min(78vw, 46svh, 520px); }
+  .hm-word { inset: 0 0 32%; }
+  .hm-info { left: 20px; right: 20px; width: auto; bottom: calc(118px + env(safe-area-inset-bottom)); text-align: center; }
+  .hm-info p { max-width: 34ch; margin: 2px auto 14px; font-size: 16px; line-height: 1.65; }
+  .hm-info h1 { font-size: clamp(26px, 7.6vw, 40px); }
+  .hm-go { min-width: min(280px, 100%); }
+  .hm-nav { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .hm-all { left: 50%; right: auto; translate: -50% 0; bottom: calc(8px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) { .hm-stu { display: none; } .hm-logo { font-size: 20px; } .hm-logo img { width: 36px; height: 36px; } .hm-arrow { width: 40px; } .hm-dot { width: 22px; } .hm-dot[aria-current=true] { width: 40px; } .hm-dot[aria-current=true]::before { width: 32px; }
+  body.hm .hm-top .acct:has(#inBtn) .pill { display: none; } body.hm .hm-top .acct .pill { max-width: 26vw; padding: 0 12px; } body.hm .hm-top .acct .btn { padding: 0 14px; } }
+/* มือถือแนวนอน */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hm-stage { min-height: 340px; }
+  .hm-hero { top: 47%; width: min(72svh, 40vw); }
+  .hm-info { bottom: 18px; width: 30vw; } .hm-info h1 { font-size: 24px; } .hm-info p { font-size: 14px; line-height: 1.6; margin-bottom: 10px; } .hm-go { min-height: 46px; font-size: 16px; padding: 0 22px; }
+  .hm-nav { bottom: 10px; } .hm-all { bottom: 10px; } .hm-dot { width: 20px; } .hm-arrow { width: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .hm-stage *, .hm-stage { animation: none !important; } .hm-word .bye, .hm-hero .bye { display: none; } }

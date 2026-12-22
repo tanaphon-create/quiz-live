@@ -22,13 +22,10 @@ const GROUPS = [
     { id: 'learn', pose: 'chat', tc: '#A66BFF', ic: '💬', name: 'โหมดจัดการเรียนรู้', sub: 'ถาม–ตอบสด · เมฆคำ · ให้คะแนน', href: u('learn.html') },
     { id: 'wheel', pose: 'wheel', tc: '#FF9F43', ic: '🎡', name: 'วงล้อมหาสนุก', sub: 'สุ่มชื่อด้วยวงล้อ', href: u('wheel.html') },
   ] },
-  { t: '🪷 กิจกรรมพิเศษ', items: [
-    { id: 'loy', pose: 'krathong', tc: '#F27B2E', ic: '🪷', name: 'ลอยกระทงออนไลน์', sub: 'จอแม่น้ำบนโปรเจกเตอร์', href: u('loy-host.html') },
-  ] },
 ];
 const STUDENT = [
   ['🎮 เข้าร่วมเกม', 'play.html'], ['🖥 ห้องเรียนสด', 'buzz.html'], ['💬 ร่วมตอบ', 'lq.html'], ['🎡 ลงชื่อวงล้อ', 'wq.html'],
-  ['📝 ทำข้อสอบ', 'take.html'], ['🔎 ดูคะแนนของฉัน', new URL('score-book/student.html', SITE).href], ['🪷 ทำกระทง', 'loy.html'],
+  ['📝 ทำข้อสอบ', 'take.html'], ['🔎 ดูคะแนนของฉัน', new URL('score-book/student.html', SITE).href],
 ];
 
 const css = `
@@ -75,7 +72,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function build() {
   if (window.__gcNav) return; window.__gcNav = true;
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
-  const btn = el(`<button type="button" class="gcn-btn" aria-haspopup="dialog" aria-expanded="false" title="เมนูครู — ไปเครื่องมืออื่น"><img src="${u('img/ghost.svg')}" alt=""><span class="gcn-bars" aria-hidden="true">☰</span><span class="gcn-t">เมนู</span></button>`);
+  const btn = el(`<button type="button" class="gcn-btn" aria-haspopup="dialog" aria-expanded="false" title="เมนูครู — ไปเครื่องมืออื่น"><img src="${u('img/ghost.svg?v=2')}" alt=""><span class="gcn-bars" aria-hidden="true">☰</span><span class="gcn-t">เมนู</span></button>`);
   // แทนปุ่มผี “กลับเมนูรวม” เดิมทุกจุดด้วยปุ่มเมนูนี้ (หน้าจอคุมสอบ/จอเกมที่ไม่มีปุ่มกลับ ก็จะไม่มีปุ่มเมนู กันกดออกกลางคัน)
   const buttons = [];
   const place = () => {
@@ -86,7 +83,7 @@ function build() {
   const wrap = el(`<div class="gcn" hidden>
     <div class="gcn-veil"></div>
     <aside class="gcn-panel" role="dialog" aria-modal="true" aria-label="เมนูครู">
-      <div class="gcn-head"><img src="${u('img/ghost.svg')}" alt=""><b>Ghost <i>Class</i></b><button class="gcn-x" type="button" aria-label="ปิดเมนู">✕</button></div>
+      <div class="gcn-head"><img src="${u('img/ghost.svg?v=2')}" alt=""><b>Ghost <i>Class</i></b><button class="gcn-x" type="button" aria-label="ปิดเมนู">✕</button></div>
       <nav class="gcn-body">
         <a class="gcn-a gcn-home${here === 'hub' ? ' on' : ''}" href="${u('./')}"><span class="ic" data-pose="wave" style="--tc:#8C7BFF">🏠</span><span><b>หน้าหลัก</b><small>เมนูรวม · ธีมทั้งเว็บ</small></span></a>
         ${GROUPS.map((g) => `<div class="gcn-g">${g.t}</div>${g.items.map((i) => `<a class="gcn-a${i.id === here ? ' on' : ''}" href="${i.href}"${i.id === here ? ' aria-current="page"' : ''}><span class="ic" data-pose="${i.pose}" style="--tc:${i.tc}">${i.ic}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></a>`).join('')}`).join('')}
@@ -111,7 +108,7 @@ function build() {
   };
   wrap.querySelector('.gcn-out').onclick = logout;
   // ไอคอนผีน้อยถือของประจำเครื่องมือ (ถ้าโหลดไม่ได้ ใช้อีโมจิเดิม)
-  import(new URL('ghost.js?v=20261204c', import.meta.url).href).then(({ ghost }) => {
+  import(new URL('ghost.js?v=20261222s', import.meta.url).href).then(({ ghost }) => {
     wrap.querySelectorAll('.ic[data-pose]').forEach((x) => { x.innerHTML = ghost(x.dataset.pose); x.classList.add('gh'); });
   }).catch(() => {});
 }

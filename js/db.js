@@ -57,7 +57,9 @@ async function firebaseDB(host) {
     onUser: (cb) => A.onAuthStateChanged(auth, cb),
     signIn: async () => {
       const prov = new A.GoogleAuthProvider();
-      prov.setCustomParameters({ prompt: 'select_account', login_hint: TEACHER_EMAILS[0] });
+      // บัญชีครูที่ล็อกอิน Google อยู่แล้วเข้าได้เลย — ให้เลือกบัญชีเฉพาะตอนใช้บัญชีผิดอยู่
+      const wrong = auth.currentUser && !auth.currentUser.isAnonymous && !isTeacher(auth.currentUser);
+      prov.setCustomParameters({ login_hint: TEACHER_EMAILS[0], ...(wrong ? { prompt: 'select_account' } : {}) });
       await A.signInWithPopup(auth, prov);
     },
     signOut: () => A.signOut(auth),

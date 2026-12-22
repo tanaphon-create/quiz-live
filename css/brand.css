@@ -207,7 +207,7 @@ body.gc-body .gtile:hover .gt-ghost::after { opacity: 1; transform: scale(1) rot
 
 /* ═════════════ ทุกหน้าเครื่องมือ (ครู + นักเรียน) ═════════════
    หัวหน้าเป็นแถบท้องฟ้ากลางคืน · พื้นทำงานสว่าง · หัวข้อ Mitr · การ์ดขาวมุมมน */
-body.sky:not(.gc-body), body.loy-student {
+body.sky:not(.gc-body) {
   --bg: var(--gc-paper); --ink: var(--gc-text); --ink2: var(--gc-text-2); --line: var(--gc-line);
   --accent: var(--gc-violet); --hi: #E0457F; --butter: var(--gc-glow);
   --shadow: var(--sh-1); --shadow-sm: 0 1px 2px rgba(31, 27, 61, .06), 0 4px 12px -6px rgba(31, 27, 61, .16);

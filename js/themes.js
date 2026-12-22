@@ -1,5 +1,5 @@
 // ธีมพื้นหลังเกมคำถาม: เลือก/จำ/ใช้ + หน้าต่างเลือกธีม
-import { THEMES } from './themes-list.js';
+import { THEMES } from './themes-list.js?v=20261222s';
 export { THEMES };
 const KEY = 'gc_theme';
 export const DEFAULT_THEME = 'ghost';

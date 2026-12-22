@@ -1,15 +1,15 @@
 import { connect, TS, isTeacher } from './db.js';
-import { renderAvatar } from './avatar.js?v=20261205p';
-import { ghost } from './ghost.js?v=20261204c';
+import { renderAvatar } from './avatar.js?v=20261222s';
+import { ghost } from './ghost.js?v=20261222s';
 import { BOSSES, BOSS_LV, BOSS_HEAL, bossHP, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_ROLL, WAGER_BET_MS, rocketGoal, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 import { sfx, music, musicOn, hurry, setMuted, isMuted, unlock, setMusicTheme } from './sound.js';
 import { $, $$, esc, wait, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';
 import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
-import { applyTheme, savedTheme, openThemePicker } from './themes.js';
+import { applyTheme, savedTheme, openThemePicker } from './themes.js?v=20261222s';
 import { openMusicPicker } from './music-picker.js';
 import { toTrash, openTrash } from './trash.js';
-import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261205p';
+import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261222s';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
 const syncMusic = () => {

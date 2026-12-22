@@ -156,3 +156,12 @@ body .topbar.ed-top .saved { color: #CFCBEF !important; }
 .trash-dlg ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
 .trash-dlg li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #F6F3FF; }
 .trash-dlg li > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; } .trash-dlg li small { display: block; color: #6B6291; }
+
+/* ───── เปลี่ยนหน้าแบบนุ่มนวล (เบราว์เซอร์ที่ไม่รองรับจะเปลี่ยนหน้าตามปกติ) ───── */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: 160ms ease-in both pg-out; }
+  ::view-transition-new(root) { animation: 260ms cubic-bezier(.2, .8, .2, 1) both pg-in; }
+}
+@keyframes pg-out { to { opacity: 0; } }
+@keyframes pg-in { from { opacity: 0; transform: translateY(14px); } }

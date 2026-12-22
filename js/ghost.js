@@ -1,10 +1,8 @@
 // มาสคอต Ghost Class: ผีน้อยน่ารักมีเขี้ยว + ท่าทางต่าง ๆ (SVG ล้วน ไม่ต้องโหลดรูป)
 // แขนเป็นส่วนหนึ่งของตัว: แขนข้างลำตัววาด "หลัง" ตัว (โคนแขนกลืนกับลำตัว) ส่วนแขนที่ถือของวาด "หน้า" ตัว แล้วมือจับขอบของจริง ๆ
-const INK = '#3A2E5C';
-const FILL = '#FFFFFF';
-const FILL2 = '#EEE8FF';
-const SHADE = '#E3DAFF';
-const PINK = '#FF8FB1';
+const INK = '#4A3A86';   // เส้นขอบของที่ถือ/ชุด
+const EYE = '#2A2050';   // ตา ปาก
+const EDGE = '#A797E3';  // เส้นขอบตัวผี (บาง นุ่ม)
 let uid = 0;
 // คำนำหน้า id ไม่ซ้ำต่อการโหลดไฟล์ (หน้าเดียวอาจโหลดไฟล์นี้ 2 ครั้ง → id gradient ห้ามชนกัน)
 const PFX = 'g' + Math.random().toString(36).slice(2, 7);
@@ -12,11 +10,11 @@ const PFX = 'g' + Math.random().toString(36).slice(2, 7);
 /* ── ท่าทาง ──
    arms: [ซ้าย, ขวา] แต่ละข้าง = { to:[x,y], front?:bool, cls?:'gh-wave'|'gh-up-l'|'gh-up-r' } (โคนแขนคำนวณจากไหล่ให้อัตโนมัติ)
    eyes / mouth / prop / acc (ของบนหัว/หน้า) / fx */
-const DOWN_L = { to: [38, 132] }, DOWN_R = { to: [162, 132] };
+const DOWN_L = { to: [30, 126] }, DOWN_R = { to: [170, 126] };
 const POSES = {
-  hello:   { arms: [DOWN_L, { to: [172, 70], cls: 'gh-wave' }], eyes: 'open', mouth: 'smile' },
-  wave:    { arms: [DOWN_L, { to: [172, 66], cls: 'gh-wave' }], eyes: 'open', mouth: 'open' },
-  cheer:   { arms: [{ to: [30, 58], cls: 'gh-up-l' }, { to: [170, 58], cls: 'gh-up-r' }], eyes: 'happy', mouth: 'open', fx: 'sparkle' },
+  hello:   { arms: [DOWN_L, { to: [178, 74], cls: 'gh-wave' }], eyes: 'open', mouth: 'smile' },
+  wave:    { arms: [DOWN_L, { to: [178, 68], cls: 'gh-wave' }], eyes: 'open', mouth: 'open' },
+  cheer:   { arms: [{ to: [22, 66], cls: 'gh-up-l' }, { to: [178, 66], cls: 'gh-up-r' }], eyes: 'happy', mouth: 'open', fx: 'sparkle' },
   book:    { arms: [{ to: [66, 140], front: true }, { to: [134, 140], front: true }], eyes: 'open', mouth: 'smile', prop: 'book' },
   game:    { arms: [{ to: [66, 142], front: true }, { to: [134, 142], front: true }], eyes: 'star', mouth: 'open', prop: 'pad' },
   board:   { arms: [DOWN_L, { to: [166, 76] }], eyes: 'open', mouth: 'smile', prop: 'board' },
@@ -27,45 +25,42 @@ const POSES = {
   love:    { arms: [{ to: [78, 132], front: true }, { to: [122, 132], front: true }], eyes: 'heart', mouth: 'smile', prop: 'heart', fx: 'hearts' },
   peek:    { arms: [{ to: [74, 146], front: true }, { to: [126, 146], front: true }], eyes: 'open', mouth: 'small' },
   // ไอคอนเครื่องมือ (หน้าหลัก/เมนู): แต่ละเครื่องมือถือของประจำตัว
-  exam:    { arms: [{ to: [64, 142], front: true }, { to: [136, 142], front: true }], eyes: 'open', mouth: 'smile', prop: 'paper', fx: 'sparkle' },
+  exam:    { arms: [{ to: [66, 154], front: true }, { to: [138, 152], front: true }], eyes: 'open', mouth: 'smile', prop: 'paper', fx: 'sparkle' },
   abcd:    { arms: [DOWN_L, { to: [166, 76] }], eyes: 'happy', mouth: 'open', prop: 'cardA' },
-  chat:    { arms: [DOWN_L, { to: [172, 70], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', fx: 'bubble' },
+  chat:    { arms: [DOWN_L, { to: [178, 74], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', fx: 'bubble' },
   wheel:   { arms: [DOWN_L, { to: [146, 144], front: true }], eyes: 'star', mouth: 'open', prop: 'wheel' },
-  score:   { arms: [{ to: [66, 140], front: true }, { to: [134, 140], front: true }], eyes: 'happy', mouth: 'smile', prop: 'notebook', fx: 'sparkle' },
+  score:   { arms: [{ to: [64, 150], front: true }, { to: [136, 150], front: true }], eyes: 'happy', mouth: 'smile', prop: 'notebook', fx: 'sparkle' },
   // ใหม่: ใช้กับธีมทั้งเว็บ
-  krathong:{ arms: [{ to: [56, 168], front: true }, { to: [144, 168], front: true }], eyes: 'happy', mouth: 'smile', prop: 'krathong' },
   summer:  { arms: [DOWN_L, { to: [160, 92] }], eyes: 'open', mouth: 'open', acc: 'shades', prop: 'icecream', fx: 'sun' },
   umbrella:{ arms: [DOWN_L, { to: [142, 102], front: true }], eyes: 'happy', mouth: 'smile', prop: 'umbrella', fx: 'drops' },
   night:   { arms: [{ to: [42, 80] }, DOWN_R], eyes: 'sleep', mouth: 'small', acc: 'cap', prop: 'starstick', fx: 'night' },
   santa:   { arms: [DOWN_L, { to: [150, 150], front: true }], eyes: 'happy', mouth: 'open', acc: 'santa', prop: 'gift', fx: 'snow' },
   thai:    { arms: [{ to: [76, 156], front: true }, { to: [124, 156], front: true }], eyes: 'happy', mouth: 'smile', acc: 'sabai', prop: 'malai', fx: 'petals' },
-  thaiM:   { arms: [DOWN_L, { to: [172, 70], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', acc: 'pakaoma', fx: 'petals' },
+  thaiM:   { arms: [DOWN_L, { to: [178, 74], cls: 'gh-wave' }], eyes: 'open', mouth: 'open', acc: 'pakaoma', fx: 'petals' },
   soldier: { arms: [{ to: [38, 92] }, { to: [146, 72], front: true }], eyes: 'open', mouth: 'smile', acc: 'helmet', prop: 'warflag', fx: 'peace' },
 };
 
-/* แขนทรงแคปซูล: เส้นขอบ + เนื้อ (ปลายมน = มือ) */
-function arm(side, a, layer) {
+/* แขนทรงแคปซูลนุ่ม ๆ: ขอบบาง + เนื้อไล่สี (ปลายมน = มือ) */
+function arm(side, a, layer, g) {
   if (!a || !!a.front !== (layer === 'front')) return '';
   const s = side === 'l' ? -1 : 1;
-  const sx = 100 + s * (a.front ? 51 : 44), sy = a.front ? 108 : 106;     // ไหล่ (แขนหน้าเริ่มจากขอบตัว แล้วโค้งเข้ามาจับของ)
+  const sx = 100 + s * (a.front ? 56 : 46), sy = a.front ? 114 : 110;     // ไหล่ (แขนหน้าเริ่มจากขอบตัว แล้วโค้งเข้ามาจับของ)
   const [tx, ty] = a.to;
-  const w = a.front ? 22 : 27;
-  // แขนหน้า: โค้งเล็กน้อย (ข้อศอก) ดูเป็นธรรมชาติกว่าเส้นตรง
-  const mx = (sx + tx) / 2 + s * (a.front ? 7 : 0), my = (sy + ty) / 2 + (a.front ? 4 : 0);
+  const w = a.front ? 23 : 28;
+  const mx = (sx + tx) / 2 + s * (a.front ? 8 : 0), my = (sy + ty) / 2 + (a.front ? 5 : 0);
   const d = `M${sx} ${sy} Q${mx} ${my} ${tx} ${ty}`;
-  const caps = `<path d="${d}" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" fill="none"/>
-    <path d="${d}" stroke="${FILL}" stroke-width="${w - 9}" stroke-linecap="round" fill="none"/>`;
   const cls = a.cls ? ` class="${a.cls}" style="transform-origin:${sx}px ${sy}px"` : '';
-  return `<g${cls}>${caps}</g>`;
+  return `<g${cls} fill="none" stroke-linecap="round"><path d="${d}" stroke="${EDGE}" stroke-width="${w}"/><path d="${d}" stroke="${a.front ? '#FBF9FF' : '#F1ECFF'}" stroke-width="${w - 5}"/></g>`;
 }
 function eyes(kind) {
-  const L = 82, R = 118, Y = 92;
-  const open = (x) => `<ellipse cx="${x}" cy="${Y}" rx="9.5" ry="12" fill="${INK}"/><circle cx="${x + 3.5}" cy="${Y - 4.5}" r="4.2" fill="#fff"/><circle cx="${x - 3}" cy="${Y + 5}" r="1.9" fill="#fff"/>`;
+  const L = 77, R = 123, Y = 97;
+  // ตากลมโตแวววาว: ม่วงเข้มไล่สี + ประกายใหญ่ 1 เล็ก 1
+  const open = (x) => `<ellipse cx="${x}" cy="${Y}" rx="11" ry="14" fill="${EYE}"/><ellipse cx="${x}" cy="${Y + 6}" rx="7.5" ry="6.5" fill="#7A5CF0" opacity=".75"/><circle cx="${x + 3.6}" cy="${Y - 5.5}" r="4.9" fill="#fff"/><circle cx="${x - 4}" cy="${Y + 5.5}" r="2.3" fill="#fff" opacity=".95"/>`;
   switch (kind) {
-    case 'happy': return [L, R].map((x) => `<path d="M${x - 10} ${Y + 3} Q${x} ${Y - 10} ${x + 10} ${Y + 3}" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
-    case 'sleep': return [L, R].map((x) => `<path d="M${x - 9} ${Y} Q${x} ${Y + 8} ${x + 9} ${Y}" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('');
-    case 'heart': return [L, R].map((x) => `<path transform="translate(${x} ${Y}) scale(1.35)" d="${HEART}" fill="#FF4D7A" stroke="${INK}" stroke-width="1.5"/>`).join('');
-    case 'star': return [L, R].map((x) => `<polygon points="${starPts(x, Y, 11)}" fill="#FFC23D" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
+    case 'happy': return [L, R].map((x) => `<path d="M${x - 10} ${Y + 3} Q${x} ${Y - 10} ${x + 10} ${Y + 3}" stroke="${EYE}" stroke-width="5.2" fill="none" stroke-linecap="round"/>`).join('');
+    case 'sleep': return [L, R].map((x) => `<path d="M${x - 9} ${Y} Q${x} ${Y + 8} ${x + 9} ${Y}" stroke="${EYE}" stroke-width="5.2" fill="none" stroke-linecap="round"/>`).join('');
+    case 'heart': return [L, R].map((x) => `<path transform="translate(${x} ${Y}) scale(1.35)" d="${HEART}" fill="#FF4D7A" stroke="${EYE}" stroke-width="1.5"/>`).join('');
+    case 'star': return [L, R].map((x) => `<polygon points="${starPts(x, Y, 11)}" fill="#FFC23D" stroke="${EYE}" stroke-width="2.5" stroke-linejoin="round"/>`).join('');
     default: return `<g class="gh-blink" style="transform-origin:100px ${Y}px">${open(L)}${open(R)}</g>`;
   }
 }
@@ -76,13 +71,13 @@ function starPts(cx, cy, r) {
   return p.join(' ');
 }
 function mouth(kind) {
-  // เขี้ยวเล็ก ๆ สองซี่ = เอกลักษณ์ของ Ghost Class
-  const fangs = (y) => `<path d="M93 ${y} L95.5 ${y + 8} L98 ${y + 1} Z M102 ${y + 1} L104.5 ${y + 8} L107 ${y} Z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`;
+  // เขี้ยวจิ๋วซี่เดียว = เอกลักษณ์ของ Ghost Class
+  const fang = (x, y) => `<path d="M${x} ${y} h6.4 l-2.4 5.6 q-.8 1.4 -1.6 0 Z" fill="#fff"/>`;
   switch (kind) {
-    case 'open': return `<path d="M88 106 Q100 104 112 106 Q110 124 100 124 Q90 124 88 106 Z" fill="${INK}"/><ellipse cx="100" cy="119" rx="6" ry="3.5" fill="#FF7A9C"/>${fangs(106)}`;
-    case 'o': return `<ellipse cx="100" cy="112" rx="6" ry="7" fill="${INK}"/>`;
-    case 'small': return `<path d="M94 109 Q100 113 106 109" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>${fangs(110)}`;
-    default: return `<path d="M88 106 Q100 117 112 106" stroke="${INK}" stroke-width="4.5" fill="none" stroke-linecap="round"/>${fangs(109)}`;
+    case 'open': return `<path d="M89 109 Q100 113 111 109 Q112 127 100 127 Q88 127 89 109 Z" fill="${EYE}" stroke="${EYE}" stroke-width="2.5" stroke-linejoin="round"/><path d="M92.5 122 Q100 115.5 107.5 122 Q105 127 100 127 Q95 127 92.5 122 Z" fill="#FF7FA3"/>${fang(102, 110.6)}`;
+    case 'o': return `<ellipse cx="100" cy="116" rx="5" ry="6" fill="${EYE}"/>`;
+    case 'small': return `<path d="M94.5 112 Q100 116.5 105.5 112" stroke="${EYE}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
+    default: return `<path d="M90 110.5 Q95 117.5 100 112 Q105 117.5 110 110.5" stroke="${EYE}" stroke-width="3.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M103.5 115 l2.3 5.4 q.7 1 1.3 -.2 l1.6 -6.4 Z" fill="#fff" stroke="${EYE}" stroke-width="1.1" stroke-linejoin="round"/>`;
   }
 }
 /* ของบนหัว/หน้า */
@@ -132,15 +127,15 @@ function acc(kind) {
 function prop(kind) {
   switch (kind) {
     case 'book': return `<g transform="translate(100 146)"><path d="M-42 -16 L0 -8 L42 -16 L42 18 L0 26 L-42 18 Z" fill="#8B6CFF" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M-36 -11 L-3 -4 L-3 20 L-36 14 Z M36 -11 L3 -4 L3 20 L36 14 Z" fill="#fff"/><path d="M-29 -1 L-10 2 M-29 6 L-10 9 M29 -1 L10 2 M29 6 L10 9" stroke="#C9BDFF" stroke-width="2.5" stroke-linecap="round"/></g>`;
-    case 'pad': return `<g transform="translate(100 146)"><rect x="-44" y="-15" width="88" height="36" rx="18" fill="#FF5C8A" stroke="${INK}" stroke-width="4"/><path d="M-26 3 h12 M-20 -3 v12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="-1" r="4.5" fill="#FFE27A"/><circle cx="26" cy="7" r="4.5" fill="#7CE0B8"/></g>`;
+    case 'pad': return `<g transform="translate(100 150)"><rect x="-44" y="-15" width="88" height="36" rx="18" fill="#FF5C8A" stroke="${INK}" stroke-width="4"/><path d="M-26 3 h12 M-20 -3 v12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="16" cy="-1" r="4.5" fill="#FFE27A"/><circle cx="26" cy="7" r="4.5" fill="#7CE0B8"/></g>`;
     case 'board': return `<g><path d="M166 84 L166 46" stroke="#B07A4A" stroke-width="5" stroke-linecap="round"/><g transform="translate(166 26) rotate(6)"><rect x="-30" y="-22" width="60" height="42" rx="9" fill="#fff" stroke="${INK}" stroke-width="4"/><polygon points="${starPts(0, -1, 11)}" fill="#FFC23D"/></g></g>`;
     case 'buzzer': return `<g transform="translate(152 170)"><ellipse cx="0" cy="10" rx="32" ry="10" fill="#C9BDFF" stroke="${INK}" stroke-width="4"/><path d="M-24 8 Q-24 -16 0 -16 Q24 -16 24 8 Z" fill="#FF5C8A" stroke="${INK}" stroke-width="4"/><ellipse cx="-9" cy="-7" rx="6" ry="3" fill="#fff" opacity=".6"/></g>`;
-    case 'paper': return `<g transform="translate(100 146) rotate(-6)"><rect x="-34" y="-30" width="68" height="56" rx="7" fill="#fff" stroke="${INK}" stroke-width="4"/>
+    case 'paper': return `<g transform="translate(100 154) rotate(-6)"><rect x="-34" y="-30" width="68" height="56" rx="7" fill="#fff" stroke="${INK}" stroke-width="4"/>
       <path d="M-24 -16 h26 M-24 -4 h34 M-24 8 h22" stroke="#C9BDFF" stroke-width="4" stroke-linecap="round"/>
       <path d="M10 2 l6 7 l12 -16" stroke="#2EC4A0" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
       <text x="22" y="-12" font-family="Fredoka, sans-serif" font-weight="700" font-size="15" fill="#FF5C8A" text-anchor="middle">A+</text></g>
       <g transform="translate(150 124) rotate(38)"><rect x="-5" y="-30" width="10" height="44" rx="3" fill="#FFC83D" stroke="${INK}" stroke-width="3"/><path d="M-5 14 L0 24 L5 14 Z" fill="#F6D7B0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="-5" y="-34" width="10" height="7" rx="2" fill="#FF8FB1" stroke="${INK}" stroke-width="3"/></g>`;
-    case 'notebook': return `<g transform="translate(100 146)"><rect x="-40" y="-22" width="80" height="46" rx="8" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
+    case 'notebook': return `<g transform="translate(100 153)"><rect x="-40" y="-22" width="80" height="46" rx="8" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
       <rect x="-32" y="-15" width="64" height="32" rx="4" fill="#fff"/>${[-20, -8, 4, 16, 28].map((x, i) => `<rect x="${x - 4}" y="${8 - [10, 16, 12, 22, 18][i]}" width="8" height="${[10, 16, 12, 22, 18][i]}" rx="2" fill="${['#FF8FB1', '#FFC83D', '#6FD8C0', '#7C5CFF', '#FF8FB1'][i]}"/>`).join('')}
       ${[-30, -18, -6, 6, 18, 30].map((x) => `<circle cx="${x}" cy="-22" r="3.5" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`).join('')}</g>`;
     case 'cardA': return `<g><path d="M166 84 L166 50" stroke="#B07A4A" stroke-width="5" stroke-linecap="round"/><g transform="translate(166 28) rotate(8)"><rect x="-26" y="-26" width="52" height="50" rx="12" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
@@ -151,7 +146,6 @@ function prop(kind) {
     case 'flag': return `<g><path d="M166 98 L166 16" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/><path d="M168 18 L198 28 L168 40 Z" fill="#FF9640" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/></g>`;
     case 'glass': return `<g><path d="M150 134 L162 112" stroke="#B07A4A" stroke-width="7" stroke-linecap="round"/><circle cx="170" cy="96" r="19" fill="#DDF0FF" fill-opacity=".85" stroke="${INK}" stroke-width="5"/><ellipse cx="163" cy="89" rx="6" ry="4" fill="#fff"/></g>`;
     case 'heart': return `<path transform="translate(100 140) scale(3.6)" d="${HEART}" fill="#FF6B95" stroke="${INK}" stroke-width="1.1"/>`;
-    case 'krathong': return `<g transform="translate(100 174) scale(.76) translate(-80 -88)">${krathongArt({ id: PFX + 'kp' + uid })}</g>`;
     case 'icecream': return `<g transform="translate(162 74) rotate(10)"><path d="M-10 6 L0 34 L10 6 Z" fill="#E8A65A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M-6 12 L4 18 M-4 20 L5 26" stroke="#C4803A" stroke-width="2"/>
       <circle cx="-5" cy="-2" r="10" fill="#FF9CC0" stroke="${INK}" stroke-width="3"/><circle cx="6" cy="-4" r="10" fill="#9FE3C4" stroke="${INK}" stroke-width="3"/><circle cx="0" cy="-14" r="9" fill="#FFE27A" stroke="${INK}" stroke-width="3"/><circle cx="-3" cy="-17" r="2" fill="#fff"/></g>`;
     case 'umbrella': return `<g><path d="M146 124 L128 22" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/><path d="M146 124 q3 11 -7 11" stroke="${INK}" stroke-width="4.5" fill="none" stroke-linecap="round"/>
@@ -192,65 +186,24 @@ function fx(kind) {
   }
 }
 
-/** ผีน้อย Ghost Class — pose: hello|wave|cheer|book|game|board|bell|target|search|sleepy|love|peek|krathong|summer|umbrella|night|soldier|santa|thai|thaiM */
+/** ผีน้อย Ghost Class — pose: hello|wave|cheer|book|game|board|bell|target|search|sleepy|love|peek|summer|umbrella|night|soldier|santa|thai|thaiM */
+const BODY = 'M100 29 C139 29 158 60 158 100 C158 119 160 133 165 147 C169 160 158 170 147 165 C140 162 135 161 129 167 C121 175 110 174 104 168 C101 165 99 165 96 168 C90 174 79 175 71 167 C65 161 60 162 53 165 C42 170 31 160 35 147 C40 133 42 119 42 100 C42 60 61 29 100 29 Z';
+// เส้นขอบของที่ถือ/ชุด: ทำให้บางลง เข้ากับตัวผีที่ขอบนุ่ม
+const thin = (t) => t.replace(new RegExp(`stroke="${INK}" stroke-width="([\\d.]+)"`, 'g'), (m, w) => `stroke="${INK}" stroke-width="${+(w * 0.62).toFixed(2)}"`);
 export function ghost(pose = 'hello', { cls = '' } = {}) {
   const p = POSES[pose] || POSES.hello; const id = PFX + 'b' + (++uid);
-  const body = `<path d="M100 30 C133 30 152 56 152 98 L152 160 Q146 173 136 165 Q127 157 118 168 Q109 179 100 168 Q91 157 82 168 Q73 179 64 165 Q54 157 48 160 L48 98 C48 56 67 30 100 30 Z" fill="url(#${id})" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
-  const shade = `<path d="M130 58 C147 78 147 122 142 152 Q136 162 130 160 C138 128 140 90 130 58 Z" fill="${SHADE}" opacity=".85"/><ellipse cx="74" cy="56" rx="12" ry="7" fill="#fff" opacity=".95" transform="rotate(-30 74 56)"/>`;
-  const cheeks = `<ellipse cx="68" cy="110" rx="9" ry="5.5" fill="${PINK}" opacity=".6"/><ellipse cx="132" cy="110" rx="9" ry="5.5" fill="${PINK}" opacity=".6"/>`;
   const [l, r] = p.arms;
+  // ปอยผมม้วนบนหัว (ซ่อนเมื่อใส่หมวก)
+  const curl = p.acc && p.acc !== 'sabai' && p.acc !== 'shades' ? '' : `<path d="M91 34 C91 20 101 11 112 13 C122 15 123 27 114 27.5 C109 27.5 108 23 111 21.5 C106 22 106 28 110 34 Z" fill="#FDFBFF" stroke="${EDGE}" stroke-width="2.6" stroke-linejoin="round"/>`;
   return `<svg class="ghost gh-${pose} ${cls}" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ผีน้อย Ghost Class">
-    <defs><linearGradient id="${id}" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${FILL}"/><stop offset="1" stop-color="${FILL2}"/></linearGradient></defs>
-    <ellipse class="gh-shadow" cx="100" cy="190" rx="44" ry="7" fill="#3A2E5C" opacity=".12"/>
-    <g class="gh-body">${arm('l', l, 'back')}${arm('r', r, 'back')}${body}${shade}${cheeks}${eyes(p.eyes)}${mouth(p.mouth)}${acc(p.acc)}${prop(p.prop)}${arm('l', l, 'front')}${arm('r', r, 'front')}</g>${fx(p.fx)}
+    <defs><radialGradient id="${id}" cx=".38" cy=".28" r=".85"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".52" stop-color="#FAF7FF"/><stop offset=".8" stop-color="#E6DDFF"/><stop offset="1" stop-color="#C9BAFB"/></radialGradient>
+      <radialGradient id="${id}c"><stop offset="0" stop-color="#FF7FA6" stop-opacity=".75"/><stop offset="1" stop-color="#FF9CBB" stop-opacity="0"/></radialGradient></defs>
+    <ellipse class="gh-shadow" cx="100" cy="190" rx="46" ry="6.5" fill="#3A2E5C" opacity=".14"/>
+    <g class="gh-body">${arm('l', l, 'back')}${arm('r', r, 'back')}${curl}<path d="${BODY}" fill="url(#${id})" stroke="${EDGE}" stroke-width="2.8" stroke-linejoin="round"/>${curl ? '<path d="M92.7 34 L93.2 29 L94.6 26 L105.8 26 L106.6 30 L108.4 34 Z" fill="#FEFDFF"/>' : ''}
+      <path d="M58 74 C62 54 74 43 88 40" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="55.5" cy="88" r="3.4" fill="#fff"/>
+      <path d="M150 92 C152 116 153 134 158 149" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".6"/>
+      <ellipse cx="60" cy="115" rx="12" ry="8" fill="url(#${id}c)"/><ellipse cx="140" cy="115" rx="12" ry="8" fill="url(#${id}c)"/>
+      ${eyes(p.eyes)}${mouth(p.mouth)}${thin(acc(p.acc) + prop(p.prop))}${arm('l', l, 'front')}${arm('r', r, 'front')}</g>${thin(fx(p.fx))}
   </svg>`;
 }
 export const GHOST_POSES = Object.keys(POSES);
-
-/* ═════════ กระทงใบตอง (สมจริง) ═════════
-   viewBox 0 0 160 120 · ฐานหยวกกล้วย + กลีบใบตองพับ 2 ชั้น + ดอกบัว ดาวเรือง มะลิ + เทียน ธูป */
-export function krathongArt({ id = PFX + 'k' + (++uid), candle = true, lotus = '#FF9CC0' } = {}) {
-  const fold = (x, y, w, h, out, c1, c2, crease) => {
-    const tx = x + out, ty = y - h;
-    return `<path d="M${(x - w / 2).toFixed(1)} ${y.toFixed(1)} Q${(x - w / 2 + 1).toFixed(1)} ${(y - h * .62).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)} Q${(x + w / 2 - 1).toFixed(1)} ${(y - h * .62).toFixed(1)} ${(x + w / 2).toFixed(1)} ${y.toFixed(1)} Z" fill="url(#${id}${c1})" stroke="#1F6B33" stroke-width=".9"/>
-      <path d="M${x.toFixed(1)} ${(y - 1).toFixed(1)} Q${(x + out * .4).toFixed(1)} ${(y - h * .55).toFixed(1)} ${tx.toFixed(1)} ${(ty + 1.5).toFixed(1)}" stroke="${crease}" stroke-width="1.1" fill="none" opacity=".85"/>`;
-  };
-  const ring = (cx, cy, rx, ry, n, w, h, c, crease, part) => {
-    let back = '', front = '';
-    for (let i = 0; i < n; i++) {
-      const a = (Math.PI * 2 * i) / n + Math.PI / n;
-      const x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a), depth = (Math.sin(a) + 1) / 2;   // 0=หลัง 1=หน้า
-      const f = fold(x, y, w * (.8 + depth * .3), h * (.82 + depth * .22), Math.cos(a) * 7, c, c, crease);
-      (Math.sin(a) < 0 ? (back += f) : (front += f));
-    }
-    return part === 'back' ? back : front;
-  };
-  const marigold = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r}" fill="#FF9F1C"/>${[0, 60, 120, 180, 240, 300].map((a) => `<circle cx="${(x + r * .55 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(y + r * .55 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="${(r * .45).toFixed(1)}" fill="#FFB938"/>`).join('')}<circle cx="${x}" cy="${y}" r="${(r * .35).toFixed(1)}" fill="#F07E00"/></g>`;
-  const jas = (x, y) => `<g>${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="${(x + 2.2 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(y + 2.2 * Math.sin(a * Math.PI / 180)).toFixed(1)}" rx="2" ry="1.4" fill="#fff" transform="rotate(${a} ${(x + 2.2 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(y + 2.2 * Math.sin(a * Math.PI / 180)).toFixed(1)})"/>`).join('')}<circle cx="${x}" cy="${y}" r="1.1" fill="#FFE27A"/></g>`;
-  const petal = (x, y, rot, s) => `<path transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" d="M0 0 C-7 -6 -6 -17 0 -24 C6 -17 7 -6 0 0 Z" fill="url(#${id}lo)" stroke="#E46A98" stroke-width=".9"/>`;
-  return `<defs>
-      <linearGradient id="${id}g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ED67F"/><stop offset=".55" stop-color="#3FA34D"/><stop offset="1" stop-color="#256F35"/></linearGradient>
-      <linearGradient id="${id}g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A6E59A"/><stop offset="1" stop-color="#4CAF50"/></linearGradient>
-      <linearGradient id="${id}lo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#FFD3E4"/><stop offset="1" stop-color="${lotus}"/></linearGradient>
-      <radialGradient id="${id}gl"><stop offset="0" stop-color="#FFE9A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFC93D" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${id}fl" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#FFF9C4"/><stop offset=".5" stop-color="#FFC93D"/><stop offset="1" stop-color="#FF8A1C"/></radialGradient>
-    </defs>
-    <ellipse cx="80" cy="104" rx="72" ry="10" fill="#FFD98A" opacity=".28"/>
-    <path d="M18 90 L18 98 A62 13 0 0 0 142 98 L142 90 Z" fill="#B9D58A"/><path d="M18 98 A62 13 0 0 0 142 98" stroke="#8DB35E" stroke-width="1.2" fill="none"/>
-    <ellipse cx="80" cy="90" rx="62" ry="13" fill="#EEF5CF" stroke="#C7DC97" stroke-width="1"/>
-    ${ring(80, 88, 60, 12, 18, 17, 15, 'g1', '#A8E6A3', 'back')}
-    ${ring(80, 81, 44, 9, 13, 15, 12, 'g2', '#D6F5CC', 'back')}
-    <ellipse cx="80" cy="76" rx="38" ry="10" fill="#4CAF50"/><ellipse cx="80" cy="74" rx="32" ry="8" fill="#6CC46F"/>
-    ${[[-30, 76, -70, .9], [-20, 70, -42, 1.05], [-8, 66, -14, 1.15], [8, 66, 14, 1.15], [20, 70, 42, 1.05], [30, 76, 70, .9]].map(([dx, y, r, s]) => petal(80 + dx, y, r, s)).join('')}
-    ${marigold(50, 78, 6.5)}${marigold(110, 78, 6.5)}${marigold(64, 82, 6)}${marigold(96, 82, 6)}${marigold(80, 84, 5.5)}
-    ${jas(57, 70)}${jas(103, 70)}${jas(72, 76)}${jas(88, 76)}
-    ${candle ? `<g><rect x="76.5" y="40" width="7" height="32" rx="2.5" fill="#FFF7DE" stroke="#E9C46A" stroke-width="1"/><path d="M76.5 44 q2 4 0 7" stroke="#F3E1A8" stroke-width="2" fill="none"/>
-      <path d="M93 72 L103 34 M96 72 L109 37 M99 73 L114 41" stroke="#9A5B2E" stroke-width="1.7" stroke-linecap="round"/>
-      <circle cx="103" cy="33.5" r="1.6" fill="#FF5A2A"/><circle cx="109" cy="36.5" r="1.6" fill="#FF5A2A"/><circle cx="114" cy="40.5" r="1.6" fill="#FF5A2A"/>
-      <path d="M104 31 q-4 -7 1 -12 q4 -5 0 -11" stroke="#fff" stroke-width="1.4" fill="none" opacity=".35" stroke-linecap="round"/>
-      <circle cx="80" cy="30" r="18" fill="url(#${id}gl)" class="gf-glow"/>
-      <g class="gf-flame"><path d="M80 18 C86 26 87 33 80 39 C73 33 74 26 80 18 Z" fill="url(#${id}fl)"/><ellipse cx="80" cy="34" rx="2.2" ry="3.5" fill="#FFFDE8"/></g></g>` : ''}
-    ${ring(80, 81, 44, 9, 13, 15, 12, 'g2', '#D6F5CC', 'front')}
-    ${ring(80, 88, 60, 12, 18, 17, 15, 'g1', '#A8E6A3', 'front')}`;
-}
-export function krathongSVG(opts = {}) { return `<svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${krathongArt(opts)}</svg>`; }

@@ -15,8 +15,9 @@ let DB, me = '', paper = null, results = {}, stream = null, loopT = null, busy =
 let cur = null, lastSig = '', same = 0, savedSig = '', lockUntil = 0;
 
 const ready = connect({ host: true }).then((d) => { DB = d; d.onUser(onUser); return d; })
-  .catch((e) => { console.error(e); $('#loginMsg').textContent = 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; });
+  .catch((e) => { console.error(e); document.documentElement.classList.remove('gc-wait'); $('#loginMsg').textContent = 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; });
 async function onUser(u) {
+  document.documentElement.classList.remove('gc-wait');
   if (u && isTeacher(u)) { if (me === u.uid) return; me = u.uid; return start(); }
   me = ''; show('login'); stopCam();
   const wrong = u && !u.isAnonymous;

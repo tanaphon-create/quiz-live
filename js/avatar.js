@@ -2,12 +2,12 @@
 const INK = '#3A2E5C';
 
 export const OPTS = {
-  set: { label: '🎉 ชุดเทศกาล', items: ['school_m', 'school_f', 'scout', 'thai_m', 'thai_f', 'nangram', 'ruanton', 'farmer', 'songkran', 'loy', 'yipeng', 'xmas', 'xmas2', 'newyear', 'cny_f', 'cny_m', 'vampire', 'witch', 'valentine', 'grad', 'sport'] },
+  set: { label: '🎉 ชุดเทศกาล', items: ['school_m', 'school_f', 'scout', 'thai_m', 'thai_f', 'nangram', 'ruanton', 'farmer', 'songkran', 'yipeng', 'xmas', 'xmas2', 'newyear', 'cny_f', 'cny_m', 'vampire', 'witch', 'valentine', 'grad', 'sport'] },
   shape: { label: 'ตัวละคร', items: ['round', 'cat', 'bear', 'bunny', 'panda', 'chick', 'penguin', 'fox', 'mouse', 'dino', 'sheep', 'ghost'] },
   body: { label: 'สีตัว', items: ['#FFB4C2', '#FFC89B', '#FFE38A', '#B8F0C8', '#A8E1FF', '#B9B8FF', '#E0B8FF', '#FFFFFF', '#D9C3A5', '#9EE6DF', '#FFD6E7', '#C9F2A6'] },
   outfit: { label: 'ชุด', items: ['none', 'school_m', 'school_f', 'scout', 'thai_m', 'thai_f', 'thai_rt', 'mohom', 'songkran', 'santa', 'sweater', 'cny', 'tang', 'cape', 'witch', 'grad', 'sport', 'love', 'hoodie', 'overall'] },
   hat: { label: 'หมวก', items: ['none', 'bow', 'flower', 'thai_bun', 'chada', 'flowercrown', 'ngob', 'beret', 'crown', 'tiara', 'party', 'santa', 'reindeer', 'mandarin', 'pumpkin', 'witch', 'wizard', 'gradcap', 'beanie', 'cap', 'catears', 'frog', 'strawberry', 'headphones', 'halo'] },
-  acc: { label: 'ของถือ', items: ['none', 'lei', 'krathong', 'khom', 'bowl', 'watergun', 'umbrella', 'gift', 'bells', 'candycane', 'sparkler', 'balloon', 'angpao', 'oranges', 'fan', 'lantern', 'pail', 'broom', 'rose', 'heart', 'diploma', 'pompom', 'medal', 'flag', 'boba', 'wand', 'glasses', 'scarf'] },
+  acc: { label: 'ของถือ', items: ['none', 'lei', 'khom', 'bowl', 'watergun', 'umbrella', 'gift', 'bells', 'candycane', 'sparkler', 'balloon', 'angpao', 'oranges', 'fan', 'lantern', 'pail', 'broom', 'rose', 'heart', 'diploma', 'pompom', 'medal', 'flag', 'boba', 'wand', 'glasses', 'scarf'] },
   deco: { label: 'ตกแต่ง', items: ['none', 'powder', 'sparkle', 'hearts', 'petals', 'snow', 'confetti', 'bubbles', 'notes'] },
   eyes: { label: 'ตา', items: ['dot', 'sparkle', 'happy', 'wink', 'heart', 'star', 'sleepy'] },
   iris: { label: 'สีตา', items: ['#7A4B2A', '#3E7BD6', '#2E9E6B', '#8A5BD6', '#D9468A', '#2B3550'] },
@@ -26,7 +26,6 @@ export const SETS = {
   'ruanton': S('ไทยเรือนต้น', 'thai_rt', 'flower', 'umbrella'),
   farmer: S('ม่อฮ่อม', 'mohom', 'ngob', 'none'),
   songkran: S('สงกรานต์', 'songkran', 'flowercrown', 'watergun', 'powder'),
-  loy: S('ลอยกระทง', 'thai_f', 'flower', 'krathong', 'sparkle'),
   yipeng: S('ยี่เป็ง', 'thai_rt', 'thai_bun', 'khom', 'sparkle'),
   xmas: S('ซานต้า', 'santa', 'santa', 'gift', 'snow'),
   xmas2: S('เสื้อหนาวคริสต์มาส', 'sweater', 'reindeer', 'bells', 'snow'),

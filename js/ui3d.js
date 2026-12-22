@@ -82,7 +82,7 @@
 
   /* ── 4) ฟองแก้วลอย (หน้าเมนูรวมและหน้าตั้งค่าของครู — ไม่ใส่ในหน้าเล่นเกม/ทำข้อสอบ) ── */
   function orbs() {
-    if (!/^(index\.html|exam\.html|loy-host\.html|)$/.test(page) || document.querySelector('.u3-orbs')) return;
+    if (!/^(exam\.html)$/.test(page) || document.querySelector('.u3-orbs')) return;
     const C = ['#FF8FB1', '#8FB3FF', '#FFD86B', '#7FE0B0', '#C9A6FF', '#7CD8FF'];
     const n = innerWidth < 700 ? 6 : 10;
     const box = document.createElement('div'); box.className = 'u3-orbs'; box.setAttribute('aria-hidden', 'true');

@@ -122,7 +122,7 @@ T['christmas'] = dict(name='คริสต์มาส', emoji='🎄', accent='
   tile=tile(240,240, xtree(52,60,1.4)+gift(178,180,1.2,'#E53950',.9)+ghost(176,62,.9,'#fff',.95)+xtree(70,190,.9,.9)+flake(130,120,9,'#7CB8F0',.8)+flake(214,120,6,'#9FD0FF',.7)+flake(22,130,5,'#9FD0FF',.7)+flake(130,20,6,'#9FD0FF',.7)+dot(110,214,3,'#E53950',.5)+dot(230,230,2.5,'#2FA866',.5)), size=240)
 GRAY = ['mono']   # ธีมที่ทำให้ทั้งหน้าเป็นขาวดำ
 
-ORDER = ['ghost','candy','ocean','garden','sky','space','fruit','notebook','spooky','war','christmas','mono','plain']
+ORDER = ['ghost', 'garden', 'ocean', 'space', 'christmas', 'plain']
 css = ["/* ═════════ ธีมเกมคำถาม: พื้นหลังน่ารักหลายแบบ + ตัวอักษรอ่านง่าย (สร้างจาก gen/themes.py — โหลดเป็นไฟล์สุดท้าย) ═════════ */",
 """
 /* ── ตัวอักษร: แบบมีหัว (Looped) อ่านง่ายสำหรับนักเรียน ── */

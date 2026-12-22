@@ -13,8 +13,9 @@ let DB, me = '', book = null, papers = {}, paper = null, results = {}, groups = 
 
 /* ───── เข้าสู่ระบบ ───── */
 const ready = connect({ host: true }).then((d) => { DB = d; d.onUser(onUser); d.connected?.(netState); return d; })
-  .catch((e) => { console.error(e); $('#loginMsg').textContent = 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; });
+  .catch((e) => { console.error(e); document.documentElement.classList.remove('gc-wait'); $('#loginMsg').textContent = 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วรีเฟรช'; });
 async function onUser(u) {
+  document.documentElement.classList.remove('gc-wait');
   if (u && isTeacher(u)) { if (me === u.uid) return; me = u.uid; flushPending(); return PID ? openPaper(PID) : home(); }
   me = ''; show('login');
   const wrong = u && !u.isAnonymous;

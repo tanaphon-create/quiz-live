@@ -190,7 +190,7 @@ dialog:not([open]) { display: none !important; }
 }
 
 /* ── โลโก้ผีน้อยบนทุกหน้า ── */
-.logo .mark.gmark { background: url(../img/ghost.svg) center/contain no-repeat !important; border-radius: 0 !important; box-shadow: none !important; animation: gh-bob 3s ease-in-out infinite; }
+.logo .mark.gmark { background: url(../img/ghost.svg?v=2) center/contain no-repeat !important; border-radius: 0 !important; box-shadow: none !important; animation: gh-bob 3s ease-in-out infinite; }
 .logo .mark.gmark::after { content: none !important; }
 .logo .brand > span { font-family: var(--gc-font); }
 .logo .brand > span b { color: #FF5C8A; }

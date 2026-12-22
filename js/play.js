@@ -1,9 +1,9 @@
 import { connect, TS } from './db.js';
-import { renderAvatar, randomAvatar, OPTS, bgCSS, SETS, isSet } from './avatar.js?v=20261205p';
+import { renderAvatar, randomAvatar, OPTS, bgCSS, SETS, isSet } from './avatar.js?v=20261222s';
 import { BOSSES, bossSVG, hpBar, WAGER_BETS, WAGER_START, wagerOf, WAGER_BET_MS, pctOf, MODE_COLOR, AWARDS } from './fun-modes.js?v=20261203b';
 let myLastRank = null;
 import { sfx, unlock } from './sound.js';
-import { applyTheme, savedTheme } from './themes.js';
+import { applyTheme, savedTheme } from './themes.js?v=20261222s';
 import { landPlay, landOver, landStop } from './land-play.js?v=20261203a';
 applyTheme(savedTheme());
 import { $, $$, esc, SHAPES, show, toast, countUp, confetti, rankScores, MODES, TEAMS, hearts, sortPlayers, teamInfo, teamDecision } from './ui.js?v=20261203a';
