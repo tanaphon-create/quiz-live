@@ -1,6 +1,6 @@
 // ภาพผลตรวจ: ยืดกระดาษคำตอบที่สแกนให้ตรง แล้ววาดวงเขียว (ถูก) / วงแดง + กากบาท (ผิด) / วงฟ้า (เฉลยของข้อที่ผิด)
 // / กรอบส้ม (ไม่ได้ฝน) / กรอบม่วง + วงม่วงกากบาท (ฝนเกิน 1 ตัว = ผิด) พร้อมแถบคะแนนรวมด้านบน · บันทึกลง Google Drive ผ่าน Apps Script ของครู
-import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261221a';
+import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261222a';
 
 export const PPM = 5;          // พิกเซลต่อมิลลิเมตรของภาพผลตรวจ (A4 → 1050 × 1485)
 const STRIP = 32;              // แถบสรุปคะแนนด้านบน (มม.)
@@ -16,8 +16,9 @@ export function warpSheet(src, sw, sh, H, k = 1, ppm = PPM) {
   const W = Math.round(PAGE.w * ppm), Hh = Math.round(PAGE.h * ppm), f = k * s;
   const out = document.createElement('canvas'); out.width = W; out.height = Hh;
   const og = out.getContext('2d'), im = og.createImageData(W, Hh), o = im.data;
+  const t0 = H.h;   // คำนวณเองทีละพิกเซล (ไม่สร้าง array) — เร็วกว่าเรียก H() หลายเท่า
   for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) {
-    const [gx, gy] = H((i + 0.5) / ppm, (j + 0.5) / ppm), x = gx * f - 0.5, y = gy * f - 0.5, p = (j * W + i) * 4;
+    const u = (i + 0.5) / ppm, v = (j + 0.5) / ppm, z = f / (t0[6] * u + t0[7] * v + 1), x = (t0[0] * u + t0[1] * v + t0[2]) * z - 0.5, y = (t0[3] * u + t0[4] * v + t0[5]) * z - 0.5, p = (j * W + i) * 4;
     const x0 = Math.floor(x), y0 = Math.floor(y), ax = x - x0, ay = y - y0;
     if (x0 < 0 || y0 < 0 || x0 + 1 >= cw || y0 + 1 >= ch) { o[p] = o[p + 1] = o[p + 2] = 255; o[p + 3] = 255; continue; }
     const a = (y0 * cw + x0) * 4, b = a + 4, c = a + cw * 4, e = c + 4;
@@ -29,8 +30,8 @@ export function warpSheet(src, sw, sh, H, k = 1, ppm = PPM) {
 }
 
 /* ตำแหน่งตัวเลือกของแต่ละข้อ (มม.) ตามแบบกระดาษ */
-function geom(ver, nch, idLen) {
-  if (ver === 3) { const L = layout3(nch, idLen); return L.qs.map((q) => ({ ch: q.box.map((b) => [b.x, b.y]), r: L.r })); }
+function geom(ver, nch, idLen, fmt) {
+  if (ver === 3) { const L = layout3(nch, idLen, fmt); return L.qs.map((q) => ({ ch: q.box.map((b) => [b.x, b.y]), r: L.r })); }
   if (ver === 2) { const L = layout2(nch, idLen); return L.qs.map((q) => ({ ch: q.box.map((b) => [b.x, b.y]), r: L.box / 2 + 0.2, sq: true })); }
   const L = layout(nch); return L.qs.map((q) => ({ ch: q.bub.map((b) => [b.x, b.y]), r: L.r }));
 }
@@ -54,7 +55,7 @@ export function renderMarked(warp, o) {
     c.fillStyle = col; c.beginPath(); c.roundRect(X(x) - w / 2, Y(y), w, L(3.2), L(0.8)); c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, X(x), Y(y) + L(1.65)); c.textAlign = 'left';
   };
-  const G = geom(o.ver, o.nch, o.idLen), n = { ok: 0, bad: 0, blank: 0, dup: 0, nk: 0 };
+  const G = geom(o.ver, o.nch, o.idLen, o.fmt), n = { ok: 0, bad: 0, blank: 0, dup: 0, nk: 0 };
   G.forEach((q, i) => {
     const a = o.ans[i], k = o.key[i], R = q.r + 0.9;
     const at = (j) => q.ch[Math.min(j, q.ch.length - 1)];

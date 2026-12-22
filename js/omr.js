@@ -72,38 +72,52 @@ export function layout2(choicesPerQ, idLen = 5) {
 }
 /* ═════════ แบบที่ 3 (ใช้ตอนนี้): แผ่นเดียวกันทั้งห้อง · หัวกระดาษเต็ม · ฝนวงกลมคำตอบ (วงใหญ่ แบ่งเป็นชุดละ 10 ข้อ) ═════════ */
 export const ID3 = { top: 61, h: 62, pad: 6.5, pitchX: 7.2, boxY: 67.5, boxH: 7.5, rowY: 80.5, pitchY: 4.4, r: 2.05 };
-export function layout3(choicesPerQ, idLen = 5) {
+/* รูปแบบกระดาษของระบบ (เก็บใน paper.fmt · ชุดเก่าไม่มีค่า = std)
+   std = ฝนวงกลม A4 · half = ตำแหน่งเดียวกับ std แต่พิมพ์ย่อครึ่งแผ่น (A5 สัดส่วนเท่า A4 → ตัวอ่านใช้พิกัดชุดเดียวกัน) · big = วงใหญ่ · cross = กากบาทในช่องสี่เหลี่ยม */
+export const FMT = {
+  std: { name: 'มาตรฐาน A4', sub: 'ฝนวงกลม', max: MAXQ, ic: '⚪' },
+  half: { name: 'ครึ่งแผ่น ประหยัดกระดาษ', sub: 'ฝนวงกลม · A4 1 แผ่นได้ 2 ชุด', max: 40, ic: '✂️' },
+  big: { name: 'วงใหญ่พิเศษ', sub: 'ฝนง่าย อ่านง่าย', max: 20, ic: '🔵' },
+  cross: { name: 'กากบาทในช่อง', sub: 'ทำ ✕ ไม่ต้องฝน', max: MAXQ, ic: '❎' },
+};
+export const fmtOf = (p) => (FMT[p?.fmt] ? p.fmt : 'std');
+export function layout3(choicesPerQ, idLen = 5, fmt = 'std') {
   const n = Math.min(MAXQ, choicesPerQ.length), il = Math.max(1, Math.min(10, idLen));
   const idX = 16, idW = ID3.pad * 2 + il * ID3.pitchX;
   const id = Array.from({ length: il }, (_, c) => ({ c, x: idX + ID3.pad + ID3.pitchX * (c + 0.5), d: Array.from({ length: 10 }, (_, d) => ({ d, y: ID3.rowY + ID3.pitchY * d })) }));
   const nc = Math.max(2, Math.min(5, ...choicesPerQ.slice(0, n).map((c) => c || 4))), five = nc === 5;
   const B = Math.ceil(n / 10), per = Math.min(4, B), big = B <= 4, bubP = five ? 6.9 : 8.2, bw = five ? 44 : 42.5, gap = five ? 2 : 2.5, rowP = big ? 8.2 : 6.4, r = Math.min(big ? 3 : 2.65, five ? 2.8 : 9), top = 127;   // ≤ 40 ข้อ: วงใหญ่ขึ้น
+  return build3({ n, il, idX, idW, id, B, choicesPerQ, cross: fmt === 'cross', ...(fmt === 'big' && n <= FMT.big.max
+    ? { per: Math.min(2, B), bw: 84, gap: 6, bubP: five ? 14.2 : 17, off: 12, rowP: 12.4, r: 3.9 } : { per, bw, gap, bubP, off: 9, rowP, r }), top });
+}
+function build3({ n, il, idX, idW, id, B, choicesPerQ, cross, per, bw, gap, bubP, off, rowP, r, top }) {
   const blockH = (rows) => 2.6 + rows * rowP + (rows > 5 ? 2.4 : 0) + 2;
   const left = 105 - (per * bw + (per - 1) * gap) / 2, blocks = [], qs = [];
   for (let b = 0; b < B; b++) {
-    const rows = Math.min(10, n - b * 10), bx = left + (b % 4) * (bw + gap), by = top + Math.floor(b / 4) * (blockH(10) + 4);
+    const rows = Math.min(10, n - b * 10), bx = left + (b % per) * (bw + gap), by = top + Math.floor(b / per) * (blockH(10) + 4);
     blocks.push({ x: bx, y: by, w: bw, h: blockH(rows), from: b * 10 + 1, to: b * 10 + rows });
     for (let i = 0; i < rows; i++) {
       const q = b * 10 + i, y = by + 2.6 + rowP * (i + 0.5) + (i >= 5 ? 2.4 : 0);
-      qs.push({ q, x0: bx, y, box: Array.from({ length: Math.max(2, Math.min(5, choicesPerQ[q] || 4)) }, (_, k) => ({ k, x: bx + 9 + bubP * (k + 0.5), y })) });
+      qs.push({ q, x0: bx, y, box: Array.from({ length: Math.max(2, Math.min(5, choicesPerQ[q] || 4)) }, (_, k) => ({ k, x: bx + off + bubP * (k + 0.5), y })) });
     }
   }
   const bottom = Math.max(top, ...blocks.map((k) => k.y + k.h));
-  return { n, qs, blocks, id, idLen: il, idX, idW, r, rowP, idR: ID3.r, bottom };
+  return { n, qs, blocks, id, idLen: il, idX, idW, r, rowP, idR: ID3.r, bottom, cross, off };
 }
 const termTxt = (t) => (t === '3' ? 'ภาคเรียนฤดูร้อน' : `ภาคเรียนที่ ${t || '......'}`);
 const dot = (fill, extra = '') => `<svg viewBox="0 0 10 10" class="s3-eg"><circle cx="5" cy="5" r="4.2" fill="${fill}" stroke="#555" stroke-width=".6"/>${extra}</svg>`;
+const sqr = (extra) => `<svg viewBox="0 0 10 10" class="s3-eg"><rect x=".8" y=".8" width="8.4" height="8.4" rx="1" fill="#fff" stroke="#555" stroke-width=".6"/>${extra}</svg>`;
 // โลโก้ที่ใช้ได้: data URL รูปภาพเท่านั้น (ครูอัปโหลดเอง ย่อขนาดแล้ว)
 const logoOk = (u) => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u || ''));
-export function sheetHtml3({ title, subject, subjCode, className, term, year, minutes, indicators, code, nch, idLen, pts = 1, school = '', logo = '' }) {
-  const L = layout3(nch, idLen), nc = Math.max(...nch.slice(0, L.n)), full = L.n * pts, num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+export function sheetHtml3({ title, subject, subjCode, className, term, year, minutes, indicators, code, nch, idLen, pts = 1, school = '', logo = '', fmt = 'std', who = null }) {
+  const L = layout3(nch, idLen, fmt), big = L.r > 3.5, wid = who ? String(who.sid) : '', nc = Math.max(...nch.slice(0, L.n)), full = L.n * pts, num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   const marks = MARK.pos.map(([x, y]) => `<div style="position:absolute;left:${x}mm;top:${y}mm;width:${MARK.size}mm;height:${MARK.size}mm;background:#000"></div>`).join('');
-  const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 3}mm;top:${ID3.boxY}mm"></div>`
-    + c.d.map((d) => `<div class="s3-ib" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm">${d.d}</div>`).join('')).join('');
+  const idCols = L.id.map((c) => `<div class="s3-wb" style="left:${c.x - 3}mm;top:${ID3.boxY}mm">${esc(wid[c.c] || '')}</div>`
+    + c.d.map((d) => `<div class="s3-ib${wid[c.c] === String(d.d) ? ' on' : ''}" style="left:${c.x - ID3.r}mm;top:${d.y - ID3.r}mm">${d.d}</div>`).join('')).join('');
   const idLab = Array.from({ length: 10 }, (_, d) => `<div class="s3-dl" style="left:${L.idX + 1}mm;top:${ID3.rowY + ID3.pitchY * d - 2}mm">${d}</div><div class="s3-dl" style="left:${L.idX + L.idW - 5}mm;top:${ID3.rowY + ID3.pitchY * d - 2}mm">${d}</div>`).join('');
   const blocks = L.blocks.map((b) => `<div class="s3-blk" style="left:${b.x}mm;top:${b.y}mm;width:${b.w}mm;height:${b.h}mm"></div>${b.to - b.from >= 5 ? `<div class="s3-sep" style="left:${b.x + 2}mm;top:${b.y + 2.6 + 5 * L.rowP + 1.2}mm;width:${b.w - 4}mm"></div>` : ''}`).join('');
-  const rows = L.qs.map((q) => `<div class="s3-qn" style="left:${q.x0 + 0.8}mm;top:${q.y - 2.5}mm">${q.q + 1}</div>`
-    + q.box.map((b) => `<div class="s3-bb" style="left:${b.x - L.r}mm;top:${b.y - L.r}mm;width:${2 * L.r}mm;height:${2 * L.r}mm;line-height:${2 * L.r - 0.6}mm">${TH[b.k]}</div>`).join('')).join('');
+  const rows = L.qs.map((q) => `<div class="s3-qn${big ? ' bg' : ''}" style="left:${q.x0 + (big ? 2 : 0.8)}mm;top:${q.y - 2.5}mm">${q.q + 1}</div>`
+    + q.box.map((b) => `<div class="s3-bb${L.cross ? ' sq' : ''}${big ? ' bg' : ''}" style="left:${b.x - L.r}mm;top:${b.y - L.r}mm;width:${2 * L.r}mm;height:${2 * L.r}mm;line-height:${2 * L.r - 0.6}mm">${TH[b.k]}</div>`).join('')).join('');
   const ix = L.idX + L.idW + 4, iw = 194 - ix;
   const foot = L.bottom < 236 ? `<div class="s3-foot" style="top:252mm">
       <div><span>ลงชื่อนักเรียน</span><i style="width:42mm"></i></div>
@@ -114,17 +128,18 @@ export function sheetHtml3({ title, subject, subjCode, className, term, year, mi
       <div class="s3-ex">${esc(title)} · ${termTxt(term)} ปีการศึกษา ${esc(year || '..........')}</div>
       ${indicators ? `<div class="s3-ind"><b>ตัวชี้วัด</b> ${esc(indicators)}</div>` : ''}</div>
     <div class="s3-rule"></div>
-    <div class="s3-info"><span>ชื่อ - สกุล</span><i style="flex:1"></i><span>ชั้น</span><i style="width:24mm"></i><span>เลขที่</span><i style="width:16mm"></i></div>
+    <div class="s3-info"><span>ชื่อ - สกุล</span><i style="flex:1">${who ? esc(who.name) : ''}</i><span>ชั้น</span><i style="width:24mm">${who ? esc(who.cls || '') : ''}</i><span>เลขที่</span><i style="width:16mm">${who ? esc(who.no || '') : ''}</i></div>
     <div class="s3-idbox" style="left:${L.idX}mm;top:${ID3.top}mm;width:${L.idW}mm;height:${ID3.h}mm"><b>เลขประจำตัวนักเรียน</b></div>
     ${idCols}${idLab}
     <div class="s3-how" style="left:${ix}mm;top:${ID3.top}mm;width:${iw}mm;height:${ID3.h}mm"><b>คำชี้แจง</b>
       <ol><li>ข้อสอบเป็นแบบปรนัย ${nc} ตัวเลือก จำนวน <b>${L.n} ข้อ</b> ${pts === 1 ? 'ข้อละ 1 คะแนน' : 'ข้อละ 0.5 คะแนน (คะแนนรวม ÷ 2)'} (คะแนนเต็ม ${num(full)} คะแนน)${minutes ? ` เวลา <b>${+minutes} นาที</b>` : ''}</li>
-      <li>เขียน ชื่อ - สกุล ชั้น และเลขที่ ให้ครบถ้วน</li>
-      <li>เขียนเลขประจำตัวนักเรียนในช่องสี่เหลี่ยม แล้ว<b>ฝนวงกลมตัวเลขให้ตรงกันทุกหลัก</b></li>
-      <li>เลือกคำตอบที่ถูกต้องที่สุดเพียงคำตอบเดียว แล้ว<b>ฝนวงกลมให้เต็มวง</b> ด้วยดินสอ 2B หรือปากกาสีน้ำเงิน/ดำ</li>
-      <li>หากต้องการเปลี่ยนคำตอบ ให้ลบรอยเดิมให้สะอาดก่อน แล้วจึงฝนคำตอบใหม่</li>
+      ${who ? '<li><b>ตรวจชื่อ - สกุล และเลขประจำตัว</b>บนกระดาษนี้ว่าเป็นของตนเอง (พิมพ์ให้แล้ว ไม่ต้องฝนเพิ่ม)</li>' : `<li>เขียน ชื่อ - สกุล ชั้น และเลขที่ ให้ครบถ้วน</li>
+      <li>เขียนเลขประจำตัวนักเรียนในช่องสี่เหลี่ยม แล้ว<b>ฝนวงกลมตัวเลขให้ตรงกันทุกหลัก</b></li>`}
+      <li>เลือกคำตอบที่ถูกต้องที่สุดเพียงคำตอบเดียว แล้ว${L.cross ? '<b>ทำเครื่องหมายกากบาท ✕ ในช่องสี่เหลี่ยม</b> ให้เส้นยาวเกือบเต็มช่อง' : '<b>ฝนวงกลมให้เต็มวง</b>'} ด้วยดินสอ 2B หรือปากกาสีน้ำเงิน/ดำ</li>
+      <li>หากต้องการเปลี่ยนคำตอบ ให้ลบรอยเดิมให้สะอาดก่อน (ตอบเกิน 1 ตัวเลือก = ไม่ได้คะแนน)</li>
       <li>ห้ามขีดเขียนบนสี่เหลี่ยมดำและคิวอาร์โค้ด ห้ามพับหรือทำให้กระดาษยับ</li></ol>
-      <div class="s3-egs"><span>ตัวอย่าง</span><span class="ok">${dot('#222')} ถูกต้อง</span><span class="no">ไม่ถูกต้อง ${dot('#fff', '<path d="M2.6 5.2 4.4 7 7.6 3" fill="none" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M3 3 7 7M7 3 3 7" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M5 .8A4.2 4.2 0 0 1 5 9.2Z" fill="#222"/>')}${dot('#fff', '<circle cx="5" cy="5" r="1.3" fill="#222"/>')}</span></div></div>
+      <div class="s3-egs"><span>ตัวอย่าง</span>${L.cross ? `<span class="ok">${sqr('<path d="M2 2 8 8M8 2 2 8" stroke="#222" stroke-width="1.1"/>')} ถูกต้อง</span><span class="no">ไม่ถูกต้อง ${sqr('<path d="M2.6 5.2 4.4 7 7.6 3" fill="none" stroke="#222" stroke-width="1.1"/>')}${sqr('<path d="M4 4 6 6M6 4 4 6" stroke="#222" stroke-width=".9"/>')}${sqr('<circle cx="5" cy="5" r="1.2" fill="#222"/>')}</span>`
+    : `<span class="ok">${dot('#222')} ถูกต้อง</span><span class="no">ไม่ถูกต้อง ${dot('#fff', '<path d="M2.6 5.2 4.4 7 7.6 3" fill="none" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M3 3 7 7M7 3 3 7" stroke="#222" stroke-width="1.1"/>')}${dot('#fff', '<path d="M5 .8A4.2 4.2 0 0 1 5 9.2Z" fill="#222"/>')}${dot('#fff', '<circle cx="5" cy="5" r="1.3" fill="#222"/>')}</span>`}</div></div>
     ${blocks}${rows}${foot}
     <div class="s3-sign"><div><i></i><b>ผู้ออกข้อสอบ</b></div><div><i></i><b>หัวหน้ากลุ่มสาระ</b></div><div><i></i><b>ฝ่ายวัดผล</b></div></div></section>`;
 }
@@ -153,11 +168,17 @@ export const SHEET_CSS = `@page{size:A4;margin:0}*{box-sizing:border-box}body{ma
 .s3-sep{position:absolute;border-top:0.25mm dashed #b5b5b5}
 .s3-qn{position:absolute;width:6.6mm;font-size:11pt;line-height:5mm;font-weight:700;text-align:right}
 .s3-bb{position:absolute;border:0.3mm solid #666;border-radius:50%;text-align:center;font-size:8.5pt;color:#a8a8a8}
+.s3-bb.sq{border-radius:0.7mm;border-color:#555;color:#c2c2c2}.s3-bb.bg{font-size:12pt}.s3-qn.bg{width:8mm;font-size:14pt}
+.s3-wb{text-align:center;font-size:13pt;line-height:6.9mm;font-weight:700}.s3-ib.on{background:#000;border-color:#000;color:#000}
+.s3-info i{font-style:normal;font-weight:400;line-height:6mm;padding:0 1.5mm;overflow:hidden;text-overflow:ellipsis}
+/* ครึ่งแผ่น: A4 แนวนอน 1 แผ่น = กระดาษคำตอบย่อ 2 ชุด (ตัดกลาง) */
+.pair{position:relative;width:297mm;height:209.8mm;overflow:hidden;page-break-after:always;background:#fff}.pair .sheet{position:absolute;top:2.5mm;left:1.8mm;transform:scale(.69);transform-origin:0 0;margin:0!important;box-shadow:none!important}.pair .sheet+.sheet{left:150.3mm}
+.pair::after{content:'';position:absolute;left:148.5mm;top:0;bottom:0;border-left:0.25mm dashed #999}.copies .pair.extra{display:none}
 /* แถวลงชื่อท้ายกระดาษ: อยู่ระหว่างสี่เหลี่ยมดำ 2 มุมล่าง (x 18–192) เว้นห่างมุมละ ~5 มม. ใต้ช่องคำตอบล่างสุด (≤ 273 มม.) */\n.s3-sign{position:absolute;left:23mm;width:164mm;top:281mm;height:7mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10.5pt;white-space:nowrap}.s3-sign>div{display:flex;align-items:flex-end;gap:1mm}.s3-sign i{display:block;width:24mm;height:5mm;border-bottom:0.25mm solid #000}\n.s3-foot{position:absolute;left:16mm;width:178mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:11pt;white-space:nowrap}.s3-foot>div{display:flex;align-items:flex-end;gap:1.6mm}.s3-foot i{border-bottom:0.3mm dotted #000;height:6mm}
 .s3-score{border:0.35mm solid #555;border-radius:2.5mm;padding:2mm 3mm}.s3-score b{margin-right:2mm}
 .copies .sheet.extra{display:none}
 .paper{width:210mm;padding:16mm 18mm;font-size:13pt;line-height:1.6;page-break-after:always}.paper h1{font-size:17pt;margin:0 0 2mm}.paper .q{margin:0 0 4mm;break-inside:avoid}.paper .ch{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm;margin-left:7mm}
-@media screen{body{background:#888}.sheet,.paper{margin:10px auto;box-shadow:0 2px 12px rgba(0,0,0,.4);background:#fff}.bar{position:sticky;top:0;z-index:9;background:#2B2350;color:#fff;padding:10px 16px;font:600 15px sans-serif;display:flex;gap:12px;align-items:center}.bar button{font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#FFC23D;cursor:pointer}}
+@media screen{body{background:#888}.pair{margin:10px auto;box-shadow:0 2px 12px rgba(0,0,0,.4)}.sheet,.paper{margin:10px auto;box-shadow:0 2px 12px rgba(0,0,0,.4);background:#fff}.bar{position:sticky;top:0;z-index:9;background:#2B2350;color:#fff;padding:10px 16px;font:600 15px sans-serif;display:flex;gap:12px;align-items:center}.bar button{font:inherit;padding:8px 16px;border-radius:10px;border:0;background:#FFC23D;cursor:pointer}}
 @media print{.bar{display:none}}`;
 
 /* ───────── คณิตศาสตร์: homography จาก 4 จุด ───────── */
@@ -175,7 +196,8 @@ export function homography(src, dst) {
     for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
   }
   const h = b.map((v, i) => v / A[i][i]);
-  return (x, y) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+  const F = (x, y) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+  F.h = h; return F;   // h = สัมประสิทธิ์ (ให้ลูปใหญ่คำนวณเองโดยไม่สร้าง array ทุกพิกเซล)
 }
 
 /* ───────── เห็นแค่ 3 มุม (อีกมุมโดนเย็บ/พับ/บัง) ─────────
@@ -354,17 +376,18 @@ function inkReader(gray, w, h, H, meanAt) {
   };
 }
 // เลขประจำตัว: หลักละ 1 วง (ฝนทึบ หรือกากบาทในวงก็ได้) · ฝนชิดซ้าย/ขวาได้ แต่ห้ามเว้นหลักตรงกลาง
-function readId(ink, L, r) {
-  const idFill = [], digits = [];
-  for (const col of L.id) {
-    const f0 = col.d.map((d) => ink(col.x, d.y, r - 0.45, true)), b0 = Math.min(0.2, ...f0), f = f0.map((v) => Math.max(0, v - b0));
-    const ord = f.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
-    idFill.push(f.map((v) => Math.round(v * 100) / 100));
-    digits.push(ord[0][0] < 0.22 ? '' : ord[1][0] >= 0.22 && ord[1][0] > ord[0][0] * 0.55 ? '?' : String(ord[0][1]));
-  }
+export function idFrom(idFill) {
+  const digits = idFill.map((f0) => {
+    const b0 = Math.min(0.2, ...f0), ord = f0.map((v, k) => [Math.max(0, v - b0), k]).sort((a, b) => b[0] - a[0]);
+    return ord[0][0] < 0.22 ? '' : ord[1][0] >= 0.22 && ord[1][0] > ord[0][0] * 0.55 ? '?' : String(ord[0][1]);
+  });
   const first = digits.findIndex((x) => x), last = digits.length - 1 - [...digits].reverse().findIndex((x) => x);
   const inner = first < 0 ? [] : digits.slice(first, last + 1);
-  return { id: inner.includes('?') || inner.includes('') ? '' : inner.join(''), idRaw: digits.map((x) => x || '_').join(''), idFill };
+  return { id: inner.includes('?') || inner.includes('') ? '' : inner.join(''), idRaw: digits.map((x) => x || '_').join('') };
+}
+function readId(ink, L, r) {
+  const idFill = L.id.map((col) => col.d.map((d) => ink(col.x, d.y, r - 0.45, true)));
+  return { ...idFrom(idFill), idFill };
 }
 /* แบบที่ 2 (กากบาท ✕): กากบาท ≈ 0.15–0.6 · ระบายทึบ (=ยกเลิก) ≈ 0.8+ · ว่าง ≈ 0 */
 export function readSheet2(gray, w, h, qr, nch, idLen) {
@@ -387,38 +410,117 @@ export function readSheet2(gray, w, h, qr, nch, idLen) {
   return { ok: true, answers, fills, ...readId(ink, L, ID2.r), marks: loc.marks, H };
 }
 /* แบบที่ 3 (ฝนวงกลม): ฝนเต็มวง ≈ 0.7–1 · วงว่าง (มีตัวอักษรจาง ๆ) ≈ 0–0.15 · รอยลบไม่สะอาด = จางกว่าวงที่ฝนชัด */
-export function readSheet3(gray, w, h, qr, nch, idLen) {
+export function readSheet3(gray, w, h, qr, nch, idLen, fmt = 'std') {
   const loc = qr?.H ? qr : locate(gray, w, h, qr); if (!loc.ok) return loc;
-  const L = layout3(nch, idLen);
+  const L = layout3(nch, idLen, fmt), sm = sampler(gray, w, h);
   let { H } = loc;
   if (loc.missing >= 0 && loc.known) {   // เห็น 3 มุม: ขยับมุมที่ 4 ให้วงกลมทุกวงตรงกับที่พิมพ์ (ละเอียดกว่าเส้นหัวกระดาษ)
-    const sm = sampler(gray, w, h), r = refine4(loc.known, loc.missing, (Hc, tol) => bubbleScore(sm, Hc, L, tol) + lineScore(sm, Hc, tol) * 0.5, 0, loc.off || [0, 0], loc.missing >= 2 ? [[2, 18], [0.6, 2.4], [0.2, 0.8], [0.07, 0.28]] : [[1, 4], [0.33, 1.33], [0.11, 0.44]]);   // มุมล่างหาย: เส้นหัวกระดาษบอกได้น้อย ต้องค้นกว้าง
+    const r = refine4(loc.known, loc.missing, (Hc, tol) => bubbleScore(sm, Hc, L, tol) + lineScore(sm, Hc, tol) * 0.5, 0, loc.off || [0, 0], loc.missing >= 2 ? [[2, 18], [0.6, 2.4], [0.2, 0.8], [0.07, 0.28]] : [[1, 4], [0.33, 1.33], [0.11, 0.44]]);   // มุมล่างหาย: เส้นหัวกระดาษบอกได้น้อย ต้องค้นกว้าง
     if (r) H = r.H;
   }
-  const ink = inkReader(gray, w, h, H, loc.meanAt);
-  const answers = [], fills = [], multi = [];
-  for (const q of L.qs) {
-    const f = q.box.map((b) => ink(b.x, b.y, L.r - 0.55, true));
+  // กระดาษโค้ง/ยับ: มุมทั้ง 4 ตรง แต่กลางแผ่นเลื่อน → ขยับทีละ 5 ข้อให้ตรงกับวงที่พิมพ์
+  // เริ่มค้นจากระยะเลื่อนของชุดข้างเคียง (ความโค้งต่อเนื่องกัน) → ตามได้แม้กลางแผ่นเลื่อนหลาย มม.
+  const idS = alignTo(sm, H, L.id.flatMap((c) => c.d.map((d) => ({ x: c.x, y: d.y }))), L.idR, false), shift = [];
+  for (let i = 0; i < Math.ceil(L.n / 5); i++) shift.push(alignTo(sm, H, L.qs.slice(i * 5, i * 5 + 5).flatMap((q) => q.box), L.r, L.cross, i % 2 ? shift[i - 1] : shift[i - 2] || idS));
+  const mid = shift.map((t) => t[2]).sort((x, y) => x - y)[shift.length >> 1], lost = shift.map((t) => t[2] < mid * 0.55);   // ชุดที่เส้นขอบไม่ตรงชัดเท่าชุดอื่น = จับตำแหน่งไม่มั่นใจ
+  const ink = localInk(sm, H, L.cross ? 0.72 : 0.76);
+  const edge = [], fills = L.qs.map((q) => { const [du, dv] = shift[Math.floor(q.q / 5)]; ink.edge = false; const f = q.box.map((b) => ink(b.x + du, b.y + dv, L.r, L.r - 0.55, L.cross)); if (ink.edge) edge.push(q.q); return f; });
+  const idFill = L.id.map((c) => c.d.map((d) => ink(c.x + idS[0], d.y + idS[1], L.idR, L.idR - 0.45, false)));
+  const D = decide3(fills, L.cross);
+  L.qs.forEach((q) => { if (lost[Math.floor(q.q / 5)] && !D.unsure.includes(q.q)) D.unsure.push(q.q); });
+  edge.forEach((i) => { if (D.answers[i] === -1 && !D.unsure.includes(i)) D.unsure.push(i); });   // ขอบเงาเข้มพาดผ่านข้อที่อ่านว่า "ว่าง" → ให้ครูดู
+  return { ok: true, ...D, edge, fills, ...idFrom(idFill), idFill, marks: loc.marks, H };
+}
+/* ความเข้มของแต่ละช่อง → คำตอบ (แยกไว้ ให้หน้าสแกนเฉลี่ยความเข้มหลายภาพแล้วตัดสินใหม่ได้)
+   ตอบเกิน 1 ช่อง = -2 (ผิดทันที) · unsure = ข้อที่ค่าอยู่ใกล้เส้นตัดสิน ควรให้ครูดู */
+export function decide3(fills, cross = false) {
+  const answers = [], multi = [], unsure = [];
+  const ON = cross ? 0.075 : 0.3, NEAR = cross ? [0.045, 0.105] : [0.2, 0.4];
+  fills.forEach((f, i) => {
     const base = Math.min(...f), adj = f.map((v) => Math.max(0, v - Math.min(base, 0.25)));
-    const on = adj.map((v, k) => [v, k]).filter(([v]) => v >= 0.3).sort((a, b) => b[0] - a[0]);
-    // ฝนเกิน 1 วง = ผิดทันที · วงที่สองจางกว่ามาก (< 0.45 และ < 60% ของวงแรก) ถือเป็นรอยลบ ไม่นับ
-    const twice = (v) => v >= 0.45 || v >= on[0][0] * 0.6;
+    const on = adj.map((v, k) => [v, k]).filter(([v]) => v >= ON).sort((a, b) => b[0] - a[0]);
+    // วงที่สองจางกว่ามาก (< 0.45 และ < 60% ของวงแรก) ถือเป็นรอยลบ ไม่นับ · กากบาท: เส้นที่สองสั้น/จางกว่าครึ่ง = รอยลบ
+    const twice = (v) => (cross ? v >= on[0][0] * 0.5 : v >= 0.45 || v >= on[0][0] * 0.6);
     let a = !on.length ? -1 : on.length === 1 || !twice(on[1][0]) ? on[0][1] : -2;
     multi.push(a === -2 ? on.filter(([v]) => twice(v)).map(([, k]) => k).sort((x, y) => x - y) : null);
-    if (a === -1) {   // ไม่มีวงที่ฝนชัด แต่มีวงเดียวที่มีรอยชัดกว่าวงอื่นมาก (เช่น กากบาทในวง) → นับให้
-      const ord = adj.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
-      if (ord[0][0] >= 0.13 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];
-    }
+    const ord = adj.map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
+    if (a === -1 && !cross && ord[0][0] >= 0.13 && (ord[1]?.[0] || 0) < ord[0][0] * 0.4) a = ord[0][1];   // ไม่มีวงที่ฝนชัด แต่มีวงเดียวที่มีรอยชัดกว่าวงอื่นมาก (เช่น กากบาทในวง) → นับให้
+    const t = ord[0][0], s2 = ord[1]?.[0] || 0;
+    if ((t > NEAR[0] && t < NEAR[1]) || (a >= 0 && s2 >= ON) || (a === -2 && s2 < t * (cross ? 0.65 : 0.7)) || (!cross && a >= 0 && t < 0.3)) unsure.push(i);
     answers.push(a);
-    fills.push(f.map((v) => Math.round(v * 100) / 100));
-  }
-  return { ok: true, answers, fills, multi, ...readId(ink, L, L.idR), marks: loc.marks, H };
+  });
+  return { answers, multi, unsure };
+}
+// เลื่อนชุดวงกลม/ช่อง (มม.) ให้เส้นขอบที่พิมพ์ตรงกับภาพที่สุด: ขอบเข้ม − ข้างนอกสว่าง · คืน [du, dv]
+const ANG8 = Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4 + 0.2), Math.sin(k * Math.PI / 4 + 0.2)]);
+const SQ8 = [[1, 0.5], [1, -0.5], [-1, 0.5], [-1, -0.5], [0.5, 1], [-0.5, 1], [0.5, -1], [-0.5, -1]];
+function alignTo(sm, H, pts, r, square, init = [0, 0]) {
+  const step = Math.max(1, Math.floor(pts.length / 14)), use = pts.filter((_, i) => i % step === 0), dir = square ? SQ8 : ANG8;
+  const loc = use.map((b) => { const p = H(b.x, b.y), a = H(b.x + 1, b.y), c = H(b.x, b.y + 1); return [p[0], p[1], a[0] - p[0], a[1] - p[1], c[0] - p[0], c[1] - p[1]]; });
+  const few = loc.filter((_, i) => i % 2 === 0);
+  const score = (du, dv, set = loc) => {
+    let t = 0, c = 0;
+    for (const [px, py, ax, ay, bx, by] of set) for (const [ca, sa] of dir) {
+      const u = du + ca * (r - 0.12), v = dv + sa * (r - 0.12), g = sm(px + u * ax + v * bx, py + u * ay + v * by); if (g < 0) continue;
+      const u2 = du + ca * (r + 0.6), v2 = dv + sa * (r + 0.6), o = sm(px + u2 * ax + v2 * bx, py + u2 * ay + v2 * by); if (o < 0) continue;
+      t += o - g; c++;
+    }
+    return c ? t / c - Math.min(Math.hypot(du, dv), Math.hypot(du - init[0], dv - init[1])) * 0.8 : -1e9;
+  };
+  const s0 = score(0, 0); let best = [0, 0, score(0, 0, few)];
+  const cs = Math.hypot(...init.slice(0, 2)) > 0.9 ? [[0, 0], init] : [[0, 0]];
+  for (const [ou, ov] of cs) for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const du = ou + i * 0.36, dv = ov + j * 0.36, sc = score(du, dv, few); if (sc > best[2]) best = [du, dv, sc]; }
+  const [cu, cv] = best; best = [cu, cv, score(cu, cv)];
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const sc = score(cu + i * 0.12, cv + j * 0.12); if (sc > best[2]) best = [cu + i * 0.12, cv + j * 0.12, sc]; }
+  return best[2] > s0 + 1.5 ? best : [0, 0, s0];
+}
+/* สัดส่วน "หมึก" ในช่อง เทียบกับกระดาษรอบช่องนั้นเอง: ใช้ด้านที่มืดกว่าเป็นหลัก → ขอบเงาที่พาดผ่านช่องไม่ถูกนับเป็นรอยฝน */
+function localInk(sm, H, th) {
+  const ink = (cx, cy, r, half, square) => {
+    const p = H(cx, cy), a = H(cx + 1, cy), b = H(cx, cy + 1), ax = a[0] - p[0], ay = a[1] - p[1], bx = b[0] - p[0], by = b[1] - p[1];
+    const at = (u, v) => sm(p[0] + u * ax + v * bx, p[1] + u * ay + v * by), out = [], q = square ? r + 0.65 : (r + 0.75) * 0.85;
+    for (const [u, v] of [[-q, -q], [0, -r - 0.65], [q, -q], [r + 0.62, 0], [q, q], [0, r + 0.65], [-q, q], [-r - 0.62, 0]]) { const g = at(u, v); if (g >= 0) out.push(g); }
+    if (out.length < 4) return 0;
+    out.sort((x, y) => x - y);
+    if (out[1] < out[out.length - 2] * 0.72) ink.edge = true;
+    const white = out[out.length >= 7 ? 2 : 1], T = Math.min(white, out[out.length - 1]) * th, st = Math.max(0.2, half / 11); let d = 0, c = 0;
+    for (let v = -half; v <= half + 1e-9; v += st) for (let u = -half; u <= half + 1e-9; u += st) {
+      if (!square && u * u + v * v > half * half) continue;
+      const g = at(u, v); if (g < 0) continue; c++; if (g < T) d++;
+    }
+    return c ? Math.round(d / c * 1000) / 1000 : 0;
+  };
+  return ink;
 }
 
 /* ───────── หากระดาษจาก "สี่เหลี่ยมดำ 4 มุม" ก่อน (ไม่ต้องอ่าน QR ได้ก่อน) ─────────
    กล้องมือถือ: ทั้งแผ่นอยู่ในภาพ QR จะเล็ก/เบลอ อ่านไม่ออก → หา 4 มุม (ก้อนดำใหญ่ ชัดกว่า) → รู้ทิศจากตำแหน่ง QR
    → ค่อยอ่าน QR จากภาพที่ยืดตรงแล้ว (ดู readQrAt) */
-export function findSheet(gray, w, h) {
+export function findSheet(gray, w, h, full = false) {
+  // เร็ว: หาบนภาพย่อครึ่งก่อน (สี่เหลี่ยมดำใหญ่ ไม่ต้องละเอียด) แล้ววัดจุดกลางมุมซ้ำบนภาพเต็ม · เห็น 3 มุม/ขอ full = ใช้ภาพเต็ม
+  if (full || Math.max(w, h) < 1000) return findSheetAt(gray, w, h);
+  const w2 = w >> 1, h2 = h >> 1, g2 = new Uint8Array(w2 * h2);
+  for (let y = 0; y < h2; y++) for (let x = 0, i = y * 2 * w; x < w2; x++, i += 2) g2[y * w2 + x] = (gray[i] + gray[i + 1] + gray[i + w] + gray[i + w + 1] + 2) >> 2;
+  const f = findSheetAt(g2, w2, h2), up = (v) => v * 2 + 0.5;
+  if (f.ok && f.missing >= 0) return findSheetAt(gray, w, h);
+  const cands = (f.cands || []).map((c) => ({ x: up(c.x), y: up(c.y), area: c.area * 4 }));
+  if (!f.ok) return { ...f, cands };
+  const pts = f.pts.map(([x, y], i) => centre(gray, w, h, up(x), up(y), (() => { const [mx, my] = MARK_C[i], a = f.H(mx - 5, my), b = f.H(mx + 5, my); return Math.hypot(a[0] - b[0], a[1] - b[1]) * 2; })()));
+  const H = homography(MARK_C, pts); if (!H) return findSheetAt(gray, w, h);
+  return { ...f, H, pts, cands, meanAt: (x, y) => f.meanAt(Math.min(w2 - 1, x >> 1), Math.min(h2 - 1, y >> 1)) };
+}
+// จุดกลางของสี่เหลี่ยมดำ (ถ่วงน้ำหนักตามความเข้ม) ในหน้าต่างรอบตำแหน่งคร่าว ๆ
+function centre(gray, w, h, cx, cy, side) {
+  for (let it = 0; it < 2; it++) {
+    const r = side * 0.72, x0 = Math.max(0, Math.round(cx - r)), x1 = Math.min(w - 1, Math.round(cx + r)), y0 = Math.max(0, Math.round(cy - r)), y1 = Math.min(h - 1, Math.round(cy + r));
+    let mn = 255, mx = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const g = gray[y * w + x]; if (g < mn) mn = g; if (g > mx) mx = g; }
+    const T = mn + (mx - mn) * 0.5; let s = 0, sx = 0, sy = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = T - gray[y * w + x]; if (k > 0) { s += k; sx += k * x; sy += k * y; } }
+    if (!s) break; cx = sx / s; cy = sy / s;
+  }
+  return [cx, cy];
+}
+function findSheetAt(gray, w, h) {
   const integ = new Float64Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) { let t = 0; for (let x = 0; x < w; x++) { t += gray[y * w + x]; integ[(y + 1) * (w + 1) + x + 1] = integ[y * (w + 1) + x + 1] + t; } }
   const rad = Math.max(8, Math.round(Math.max(w, h) * 0.03));
@@ -540,7 +642,7 @@ export function readQrAt(src, sw, sh, H, k = 1) {
   const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(src, bx, by, bw, bh, 0, 0, bw, bh);
   const d = g.getImageData(0, 0, bw, bh).data;
-  for (const ppm of [8, 5]) {
+  for (const ppm of [5, 8]) {   // ภาพเล็กก่อน (เร็วกว่า ~2.5 เท่า)
     const N = Math.round(sz * ppm), out = new Uint8ClampedArray(N * N * 4);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const [x, y] = Hs(x0 + (i + 0.5) / ppm, y0 + (j + 0.5) / ppm), xi = Math.round(x) - bx, yi = Math.round(y) - by, o = (j * N + i) * 4;
@@ -567,9 +669,10 @@ export function cropMM(gray, w, h, H, x0, y0, x1, y1, ppm = 4) {
 }
 
 /* แปลงภาพสีเป็นเทา (ย่อให้ด้านยาวไม่เกิน max) */
+let grayCv = null;
 export function toGray(src, sw, sh, max = 1600) {
   const k = Math.min(1, max / Math.max(sw, sh)), w = Math.round(sw * k), h = Math.round(sh * k);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const cv = grayCv ||= document.createElement('canvas'); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }   // ใช้ canvas เดิมทุกเฟรม
   const g2 = cv.getContext('2d', { willReadFrequently: true }); g2.drawImage(src, 0, 0, w, h);
   const d = g2.getImageData(0, 0, w, h).data, gray = new Uint8Array(w * h);
   for (let i = 0, j = 0; j < gray.length; i += 4, j++) gray[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;

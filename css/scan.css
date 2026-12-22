@@ -84,3 +84,7 @@
 /* ผ่าน (≥ 10) เขียว · ไม่ผ่าน แดง */
 .sc-roster em.pass{color:#15803D;font-weight:700}.sc-roster em.fail{color:#B91C1C;font-weight:700}
 .sr-score.pass b{color:#15803D}.sr-score.fail b{color:#B91C1C}
+
+.sr-uns { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: #FEF3C7; color: #854D0E; font-size: .85rem; font-weight: 700; text-align: center; line-height: 1.6; }
+.sr-q.us { box-shadow: inset 0 0 0 2px #F59E0B; }
+.sr-guess { width: 100%; margin-top: 10px; line-height: 1.5; }

@@ -353,9 +353,9 @@ body.ex-student #scr-exam { -webkit-user-select: none; user-select: none; -webki
 .pp-mode { margin: 0 0 8px; } .pp-mode button { padding: 8px 14px; }
 .pp-tag { display: inline-block; padding: 1px 9px; border-radius: 99px; background: #EEF2FF; color: #3730A3; font-size: .75rem; font-weight: 700; vertical-align: middle; } .pp-tag.warn { background: #FFF1D6; color: #8A5A00; } .pp-tag.xs { background: #F3E6D8; color: #7A4A1E; }
 .pp-sheettype { margin: 4px 0 10px; display: grid; gap: 6px; } .pp-sheettype > span { font-weight: 700; font-size: .9rem; color: #4B4370; }
-.pp-sheettype .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pp-sheettype .seg button { display: grid; gap: 2px; padding: 10px 12px; text-align: left; line-height: 1.5; }
+.pp-sheettype .seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; } .pp-sheettype .seg button svg { height: 92px; width: auto; max-width: 100%; margin: 0 auto 6px; border: 1px solid #D9D4EC; border-radius: 4px; background: #fff; } .pp-sheettype .seg button:disabled { opacity: .5; } .pp-sheettype .seg button { display: grid; gap: 2px; padding: 10px 12px; text-align: left; line-height: 1.5; }
 .pp-sheettype .seg button small { font-weight: 500; font-size: .76rem; opacity: .8; }
-@media (max-width: 560px) { .pp-sheettype .seg { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .pp-sheettype .seg { grid-template-columns: 1fr 1fr; } }
 .pp-ktxt { font: 600 1.1rem/1.4 'IBM Plex Sans Thai Looped', monospace; letter-spacing: 3px; }
 .pp-kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; max-height: 340px; overflow: auto; padding: 6px; margin: 4px 0 10px; border-radius: 14px; background: #fff; border: 2px solid #EEE9FB; }
 .pp-kgrid .kq { display: flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 10px; background: #F7F5FF; } .pp-kgrid .kq.miss { background: #FFF7E0; }
@@ -546,3 +546,4 @@ body.ex-aiblock .ex-q > :not(.ex-shield-msg) { visibility: hidden; }
 .pp-sc.fail{background:#FEE2E2;color:#B91C1C;border:1px solid #FCA5A5}
 .pp-pf{font-weight:700;font-size:.88rem}.pp-pf.pass{color:#15803D}.pp-pf.fail{color:#B91C1C}
 .pp-passsum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 8px}
+.pp-sheettype .seg button { align-content: start; } .pp-sheettype .seg button.on { outline: 2.5px solid #6D5BD0; outline-offset: -2px; }
