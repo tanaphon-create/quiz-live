@@ -58,9 +58,11 @@ export function layoutCloud(box) {
   const big = Math.min(W / 7, H / 3.2, 120), small = Math.max(16, big / 4.2);
   const placed = [];
   spans.forEach((s, i) => {
-    const f = max === min ? (spans.length < 4 ? big * 0.8 : big * 0.55) : small + (big - small) * Math.sqrt((+s.dataset.n - min) / (max - min));
+    let f = max === min ? (spans.length < 4 ? big * 0.8 : big * 0.55) : small + (big - small) * Math.sqrt((+s.dataset.n - min) / (max - min));
     const fresh = !s.dataset.at;   // คำใหม่ยังไม่มีตำแหน่ง: วางตรงกลางแล้วค่อยเฟดเข้า
+    s.style.display = '';   // คำที่เคยซ่อนไว้ต้องแสดงก่อน ไม่งั้นวัดความกว้างได้ 0
     s.style.transition = 'none'; const was = s.style.fontSize; s.style.fontSize = f + 'px';
+    if (s.offsetWidth > W - 24) { f = Math.max(11, (f * (W - 24)) / s.offsetWidth); s.style.fontSize = f + 'px'; }   // คำยาวกว่าจอ: ย่อให้พอดี
     const w = s.offsetWidth + 10, h = s.offsetHeight + 2;   // วัดขนาดจริงโดยไม่ติด transition
     if (!fresh) s.style.fontSize = was;
     if (fresh) { s.style.left = W / 2 - w / 2 + 'px'; s.style.top = H / 2 - h / 2 + 'px'; s.style.opacity = '0'; }

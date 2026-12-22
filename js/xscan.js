@@ -473,10 +473,10 @@ $('#keyForm').onsubmit = async (e) => {
 let TYPE = localStorage.getItem('xscan.type') || 'brown', MODE = localStorage.getItem('xscan.mode') || 'live';
 const segOn = (box, attr, v) => box.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === v));
 segOn($('#xsType'), 'type', TYPE);
-$('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; localStorage.setItem('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); reads = []; track = null; miss = 0; };
+$('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; keep('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); reads = []; track = null; miss = 0; };
 $('#xsMode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
 function setMode(m) {
-  MODE = m === 'photo' ? 'photo' : 'live'; localStorage.setItem('xscan.mode', MODE); segOn($('#xsMode'), 'mode', MODE);
+  MODE = m === 'photo' ? 'photo' : 'live'; keep('xscan.mode', MODE); segOn($('#xsMode'), 'mode', MODE);
   $('#xsLive').hidden = MODE !== 'live'; $('#xsPhoto').hidden = MODE !== 'photo';
   if (MODE !== 'live') stopCam(); else { setPhase(cur?.live ? 'review' : 'ready'); autoSel(); drawPick(); }
 }

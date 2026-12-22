@@ -25,6 +25,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <link rel="stylesheet" href="css/game2d.css?v=20261210a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/brand.css?v=20261204e">
+<link rel="stylesheet" href="css/fit.css?v=20261222r">
 </head>
 <body class="sky qz">
 <script>try{var t=localStorage.getItem("gc_theme");document.documentElement.dataset.theme=t||"ghost"}catch(e){document.documentElement.dataset.theme="ghost"}</script>
@@ -67,6 +68,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
       </div>
       <div class="row">
         <label class="btn ghost">นำเข้าไฟล์ (.json)<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+        <button class="btn ghost" id="trashBtn">🗑 ถังขยะ</button>
         <button class="btn gold" id="newQuiz">＋ สร้างชุดใหม่</button>
       </div>
     </div>
@@ -207,9 +209,10 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   </div>
 </dialog>
 
-<script type="module" src="js/host.js?v=20261214b"></script>
+<script type="module" src="js/host.js?v=20261222r"></script>
 <script src="js/festival.js?v=20261206t" defer></script>
 <script src="js/ui3d.js?v=20261204a" defer></script>
 <script type="module" src="js/gc-nav.js?v=20261205a" data-here="host" data-header="header.topbar"></script>
+<script src="js/fresh.js?v=20261222r" data-build="20261222r" defer></script>
 </body>
 </html>

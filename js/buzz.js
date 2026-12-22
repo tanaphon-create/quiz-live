@@ -50,13 +50,13 @@ $('#joinForm').onsubmit = async (e) => {
     const code = $('#codeIn').value.replace(/\s/g, '');
     if (!/^\d{1,10}$/.test(code)) return toast('ใส่เลขประจำตัวเป็นตัวเลข');
     const hit = await DB.get(`${R}/codes/${await hashCode(pin, code)}`);
-    localStorage.setItem(ME, JSON.stringify({ ...saved, code }));
+    keep(ME, JSON.stringify({ ...saved, code }));
     if (!hit) return toast('ไม่พบเลขนี้ในกลุ่มของห้องนี้ — ตรวจเลขอีกครั้ง หรือบอกครู', 4000);
     await join(hit.n || code, hit.g);
   } else {
     const name = $('#nameIn').value.trim();
     if (!name) return toast('พิมพ์ชื่อเล่นก่อนนะ');
-    localStorage.setItem(ME, JSON.stringify({ ...saved, name }));
+    keep(ME, JSON.stringify({ ...saved, name }));
     groups = (await DB.get(`${R}/groups`)) || {};
     $('#grpGrid').innerHTML = Object.entries(groups).sort((a, b) => a[1].no - b[1].no).map(([gid, g]) => `<button class="tnum" style="--tc:${g.color}" data-g="${gid}"><b>${g.no}</b><small>${esc(g.name)}</small></button>`).join('');
     $('#grpGrid').onclick = (ev) => { const b = ev.target.closest('[data-g]'); if (b) join(name, b.dataset.g); };
@@ -220,3 +220,5 @@ function renderReflect(body) {
     $('#rfSend').disabled = false;
   };
 }
+// จำค่าลงเครื่อง (โหมดส่วนตัว/พื้นที่เต็ม: ข้ามไป ไม่ทำให้หน้าค้าง)
+function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('storage', e); } }

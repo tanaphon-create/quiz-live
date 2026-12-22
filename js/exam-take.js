@@ -85,7 +85,7 @@ $('#infoForm').onsubmit = async (e) => {
   const corder = paper.map((q) => { const idx = q.choices.map((c, i) => (String(c).trim() ? i : -1)).filter((i) => i >= 0); return meta.shuffleC && q.type !== 'tf' ? shuffle(idx) : idx; });
   try {
     await DB.set(`${R}/students/${uid}`, { sid, name, status: 'ready', leaves: 0, order, corder, joinedAt: TS });
-    localStorage.setItem('gc_exam_me', JSON.stringify({ sid, name }));
+    keep('gc_exam_me', JSON.stringify({ sid, name }));
   } catch (err) { console.error(err); return toast('เข้าห้องสอบไม่ได้ (ห้องอาจปิดแล้ว)'); }
   enter(false);
 };
@@ -478,3 +478,5 @@ document.addEventListener('keydown', (e) => {
 
 // ลิงก์จาก QR: ใส่ PIN ให้เลย
 if (qs.get('pin')) { $('#pinIn').value = qs.get('pin'); ready.then(() => $('#pinForm').requestSubmit()); }
+// จำค่าลงเครื่อง (โหมดส่วนตัว/พื้นที่เต็ม: ข้ามไป ไม่ทำให้หน้าค้าง)
+function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('storage', e); } }

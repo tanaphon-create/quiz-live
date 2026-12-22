@@ -13,23 +13,43 @@ export async function connect({ host = false } = {}) {
   return localDB();
 }
 
+// เน็ตสะดุดชั่วครู่ → ลองใหม่เอง 2 ครั้งก่อนแจ้งว่าเชื่อมต่อไม่ได้
+async function retry(fn, n = 2) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= n) throw e; console.warn('retry', e); await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
+  }
+}
+// หลุดเกิน 5 วินาที → แถบแดงด้านบน หายเองเมื่อต่อกลับได้ (Firebase ส่งข้อมูลที่ค้างให้เอง)
+let netT = 0, wasOn = false;
+function netBar(on) {
+  clearTimeout(netT);
+  if (on) { wasOn = true; document.getElementById('gcNet')?.remove(); return; }
+  if (!wasOn) return;
+  netT = setTimeout(() => {
+    if (document.hidden) return netBar(false);
+    if (document.getElementById('gcNet')) return;
+    const b = document.createElement('div'); b.id = 'gcNet'; b.setAttribute('role', 'status'); b.textContent = '📡 อินเทอร์เน็ตหลุด — กำลังต่อใหม่…'; document.body.append(b);
+  }, 5000);
+}
+
 async function firebaseDB(host) {
   const base = `https://www.gstatic.com/firebasejs/${FB_V}/`;
-  const [{ initializeApp }, A, D] = await Promise.all([
+  const [{ initializeApp }, A, D] = await retry(() => Promise.all([
     import(base + 'firebase-app.js'),
     import(base + 'firebase-auth.js'),
     import(base + 'firebase-database.js'),
-  ]);
+  ]));
   const app = initializeApp(FIREBASE, 'quizlive');
   const auth = A.getAuth(app);
   await auth.authStateReady();
   // จำไว้ว่าเครื่องนี้ล็อกอินครูอยู่ (ทุกหน้าใช้ร่วมกัน) — หน้าอื่นจะไม่โชว์ปุ่มล็อกอินระหว่างรอ
   A.onAuthStateChanged(auth, (u) => { try { isTeacher(u) ? localStorage.setItem('gc_teacher', '1') : localStorage.removeItem('gc_teacher'); } catch {} });
-  if (!host && !auth.currentUser) await A.signInAnonymously(auth);
+  if (!host && !auth.currentUser) await retry(() => A.signInAnonymously(auth));
   const db = D.getDatabase(app);
   const r = (p) => D.ref(db, p);
   let offset = 0;
   D.onValue(r('.info/serverTimeOffset'), (s) => (offset = s.val() || 0));
+  D.onValue(r('.info/connected'), (s) => netBar(!!s.val()));
   return {
     mode: 'firebase',
     get uid() { return auth.currentUser?.uid; },

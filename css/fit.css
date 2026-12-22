@@ -1,0 +1,158 @@
+/* ปรับให้พอดีทุกจอ (โทรศัพท์ · iPad · โน้ตบุ๊ก) — โหลดเป็นไฟล์สุดท้ายของทุกหน้า */
+html, body { overflow-x: clip; }
+.card, .screen, .screen > *, .field { min-width: 0; }
+.btn { max-width: 100%; }
+select.input, input.input, textarea.input { max-width: 100%; min-width: 0; }
+.dlg { max-width: 96vw; max-height: 92dvh; overflow: auto; }
+
+/* ───── เมนูรวม ───── */
+@media (max-width: 480px) {
+  body.gc-body .gc-head { gap: 8px; }
+  body.gc-body .gc-head .acct { flex: 0 1 auto; min-width: 0; gap: 6px; }
+  body.gc-body .gc-head .acct .pill { min-width: 0; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.gc-body .gc-head .acct .btn { flex: none; padding-left: 10px; padding-right: 10px; font-size: .8rem; }
+}
+@media (max-width: 400px) { body.gc-body .gc-logo span { font-size: 18px; } body.gc-body .gc-logo img { width: 38px; height: 38px; } }
+
+/* ───── หน้าเข้าสู่ระบบ ───── */
+.login-wrap { grid-template-columns: minmax(0, 1fr); }
+.login-card { max-width: 100%; grid-template-columns: minmax(0, 1fr); } .g-btn { white-space: normal; }
+@media (max-width: 400px) { .login-card { padding: 24px 18px; } .g-btn { font-size: 1rem; padding-left: 12px; padding-right: 12px; } }
+
+/* ───── เกมคำถาม: ตัวแก้ไข ───── */
+body .topbar.ed-top .ed-title { color: #fff !important; border-bottom-color: rgba(255,255,255,.45); } body .topbar.ed-top .ed-title::placeholder { color: #CFCBEF; }
+body .topbar.ed-top .saved { color: #CFCBEF !important; }
+.ed-side, .ed-main, .q-list, .ed-main input, .ed-main select, .ed-main textarea { min-width: 0; }
+.ed-main { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 860px) { .choices-ed, .qf-settings { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .ed-main { padding: 14px; } .qf-head { flex-wrap: wrap; } .ch-ed .input { min-width: 0; flex: 1 1 0; } }
+@media (max-width: 860px) {
+  .ed-body { grid-template-columns: minmax(0, 1fr); }
+  .ed-title { min-width: 0; flex: 1 1 160px; }
+  .q-list { overscroll-behavior-x: contain; padding-bottom: 6px; }
+}
+
+/* ───── เกมคำถาม: จอครู ───── */
+.me-chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.q-tools, .rev-foot { flex-wrap: wrap; }
+.slot { max-width: 100%; }
+@media (max-width: 860px), (max-height: 560px) {
+  #scr-game { height: auto; min-height: 100dvh; }
+  .stage { padding: 0 12px 14px; }
+  .end-panel[data-p="podium"] .podium { flex: 1 0 auto; height: clamp(300px, 56dvh, 620px); }
+}
+@media (max-width: 640px) {
+  .cheer { display: none; }
+  .slot { zoom: .8; }
+  .board .rk { gap: 8px; padding: 8px 10px 8px 8px; font-size: 1rem; }
+  .rk-n { width: 34px; height: 34px; } .rk-av { width: 40px; }
+  .rk-s { min-width: 0; font-size: 1.15rem; }
+  .board .gain { font-size: .85rem; }
+  .fire { padding: 1px 6px; margin-left: 4px; font-size: .8rem; }
+  .board .rk.rl { grid-template-columns: 34px minmax(0, 84px) minmax(0, 1fr) auto auto; gap: 6px; font-size: .9rem; }
+  .all-rank { padding: 8px; } .all-rank th, .all-rank td { padding: 6px 5px; font-size: .88rem; }
+  .end-tabs button { padding: 7px 11px; font-size: .85rem; }
+  .st-tiles { grid-template-columns: repeat(2, 1fr); } .q-call { grid-template-columns: 1fr; }
+  .awards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+
+/* โพเดียม: ขนาดอิงพื้นที่ที่เหลือจริง หัวตัวละครกับมงกุฎไม่โดนตัด */
+.pod { flex: 0 1 auto; min-width: 0; }
+@supports (width: 1cqh) {
+  .podium { container-type: size; padding-top: 0; min-height: 300px; }
+  .pod-av { width: min(70%, 25cqh); }
+  .crown { font-size: min(3rem, 12cqh); top: -30%; }
+  .pod-col { padding-top: min(14px, 2.5cqh); }
+  .pod-col span { font-size: clamp(1.5rem, 11cqh, 3.6rem); }
+  .p4 .pod-col span, .p5 .pod-col span { font-size: clamp(1.2rem, 8cqh, 2.6rem); }
+  .pod-col small { font-size: clamp(.8rem, 5cqh, 1.1rem); }
+  .p1 .pod-col { height: 36cqh; } .p2 .pod-col { height: 28cqh; } .p3 .pod-col { height: max(22cqh, 82px); }
+  .p4 .pod-col { height: max(19cqh, 74px); } .p5 .pod-col { height: max(17cqh, 68px); }
+}
+@media (max-width: 640px) {
+  .podium { gap: 6px; }
+  .podium .pod, .podium.n4 .pod, .podium.n5 .pod { width: auto; flex: 1 1 0; }
+  .podium .pod-name, .podium.n5 .pod-name { font-size: .82rem; padding: 3px 7px; }
+  .podium.n5 .pod-col small { font-size: .72rem; }
+}
+
+/* สนามบอส */
+.arena { grid-template-columns: minmax(0, 1fr); }
+.ar-mid { grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 230px); }
+.ar-side, .ar-top > * { min-width: 0; }
+.ar-hint { max-width: 100%; border-radius: 22px; }
+.ar-boss { max-width: 100%; }
+@media (max-width: 1000px) { .ar-mid { grid-template-columns: minmax(0, 170px) minmax(0, 1fr) minmax(0, 170px); } }
+@media (max-width: 700px) {
+  .arena { padding: 12px; border-radius: 22px; }
+  .ar-top { grid-template-columns: minmax(0, 1fr); gap: 6px; } .ar-name { font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; }
+  .ar-mid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(150px, 1fr) auto; }
+  .ar-stage { grid-column: 1 / -1; grid-row: 1; } .ar-boss { width: min(32vh, 60vw); }
+  .ph-ready .ar-side { display: none; }
+  .arena .timer { width: 92px; height: 92px; } .arena .timer span { font-size: 2rem; }
+  .arena .ans-count { min-width: 0; }
+  .ar-qn { font-size: 1.8rem; } .ar-say { font-size: 1.05rem; } .ar-hint { font-size: .9rem; }
+  .ar-num.big { font-size: 3rem; }
+}
+
+/* ───── QR ขยาย ───── */
+.qr-big { overflow: auto; }
+.qr-big-info { min-width: 0; } .qr-big .join-url { overflow-wrap: anywhere; }
+@media (max-height: 560px) {
+  .qr-big-card { flex-direction: row; text-align: left; padding: 14px 18px; gap: 20px; }
+  .qr-big-info { justify-items: start; } .qr-big .pin { font-size: 2rem; }
+  .qr-big-img img, .qr-big-img canvas { max-height: 72dvh; width: auto; }
+}
+
+/* ───── โหมดห้องเรียน ───── */
+@media (max-width: 900px), (max-height: 560px) {
+  .bz-wrap { height: auto; min-height: 0; grid-template-rows: auto; }
+  .bz-stage { min-height: 240px; overflow: visible; }
+  .bz-first { padding: 18px; gap: 14px; max-width: 100%; }
+  .bz-no { width: 84px; height: 84px; font-size: 3rem; border-radius: 24px; }
+  .bz-big { font-size: clamp(1.7rem, 7vw, 3rem); }
+}
+@media (max-width: 640px) {
+  .live-top { padding: 10px 12px; gap: 8px; } .live-title b { max-width: 46vw; font-size: 1.1rem; }
+  .live-tabs { margin-left: 0; flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; } .live-tabs button { flex: none; padding: 8px 13px; }
+  .live-main { padding: 6px 12px 14px; }
+}
+
+/* ───── โหมดจัดการเรียนรู้ ───── */
+.lr-live { grid-template-columns: minmax(0, 1fr); }
+.lr-stage { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px), (max-height: 620px) {
+  .lr-stage { overflow: visible; }
+  .vz-cloud { height: max(46vh, 300px); overflow: hidden; }
+  .vs-bars { gap: 6px; height: 240px; }
+}
+@media (max-width: 640px) { .vs-avg { gap: 10px; } .vs-stars i { font-size: 1.5rem; } .vs-col b { font-size: 1.5rem; } .vs-col small { font-size: .68rem; } .vs-col span { font-size: 1.1rem; } }
+
+/* ───── วงล้อ ───── */
+.wh-win { overflow: auto; padding: 12px; }
+.wh-win-card { max-height: calc(100dvh - 24px); overflow: hidden auto; }
+.wh-win-name { font-size: clamp(2.2rem, min(11vw, 16vh), 7.5rem); }
+@media (max-height: 560px) { .wh-win-card { padding: 16px 20px; } .wh-win-btns { margin-top: 8px; } }
+@media (max-width: 900px) {
+  .wh-live { grid-template-columns: minmax(0, 1fr); padding: 0 12px 14px; }
+  .wh-stage { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .wh-now { max-width: 100%; overflow-wrap: anywhere; } .wh-now b { font-size: 1.2rem; }
+  .wh-side { min-width: 0; }
+}
+
+/* ───── สแกนเอกสาร: โทรศัพท์แนวนอน ───── */
+.cam-off { overflow: auto; }
+@media (max-height: 480px) { .cam-off { padding: 10px; } .co-ico { display: none; } .co-btns { display: flex; } .co-card { gap: 6px; max-width: 520px; } .cam-bar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } }
+
+/* ───── แถบแจ้งเตือนทุกหน้า + ถังขยะ ───── */
+#gcFresh, #gcNet { position: fixed; left: 50%; translate: -50% 0; z-index: 2000; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 9px 12px 9px 18px; border-radius: 99px; font: 600 15px/1.5 'IBM Plex Sans Thai Looped', 'Anuphan', sans-serif; box-shadow: 0 12px 30px rgba(20,12,60,.35); }
+#gcFresh { bottom: calc(14px + env(safe-area-inset-bottom)); background: #2B2350; color: #fff; }
+#gcFresh button { flex: none; border: 0; border-radius: 99px; padding: 8px 16px; font: inherit; background: #FFE08A; color: #3A2A00; cursor: pointer; }
+#gcFresh .x { padding: 8px 11px; background: transparent; color: #fff; }
+#gcNet { top: calc(10px + env(safe-area-inset-top)); padding-right: 18px; background: #B42318; color: #fff; pointer-events: none; }
+.trash-dlg { border: 0; border-radius: 22px; padding: 20px; width: min(600px, calc(100vw - 24px)); max-height: 88dvh; overflow: auto; color: #2B2350; background: #fff; }
+.trash-dlg::backdrop { background: rgba(20,12,60,.55); }
+.trash-dlg h3 { margin: 0; } .trash-dlg p { margin: 4px 0 12px; color: #6B6291; }
+.trash-dlg ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.trash-dlg li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #F6F3FF; }
+.trash-dlg li > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; } .trash-dlg li small { display: block; color: #6B6291; }

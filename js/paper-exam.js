@@ -1,6 +1,7 @@
 // ข้อสอบกระดาษ (จอครู): เลือกชุดข้อสอบ + ห้อง → พิมพ์ข้อสอบ/กระดาษคำตอบ (แผ่นเดียวกันทั้งห้อง: นักเรียนฝนเลขประจำตัว + กากบาทคำตอบ) → สแกนตรวจด้วยกล้อง → ผล/บันทึกลงสมุดคะแนน
 // เก็บที่ quiz/banks/{uid}/papers/{pid} (เฉพาะครู) · ผลสแกนอยู่ใน papers/{pid}/results/{sid}
 import { $, esc, toast } from './ui.js';
+import { toTrash, openTrash } from './trash.js';
 import { TH, MAXQ, sheetHtml3, idLenOf, SHEET_CSS, FMT, fmtOf, layout3 } from './omr.js?v=20261222a';
 
 const CATS = { quiz: 'สอบย่อย', mid: 'สอบกลางภาค', final: 'สอบปลายภาค', work: 'งาน/การบ้าน', ex: 'แบบฝึกหัด', att: 'จิตพิสัย' };
@@ -89,6 +90,7 @@ function draw() {
   const subs = [...new Set(sets.map(subjOf))].sort((a, b) => a.localeCompare(b, 'th'));
   const list = Object.entries(papers).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
   X.box.innerHTML = `<div class="bk-head"><div><h2>🖨 ข้อสอบกระดาษ · สแกนตรวจด้วยกล้อง</h2><p class="muted">พิมพ์กระดาษคำตอบ <b>แบบเดียวกันทั้งห้อง</b> (พิมพ์ 1 แผ่นไปถ่ายเอกสารได้) → นักเรียนเขียน+ฝนเลขประจำตัวเอง แล้ว<b>ฝนวงกลม</b>คำตอบ → ครูสแกนด้วยมือถือ ตรวจและบันทึกคะแนนทันที</p></div>
+      <button type="button" class="btn light sm" data-pp="trash">🗑 ถังขยะ</button>
       <a class="btn light sm pp-xs-link" href="xscan.html" target="_blank" rel="noopener" title="กระดาษคำตอบแบบกากบาท 60 ข้อ (ซื้อจากร้าน) — เลือกรายวิชา/ห้องจากสมุดคะแนน แล้วถ่ายรูปตรวจ">✍️ ตรวจกระดาษกากบาท</a>
       <button type="button" class="pp-brand-btn" data-ppbrand title="ตั้งค่าชื่อโรงเรียนและโลโก้บนหัวกระดาษคำตอบ">${/^data:image\//.test(brand.logo) ? `<img src="${brand.logo}" alt="">` : '<i>🏫</i>'}<span><b>หัวกระดาษคำตอบ</b><small>${brand.school ? esc(brand.school) : 'ใส่ชื่อโรงเรียน + โลโก้'}</small></span><em>ตั้งค่า</em></button></div>
     <form class="pp-new" id="ppNew">
@@ -289,7 +291,10 @@ async function onClick(e) {
   }
   if (a === 'csv') return csv(p);
   if (a === 'book') return saveBook(pid, p);
-  if (a === 'del') { if (!confirm(`ลบชุด “${p.title}” (${p.className})?\nผลการสแกนในชุดนี้จะหายด้วย (คะแนนที่บันทึกลงสมุดคะแนนแล้วยังอยู่)`)) return; await X.DB.remove(`quiz/banks/${X.me()}/papers/${pid}`); delete papers[pid]; draw(); toast('ลบแล้ว'); }
+  if (a === 'trash') return openTrash(X.DB, X.me(), ['papers'], async () => { papers = (await X.DB.get(`quiz/banks/${X.me()}/papers`)) || {}; draw(); });
+  if (a === 'del') { if (!confirm(`ลบชุด “${p.title}” (${p.className})?\nผลการสแกนในชุดนี้จะย้ายไปถังขยะด้วย กู้คืนได้ (คะแนนที่บันทึกลงสมุดคะแนนแล้วยังอยู่)`)) return;
+    try { await toTrash(X.DB, X.me(), 'papers', pid, `${p.title} · ${p.className || ''}`, (await X.DB.get(`quiz/banks/${X.me()}/papers/${pid}`)) || p); } catch (err) { console.error(err); return toast('ลบไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); }
+    delete papers[pid]; draw(); toast('ย้ายไปถังขยะแล้ว'); }
 }
 function drawQr(pid) { const el = document.getElementById('ppQr-' + pid); if (el && window.QRCode) { el.innerHTML = ''; new window.QRCode(el, { text: scanUrl(pid, pageOf(papers[pid])), width: 132, height: 132, colorDark: '#2B2350', colorLight: '#ffffff' }); } }
 

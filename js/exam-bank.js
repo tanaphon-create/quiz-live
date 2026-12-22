@@ -72,7 +72,7 @@ export function renderBank(box, sets, h) {
     return items.length ? `<section class="bk-subj"><h3><span>📘 ${esc(g)}</span><small>${items.length} ชุด</small></h3><ul class="bk-list">${items.map(row).join('')}</ul></section>` : '';
   }).join('');
   box.innerHTML = `<div class="bk-head"><div><h2>📚 คลังข้อสอบ</h2><p class="muted">แยกเป็นชุดตามรายวิชา · กด “🏷 วิชา” เพื่อย้ายชุดไปวิชาอื่น · แก้ที่นี่ไม่กระทบเกม</p></div>
-    <div class="row"><label class="btn light">⤒ นำเข้าไฟล์ (.xlsx / .json)<input type="file" id="bkImport" accept=".json,.xlsx,.xls,application/json" hidden multiple></label>
+    <div class="row"><button type="button" class="btn light" data-trash>🗑 ถังขยะ</button><label class="btn light">⤒ นำเข้าไฟล์ (.xlsx / .json)<input type="file" id="bkImport" accept=".json,.xlsx,.xls,application/json" hidden multiple></label>
     <button type="button" class="btn gold" id="bkNew">＋ สร้างชุดข้อสอบ</button></div></div>
     ${subjects.length > 1 ? `<div class="seg-chips bk-chips" role="group" aria-label="กรองตามวิชา"><button type="button" data-bsubj="all" class="${bankSubj === 'all' ? 'on' : ''}">ทุกวิชา (${all.length})</button>${subjects.map((g) => `<button type="button" data-bsubj="${esc(g)}" class="${bankSubj === g ? 'on' : ''}">${esc(g)} (${all.filter((s) => subjOfSet(s) === g).length})</button>`).join('')}</div>` : ''}
     ${all.length ? grouped
@@ -94,8 +94,9 @@ export function renderBank(box, sets, h) {
       if (v != null) h.save(normSet({ ...s, subject: v }));
       return;
     }
+    if (e.target.closest('[data-trash]')) return h.trash();
     if (id('edit')) h.edit(structuredClone(sets[id('edit')]), false);
-    if (id('del')) { const s = sets[id('del')]; if (confirm(`ลบชุดข้อสอบ “${s.title}”? (ห้องสอบที่เคยเปิดไปแล้วยังดูผลได้ตามเดิม)`)) h.remove(s.id); }
+    if (id('del')) { const s = sets[id('del')]; if (confirm(`ลบชุดข้อสอบ “${s.title}”? \n(ย้ายไปถังขยะ กู้คืนได้ · ห้องสอบที่เคยเปิดไปแล้วยังดูผลได้ตามเดิม)`)) h.remove(s.id); }
     if (id('dl')) { const s = sets[id('dl')]; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ title: s.title, questions: s.questions }, null, 1)], { type: 'application/json' })); a.download = s.title + '.json'; a.click(); }
   };
 }

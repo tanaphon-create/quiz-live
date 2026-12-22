@@ -1,12 +1,13 @@
 // สอบนอกตาราง — จอครู: เลือกชุดข้อสอบ เปิดห้อง คุมสอบแบบเรียลไทม์ ตรวจคะแนน เฉลย สอบแก้ตัว บันทึกลงสมุดคะแนน
 // เฉลยเก็บที่ quiz/banks/{uid}/exams/{pin} (อ่านได้เฉพาะครู) — ห้องสอบ quiz/exams/{pin} มีแต่โจทย์
 // คำตอบ/ผลของนักเรียนแต่ละคน อ่านได้เฉพาะเจ้าของและครู (กฎฐานข้อมูล)
+import { toTrash, openTrash } from './trash.js';
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
-import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261204d';
-import { initPaper, renderPaper } from './paper-exam.js?v=20261222a';
+import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261222r';
+import { initPaper, renderPaper } from './paper-exam.js?v=20261222r';
 import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204d';
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
@@ -138,7 +139,8 @@ function drawBank() {
   renderBank($('#bank'), sets, {
     edit: (s, isNew) => { show('editor'); openEditor(s, { onSave: async (x) => { await saveSet(x); s.id = x.id; }, onClose: async () => { await loadSetup(); show('setup'); } }); if (isNew) $('#edTitle').select(); },
     save: async (s) => { await saveSet(s); await loadSetup(); },
-    remove: async (id) => { await DB.remove(`quiz/banks/${me}/examSets/${id}`); delete sets[id]; await loadSetup(); toast('ลบชุดข้อสอบแล้ว'); },
+    remove: async (id) => { try { await toTrash(DB, me, 'examSets', id, sets[id].title, sets[id]); } catch (e) { console.error(e); return toast('ลบไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); } delete sets[id]; await loadSetup(); toast('ย้ายไปถังขยะแล้ว'); },
+    trash: () => openTrash(DB, me, ['examSets'], () => loadSetup()),
   });
 }
 async function saveSet(s) { await DB.set(`quiz/banks/${me}/examSets/${s.id}`, JSON.parse(JSON.stringify(s))); sets[s.id] = s; }

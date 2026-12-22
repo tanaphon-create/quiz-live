@@ -8,6 +8,7 @@ import { SAMPLE } from './sample.js';
 import { SCOREBOOK_API } from './config.js';
 import { applyTheme, savedTheme, openThemePicker } from './themes.js';
 import { openMusicPicker } from './music-picker.js';
+import { toTrash, openTrash } from './trash.js';
 import { startLand, LAND_TIMES, LAND_SIZES, boardDims } from './land-host.js?v=20261205p';
 applyTheme(savedTheme());
 // เพลงตามธีม: ใช้ธีมเกมที่ครูเลือก · ถ้ายังเป็นค่าเริ่มต้น 👻 ใช้ธีมทั้งเว็บ (ลอยกระทง ฤดูร้อน กลางคืน ฝน สงคราม) แทน
@@ -103,9 +104,16 @@ $('#quizGrid').addEventListener('click', (e) => {
       a.href = URL.createObjectURL(new Blob([JSON.stringify(q, null, 2)], { type: 'application/json' }));
       a.download = (q.title || 'quiz') + '.json'; a.click(); break;
     }
-    case 'del': if (confirm(`ลบ “${q.title}” ?`)) { quizzes = quizzes.filter((x) => x !== q); save(); renderHome(); } break;
+    case 'del': if (confirm(`ลบ “${q.title}” ?\n(ย้ายไปถังขยะ กู้คืนได้)`)) trashQuiz(q); break;
   }
 });
+async function trashQuiz(q) {
+  try { await toTrash(DB, DB.uid, 'quizzes', q.id, q.title, { ...q, order: quizzes.indexOf(q) }); }
+  catch (e) { console.error(e); return toast('ลบไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); }
+  quizzes = quizzes.filter((x) => x.id !== q.id); delete synced[q.id];
+  save(); renderHome(); toast('ย้ายไปถังขยะแล้ว');
+}
+$('#trashBtn').onclick = async () => { if (await dbReady) openTrash(DB, DB.uid, ['quizzes'], async (t) => { const q = normQuiz(JSON.parse(t.data)); quizzes.unshift(q); save(); renderHome(); }); };
 $('#newQuiz').onclick = () => {
   const q = { id: uid8(), title: 'ชุดคำถามใหม่', questions: [blankQ()] };
   quizzes.unshift(q); save(); openEditor(q.id);

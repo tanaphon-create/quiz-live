@@ -14,7 +14,7 @@ let avatar = saved.avatar || randomAvatar();
 let DB, pin = '', R = '', meta = null, cur = null, me = null, joined = false, sid = saved.sid || '', presenceOn = false;
 let allPlayers = {}, tallyAns = null;
 let resUnsub = null, timerH = null, answeredQ = -1, lastState = '', prevScore = 0, plUnsub = null;
-const remember = () => localStorage.setItem(ME_KEY, JSON.stringify({ pin, sid, name: me?.name || saved.name || '', avatar }));
+const remember = () => keep(ME_KEY, JSON.stringify({ pin, sid, name: me?.name || saved.name || '', avatar }));
 
 const qs = new URLSearchParams(location.search);
 $('#pinIn').value = qs.get('pin') || '';
@@ -176,7 +176,7 @@ function enterRoom() {
 
 function kicked() {
   joined = false;
-  localStorage.setItem(ME_KEY, JSON.stringify({ avatar, name: me?.name }));
+  keep(ME_KEY, JSON.stringify({ avatar, name: me?.name }));
   document.body.innerHTML = `<div class="center-box" style="min-height:100dvh"><div class="big-ico">👋</div><h2>คุณถูกนำออกจากห้อง</h2><a class="btn" href="play.html">กลับหน้าเข้าร่วม</a></div>`;
 }
 
@@ -248,7 +248,7 @@ $('#randBtn').onclick = () => { avatar = randomAvatar(); sfx.whoosh(); renderClo
 $('#leaveBtn').onclick = async () => {
   if (!confirm('ออกจากห้องนี้?')) return;
   joined = false; await DB.remove(`${R}/players/${DB.uid}`);
-  localStorage.setItem(ME_KEY, JSON.stringify({ avatar, sid, name: me?.name })); location.href = 'play.html';
+  keep(ME_KEY, JSON.stringify({ avatar, sid, name: me?.name })); location.href = 'play.html';
 };
 function bounce() { const a = $('#lkAv'); a.classList.remove('jump'); void a.offsetWidth; a.classList.add('jump'); }
 let pushH;
@@ -349,7 +349,7 @@ async function route() {
       ${myAw.length ? `<div class="my-awards"><small>🏅 รางวัลพิเศษของคุณ</small>${myAw.map((a) => `<span>${a.e} ${a.t}</span>`).join('')}</div>` : ''}
       ${p.st && meta.mode !== 'land' ? `<div class="my-stats"><span><b>${Math.round(((p.st.ok || 0) / Math.max(1, meta.played || meta.total)) * 100)}%</b><small>ตอบถูก</small></span><span><b>${((p.st.avg || 0) / 1000).toFixed(1)}</b><small>วินาที/ข้อ</small></span><span><b>${p.st.best || 0}</b><small>ถูกติดกันสูงสุด</small></span></div>` : ''}
       <a class="btn light" href="play.html">เล่นเกมใหม่</a></div>`;
-    localStorage.setItem(ME_KEY, JSON.stringify({ avatar, sid, name: p.name }));
+    keep(ME_KEY, JSON.stringify({ avatar, sid, name: p.name }));
     const myT = meta.mode === 'vote' ? p.vteam : p.team;
     const teamWin = (meta.mode === 'team' || meta.mode === 'vote' || meta.mode === 'land') && meta.finalTeams && Object.values(meta.finalTeams).find((t) => t.k === myT)?.rank === 1;
     if ((i >= 0 && i < 3) || teamWin) { confetti(); sfx.fanfare(); } else sfx.correct();
@@ -560,3 +560,5 @@ function resultScreen(r) {
   </div>`;
   if (ok) { sfx.correct(); countUp($('#plusN'), 0, pts, 900); } else sfx.wrong();
 }
+// จำค่าลงเครื่อง (โหมดส่วนตัว/พื้นที่เต็ม: ข้ามไป ไม่ทำให้หน้าค้าง)
+function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { console.warn('storage', e); } }
