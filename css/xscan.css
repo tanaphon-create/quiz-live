@@ -111,3 +111,19 @@
 /* กล่องยืนยัน */
 .xs-ask { max-width: 420px; } .xs-ask-t { font-size: 1.1rem; } .xs-ask-m { line-height: 1.7; } .xs-ask-m small { color: #6B6291; }
 .xs-ask-b { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* กล้องสดแบบทีละคน: เลือกเลขที่ → เริ่มสแกน → ดูผล → บันทึก */
+.xs-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: stretch; margin-top: 12px; }
+.xs-stp { font-size: 1.7rem; line-height: 1; padding: 0; min-height: 60px; justify-content: center; }
+.xs-stp:disabled { opacity: .35; }
+.xs-stw { display: grid; align-content: center; text-align: center; padding: 6px 10px; border-radius: 16px; background: #F1EDFF; color: #2B2350; min-width: 0; }
+.xs-stw b { font-size: 1.35rem; line-height: 1.35; } .xs-stw span { font-size: .98rem; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .xs-stw small { font-size: .82rem; color: #B45309; }
+.xs-go { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
+.xs-go .btn { min-height: 58px; font-size: 1.12rem; justify-content: center; text-align: center; }
+.xs-go .btn.wide { grid-column: span 2; }
+.xs-livecam.scan { box-shadow: 0 0 0 4px #F59E0B; } .xs-livecam.review { box-shadow: 0 0 0 4px #16A34A; }
+.xs-livecam.review .xs-camwho, .xs-livecam.review .xs-focus, .xs-livecam:not(.scan) .xs-focus { display: none; }
+.xs-livecam { scroll-margin-top: 84px; max-height: 52vh; }
+.xs-livecam .sc-hint { z-index: 4; }
+.xs-livecam .xs-flash-res { padding-bottom: 62px; }
+.xs-livecam .sc-hint { color: #fff; } .xs-livecam.review .sc-hint { background: #B45309; font-weight: 700; } .xs-livecam.review .sc-hint.xs-hint-ok { background: #15803D; }

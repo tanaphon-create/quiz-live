@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/readable.css">
 <link rel="stylesheet" href="css/scan.css?v=20261221a">
-<link rel="stylesheet" href="css/xscan.css?v=20261221i">
+<link rel="stylesheet" href="css/xscan.css?v=20261222b">
 </head>
 <body class="scan-body">
 
@@ -95,8 +95,8 @@
       </div>
     </div>
     <div class="xs-seg xs-mode" role="group" aria-label="วิธีตรวจ" id="xsMode">
-      <button type="button" data-mode="live">📹 สแกนอัตโนมัติ<small>จับเอง · บันทึกทันที</small></button>
-      <button type="button" data-mode="photo">📸 ถ่ายทีละรูป<small>ตรวจก่อนบันทึก</small></button>
+      <button type="button" data-mode="live">📹 กล้องสด<small>ทีละคน · ดูผลก่อนบันทึก</small></button>
+      <button type="button" data-mode="photo">📸 ถ่ายรูป<small>ใช้กล้องของเครื่อง</small></button>
     </div>
 
     <div id="xsLive" hidden>
@@ -108,7 +108,13 @@
         <div class="xs-flash" id="xsFlash" hidden></div>
         <div class="sc-hint" id="xsHint">เลือกเลขที่ แล้วส่องกล้องให้เห็นตารางคำตอบครบ 4 แถว</div>
       </div>
-      <p class="xs-tip">ระบบจับตารางเอง อ่านตรงกัน 2 ครั้งแล้ว<b>บันทึกทันที</b> แล้วเลื่อนไปเลขที่ถัดไป — เปลี่ยนแผ่นได้เลย</p>
+      <div class="xs-step" id="xsStep">
+        <button class="btn light xs-stp" type="button" id="xsPrev" aria-label="เลขที่ก่อนหน้า">‹</button>
+        <div class="xs-stw" id="xsStepWho" aria-live="polite"></div>
+        <button class="btn light xs-stp" type="button" id="xsNext" aria-label="เลขที่ถัดไป">›</button>
+      </div>
+      <div class="xs-go" id="xsGo"></div>
+      <p class="xs-tip">1) เลือกเลขที่ให้ตรงกับกระดาษ → 2) กด <b>เริ่มสแกน</b> → 3) ดูผลแล้วกด <b>บันทึก</b> — ระบบจะไม่สแกนหรือเปลี่ยนคนเอง</p>
       <div class="xs-last" id="xsLast" hidden></div>
     </div>
 
@@ -141,6 +147,6 @@
   </form>
 </dialog>
 
-<script type="module" src="js/xscan.js?v=20261221i"></script>
+<script type="module" src="js/xscan.js?v=20261222b"></script>
 </body>
 </html>

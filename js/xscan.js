@@ -4,7 +4,7 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261221h';
+import { readXSheet, combineReads, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261222b';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -203,7 +203,7 @@ function buildGroups() {
   if (!groups.some((g) => g.id === cls)) cls = groups[0]?.id || '';
   $('#xsCls').innerHTML = groups.map((g) => `<option value="${esc(g.id)}">${esc(g.name)} (${g.list.filter((s) => !s.gone).length} คน)</option>`).join('');
   $('#xsCls').value = cls;
-  $('#xsCls').onchange = (e) => { if (!leaveCur()) { e.target.value = cls; return; } cls = e.target.value; sel = ''; autoSel(); drawPick(); };
+  $('#xsCls').onchange = (e) => { if (!leaveCur()) { e.target.value = cls; return; } cls = e.target.value; sel = ''; cur = null; $('#xsRes').hidden = true; setPhase('ready'); autoSel(); drawPick(); };
 }
 const leaveCur = () => { if (cur && !cur.saved && !confirm('ผลตรวจที่ค้างอยู่ยังไม่ได้บันทึก — ทิ้งไปเลยไหม?')) return false; if (cur && !cur.saved) { cur = null; $('#xsRes').hidden = true; } return true; };
 
@@ -220,14 +220,15 @@ function drawPick() {
   const dn = g.list.filter((x) => results[x.sid]).length;
   $('#xsRosterN').textContent = `· ${g.name} ตรวจแล้ว ${dn}/${g.list.filter((x) => !x.gone).length}`;
   $('#xsRoster').innerHTML = g.list.map((x) => { const rr = results[x.sid]; return `<div class="xs-r${sel === x.sid ? ' on' : ''}${x.gone ? ' gone' : ''}" data-rsid="${esc(x.sid)}"><b>${esc(x.no)}</b><span>${esc(x.name)}<small>${esc(x.sid)}</small></span>${rr ? `<em class="${(+rr.score || 0) >= PASS_AT ? 'pass' : 'fail'}">${fmtS(+rr.score || 0)}${rr.pending ? ' ⏳' : ''}</em><button type="button" class="xs-rdel" data-del="${esc(x.sid)}" title="ลบคะแนนของคนนี้" aria-label="ลบคะแนน ${esc(x.name)}">🗑</button>` : '<i>ยังไม่ตรวจ</i>'}</div>`; }).join('');
+  drawStep();
   const cw = $('#xsCamWho');
-  if (cw) { cw.hidden = !s; if (s) cw.innerHTML = `<small>กำลังตรวจ</small><b>เลขที่ ${esc(s.no)} · ${esc(s.name)}</b>${r ? `<em>⚠ มีคะแนนแล้ว ${fmtS(+r.score || 0)} — ถ้าสแกนจะถามก่อนบันทึกทับ</em>` : ''}`; }
+  if (cw) { cw.hidden = !s; if (s) cw.innerHTML = `<small>กำลังตรวจ</small><b>เลขที่ ${esc(s.no)} · ${esc(s.name)}</b>${r ? `<em>⚠ มีคะแนนแล้ว ${fmtS(+r.score || 0)} — จะถามก่อนบันทึกทับ</em>` : ''}`; }
 }
 $('#xsRoster').onclick = async (e) => {
   const d = e.target.closest('[data-del]');
   if (d) { e.stopPropagation(); return delResult(d.dataset.del); }
   const row = e.target.closest('[data-rsid]'); if (!row || row.dataset.rsid === sel) return;
-  if (!leaveCur()) return; sel = row.dataset.rsid; needClear = false; lastCancel = false; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick();
+  if (!leaveCur()) return; pick(row.dataset.rsid);
 };
 // กล่องยืนยัน (ไม่ปิดกล้อง) → true = ยืนยัน
 let asking = false;
@@ -245,8 +246,7 @@ async function delResult(sid) {
   const ok = await safeWrite(`quiz/banks/${me}/papers/${PID}/results/${sid}`, null);
   delete results[sid]; liveLog = liveLog.filter((x) => x.sid !== sid); drawLog();
   if (cur?.sid === sid) { cur = null; $('#xsRes').hidden = true; }
-  if (lastAns && needClear) needClear = false;
-  sel = sid; drawPick();
+  sel = sid; setPhase('ready'); drawPick();
   toast(ok ? `🗑 ลบคะแนนเลขที่ ${s?.no ?? ''} แล้ว — สแกนใหม่ได้เลย` : '📴 ลบในเครื่องแล้ว — จะส่งให้เองเมื่อมีเน็ต', 2500);
 }
 // ก่อนบันทึก: คนนี้มีคะแนนแล้ว หรือ คำตอบเหมือนแผ่นของคนอื่น (อาจสแกนแผ่นเดิมซ้ำ) → ถามยืนยัน
@@ -261,7 +261,9 @@ async function dupOk(sid, ans) {
   if (!msgs.length) return true;
   return ask('⚠ ซ้ำ — บันทึกไหม?', `${msgs.join('<br>')}<br><br>คะแนนใหม่: <b>${fmtS(grade(ans))}</b> · กด <b>ยืนยัน</b> เพื่อบันทึกให้เลขที่ ${esc(s?.no ?? '')} หรือ <b>ยกเลิก</b>`, 'ยืนยัน บันทึก');
 }
-$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b || b.dataset.sid === sel) return; if (!leaveCur()) return; sel = b.dataset.sid; needClear = false; lastCancel = false; if (cur && cur.sid !== sel) { cur = null; $('#xsRes').hidden = true; } drawPick(); };
+$('#xsNums').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (!b || b.dataset.sid === sel) return; if (!leaveCur()) return; pick(b.dataset.sid); };
+// เปลี่ยนคนที่กำลังตรวจ (ครูเป็นคนเลือกเท่านั้น) → หยุดสแกนที่ค้างอยู่ รอกดเริ่มใหม่
+function pick(sid) { sel = sid; cur = null; $('#xsRes').hidden = true; setPhase('ready'); drawPick(); }
 
 /* ───── อ่านรูป (ในเธรดแยก ถ้าเครื่องไม่รองรับก็อ่านในหน้า) ───── */
 let W = null;
@@ -269,7 +271,7 @@ function readAsync(img, n, manual = null, extra = {}) {
   return new Promise((res) => {
     const opt = { type: TYPE, rot: lastRot, ...extra };
     const local = () => { try { const v = readXSheet(img, n, manual, opt); if (v?.ok) lastRot = v.rot || 0; res(v); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261221h', import.meta.url), { type: 'module' }); } catch { W = null; }
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261222b', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
     W.onmessage = (e) => { clearTimeout(t); if (e.data?.ok) lastRot = e.data.rot || 0; res(e.data); };
@@ -362,7 +364,7 @@ for (const id of ['#xsFile', '#xsFile2']) $(id).onchange = onPhoto;
 
 function drawRes() {
   const c = cur; if (!c) return;
-  c.score = grade(c.ans);
+  c.score = grade(c.ans); if (c.live) drawFreeze();
   const ok = c.score >= PASS_AT, nUns = c.unsure.filter((u, i) => u && !c.fixed?.[i]).length, dup = c.ans.map((a, i) => (a === -2 ? i + 1 : 0)).filter(Boolean);
   const prev = results[c.sid], key = paper.key || [];
   $('#xsRes').innerHTML = `
@@ -438,15 +440,16 @@ async function writeResult(c) {
 async function save() {
   const c = cur; if (!c || c.saving) return;
   if (!c.fromLog && !(await dupOk(c.sid, c.ans))) return;
-  c.saving = true; const b = $('#xsSave'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
+  c.saving = true; for (const b of document.querySelectorAll('#xsSave, #xsSave2')) { b.disabled = true; b.textContent = 'กำลังบันทึก…'; }
   const ok = await writeResult(c);
   c.saved = true;
   toast(ok ? `💾 บันทึกแล้ว · เลขที่ ${c.no ?? ''} ได้ ${fmtS(c.score)} คะแนน` : `📴 เก็บไว้ในเครื่องแล้ว (เลขที่ ${c.no ?? ''}) — จะส่งให้เองเมื่อมีเน็ต`, 3000);
   const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((s) => s.sid === c.sid) : -1;
   const next = g?.list.slice(idx + 1).find((s) => !results[s.sid] && !s.gone);
   sel = next?.sid || ''; cur = null; $('#xsRes').hidden = true; autoSel(); drawPick();
-  const li = liveLog.find((x) => x.sid === c.sid); if (li) { Object.assign(li, { ans: c.ans.slice(), score: c.score, nUns: 0, ok }); drawLog(); }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  liveLog = [{ ...c, ans: c.ans.slice(), nUns: c.edited ? 0 : c.unsure.filter(Boolean).length, ok }, ...liveLog.filter((x) => x.sid !== c.sid)].slice(0, 6); drawLog();
+  if (MODE === 'live') { setPhase('ready'); if (!sel) hint('🎉 ตรวจครบทุกคนในห้องนี้แล้ว', true); $('#xsCam').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 /* ───── แก้เฉลย (คิดคะแนนคนที่ตรวจแล้วใหม่) ───── */
@@ -470,12 +473,12 @@ $('#keyForm').onsubmit = async (e) => {
 let TYPE = localStorage.getItem('xscan.type') || 'brown', MODE = localStorage.getItem('xscan.mode') || 'live';
 const segOn = (box, attr, v) => box.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === v));
 segOn($('#xsType'), 'type', TYPE);
-$('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; localStorage.setItem('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); agree = null; };
+$('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; localStorage.setItem('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); reads = []; track = null; miss = 0; };
 $('#xsMode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
 function setMode(m) {
   MODE = m === 'photo' ? 'photo' : 'live'; localStorage.setItem('xscan.mode', MODE); segOn($('#xsMode'), 'mode', MODE);
   $('#xsLive').hidden = MODE !== 'live'; $('#xsPhoto').hidden = MODE !== 'photo';
-  if (MODE !== 'live') stopCam(); else { autoSel(); drawPick(); }
+  if (MODE !== 'live') stopCam(); else { setPhase(cur?.live ? 'review' : 'ready'); autoSel(); drawPick(); }
 }
 // โหมดอัตโนมัติ: เลือกเลขที่แรกที่ยังไม่ได้ตรวจให้เอง
 function autoSel() {
@@ -483,8 +486,12 @@ function autoSel() {
   const g = groups.find((x) => x.id === cls); const s = g?.list.find((x) => !results[x.sid] && !x.gone); if (s) sel = s.sid;
 }
 
-/* ───── สแกนอัตโนมัติ: เปิดกล้อง → จับตาราง → อ่านตรงกัน 2 ครั้ง → บันทึกทันที → เลขที่ถัดไป ───── */
-let lastCancel = false, seenAt = 0, flashT = 0, cam = null, liveOn = false, liveBusy = false, agree = null, lastAns = null, needClear = false, liveLog = [], miss = 0;
+/* ───── กล้องสดแบบทีละคน ─────
+   ready  = รอครูเลือกเลขที่แล้วกด "เริ่มสแกน" (กล้องเปิดอยู่ แต่ไม่อ่าน ไม่เปลี่ยนคน)
+   scan   = อ่านหลายเฟรมของแผ่นเดียว แล้วเฉลี่ย
+   review = ภาพหยุดนิ่ง แสดงผลตรวจ รอครูกดบันทึก/สแกนใหม่ */
+const NEED = 4;   // จำนวนเฟรมที่ต้องอ่านได้ตรงกัน
+let phase = 'ready', reads = [], track = null, bentN = 0, blurAt = 0, cam = null, liveOn = false, liveBusy = false, liveLog = [], miss = 0;
 const video = $('#xsVideo'), fcv = document.createElement('canvas');
 const hint = (t, ok) => { const h = $('#xsHint'); h.textContent = t; h.classList.toggle('xs-hint-ok', !!ok); };
 $('#xsCamOn').onclick = startCam;
@@ -494,7 +501,8 @@ async function startCam() {
     cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = cam; await video.play();
     focusMode('continuous'); sharpMax = 0;
-    $('#xsCamOff').hidden = true; liveOn = true; agree = null; needClear = false; tick();
+    $('#xsCamOff').hidden = true; liveOn = true; setPhase(cur?.live ? 'review' : 'ready'); tick();
+    $('#xsRosterBox').open = false; $('#xsCam').scrollIntoView({ behavior: 'smooth', block: 'start' });   // พับรายชื่อ ให้กล้อง+ปุ่มอยู่ในจอเดียว (ชื่อคนที่ตรวจอยู่ใต้กล้อง)
   } catch (e) {
     console.warn('camera', e);
     $('#xsCamErr').textContent = e?.name === 'NotAllowedError' ? 'ไม่ได้รับอนุญาตให้ใช้กล้อง — กดอนุญาตในเบราว์เซอร์ หรือใช้ "ถ่ายทีละรูป"' : 'เปิดกล้องไม่ได้ — ลองรีเฟรช หรือใช้ "ถ่ายทีละรูป"';
@@ -518,73 +526,83 @@ function sharpness(g, w, h) {
   return n ? sum / n : 0;
 }
 function focusUi(ok) { const f = $('#xsFocus'); if (!f) return; f.hidden = false; f.className = 'xs-focus ' + (ok ? 'ok' : 'wait'); f.textContent = ok ? '● โฟกัสแล้ว' : '◌ กำลังโฟกัส'; }
-function stopCam() { liveOn = false; cam?.getTracks().forEach((t) => t.stop()); cam = null; if (video) video.srcObject = null; const o = $('#xsCamOff'); if (o) o.hidden = false; }
+function stopCam() { liveOn = false; cam?.getTracks().forEach((t) => t.stop()); cam = null; if (video) video.srcObject = null; const o = $('#xsCamOff'); if (o) o.hidden = false; const f = $('#xsFocus'); if (f) f.hidden = true; if (phase === 'scan') setPhase('ready'); else drawStep(); }
 addEventListener('pagehide', stopCam);
+const listNow = () => (groups.find((x) => x.id === cls)?.list || []).filter((x) => !x.gone);
+function setPhase(p) {
+  phase = p; reads = []; track = null; bentN = 0; miss = 0; blurAt = 0;
+  $('#xsCam').classList.toggle('scan', p === 'scan'); $('#xsCam').classList.toggle('review', p === 'review');
+  if (p !== 'review') $('#xsFlash').hidden = true;
+  if (p === 'ready') hint(sel ? 'วางกระดาษให้เห็นตารางครบ แล้วกด "เริ่มสแกน"' : 'เลือกเลขที่ก่อน');
+  if (p === 'scan') hint('ส่องให้เห็นตารางคำตอบครบ 4 แถว');
+  drawStep();
+}
+function drawStep() {
+  const who = $('#xsStepWho'), go = $('#xsGo'); if (!who || !go) return;
+  const L = listNow(), i = L.findIndex((x) => x.sid === sel), s = L[i], r = s && results[sel];
+  who.innerHTML = s ? `<b>เลขที่ ${esc(s.no)}</b><span>${esc(s.name)}</span>${r ? `<small>ตรวจแล้ว ${fmtS(+r.score || 0)} คะแนน</small>` : ''}` : '<b>เลือกเลขที่</b><span>กด › หรือเลือกจากรายการด้านบน</span>';
+  $('#xsPrev').disabled = i <= 0; $('#xsNext').disabled = !L.length || i === L.length - 1;
+  go.innerHTML = !liveOn ? '' : phase === 'review' ? '<button class="btn light" type="button" id="xsAgain">🔄 สแกนใหม่</button><button class="btn green" type="button" id="xsSave2">💾 บันทึก</button>'
+    : phase === 'scan' ? '<button class="btn light" type="button" id="xsStop">✋ หยุด</button>'
+      : `<button class="btn green" type="button" id="xsStart"${s ? '' : ' disabled'}>▶ เริ่มสแกน${s ? `เลขที่ ${esc(s.no)}` : ''}</button>`;
+}
+const stepTo = (d) => { const L = listNow(), i = L.findIndex((x) => x.sid === sel), n = L[i < 0 ? 0 : i + d]; if (!n || !leaveCur()) return; pick(n.sid); };
+$('#xsPrev').onclick = () => stepTo(-1);
+$('#xsNext').onclick = () => stepTo(1);
+$('#xsGo').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'xsStart') { if (sel) { cur = null; $('#xsRes').hidden = true; setPhase('scan'); } }
+  else if (b.id === 'xsStop') setPhase('ready');
+  else if (b.id === 'xsAgain') { if (cur?.edited && !confirm('คำตอบที่แก้ไว้จะหาย — สแกนใหม่เลยไหม?')) return; cur = null; $('#xsRes').hidden = true; setPhase('scan'); }
+  else if (b.id === 'xsSave2') save();
+};
 async function tick() {
   if (!liveOn) return;
   const wait = (ms) => setTimeout(tick, ms);
-  if (!paper || document.hidden || asking || (cur && !cur.saved)) return wait(400);
-  if (!sel) { hint('เลือกเลขที่ด้านบนก่อน (หรือตรวจครบห้องแล้ว)'); return wait(500); }
-  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || liveBusy) return wait(300);
-  liveBusy = true;
+  if (phase !== 'scan' || !paper || document.hidden || asking || !sel) return wait(150);
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || liveBusy) return wait(200);
   const k = Math.min(1, 1280 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
   fcv.width = w; fcv.height = h; const g = fcv.getContext('2d', { willReadFrequently: true }); g.drawImage(video, 0, 0, w, h);
-  // โฟกัสก่อน: ภาพต้องคมพอ (เทียบกับความคมสูงสุดช่วงที่ผ่านมา) ถึงจะอ่าน
-  const sh = sharpness(g, w, h); sharpMax = Math.max(sh, sharpMax * 0.985);
-  const focused = sh >= sharpMax * 0.62 && sh > 2.2;
-  focusUi(focused);
-  if (!focused) {
-    liveBusy = false; agree = null;
-    const away = performance.now() - seenAt; if (away > 700) needClear = false;
-    hint(away < 1500 ? '📷 กำลังโฟกัส… ถือนิ่ง ๆ' : '📷 ส่องให้เห็นตารางคำตอบครบ 4 แถว — รอให้ภาพคมก่อน (แตะภาพเพื่อโฟกัส)');
-    return wait(90);
-  }
-  const sid = sel; let r;
-  try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ(), null, miss % 4 === 3 ? {} : { rots: [lastRot] }); } catch { r = null; }
+  // โฟกัสก่อน: ภาพต้องคมพอเทียบกับช่วงที่ผ่านมา · ถ้ารอเกิน 1.5 วิ ให้ลองอ่านเลย (ตัวอ่านปฏิเสธภาพที่ใช้ไม่ได้เอง) จะได้ไม่ค้าง
+  const sh = sharpness(g, w, h), now = performance.now(); sharpMax = Math.max(sh, sharpMax * 0.97);
+  const focused = sh >= sharpMax * 0.62 && sh > 1.5; focusUi(focused);
+  if (!focused) { blurAt ||= now; if (now - blurAt < 1500) { hint('📷 กำลังโฟกัส… ถือนิ่ง ๆ'); return wait(80); } } else blurAt = 0;
+  liveBusy = true; const sid = sel; let r;
+  try { r = await readAsync({ data: g.getImageData(0, 0, w, h).data, w, h }, NQ(), null, miss % 4 === 3 ? {} : { rots: [lastRot], track }); } catch { r = null; }
   liveBusy = false;
   if (!liveOn) return;
-  if (sid !== sel) { agree = null; return wait(100); }
+  if (sid !== sel || phase !== 'scan') return wait(100);
   if (!r?.ok) {
-    agree = null; miss++;
-    if (performance.now() - seenAt > 700) needClear = false;   // ต้องหายไปต่อเนื่อง ~1 วิ ถึงนับว่าเอาแผ่นออกแล้ว (กันภาพเบลอเฟรมเดียวทำให้บันทึกซ้ำให้คนถัดไป)
+    miss++; track = null; if (miss > 3) reads = [];
     const f = r?.found || 0;
-    hint(f ? `เห็นแถบเลขข้อ ${f}/4 แถว — ถอยกล้องออกให้เห็นครบทั้ง 4 แถว` : miss > 12 ? `ยังหาตารางไม่เจอ — ลองเปลี่ยนชนิดกระดาษ (ตอนนี้: ${TYPE === 'brown' ? 'แถบน้ำตาล' : TYPE === 'gray' ? 'ขาวดำ' : 'ไม่แน่ใจ'}) หรือเพิ่มแสง` : 'ส่องให้เห็นตารางคำตอบครบ 4 แถว (แถบเลขข้อ 1–60)');
-    return wait(needClear ? 60 : 120);
+    hint(f ? `เห็นตารางไม่ครบ (แถบเลขข้อ ${f}/4) — ถอยกล้องให้เห็นหัวตารางถึงข้อสุดท้าย` : miss > 12 ? `ยังหาตารางไม่เจอ — ลองเปลี่ยนชนิดกระดาษ (ตอนนี้: ${TYPE === 'brown' ? 'แถบน้ำตาล' : TYPE === 'gray' ? 'ขาวดำ' : 'ไม่แน่ใจ'}) หรือเพิ่มแสง` : 'ส่องให้เห็นตารางคำตอบครบ 4 แถว');
+    return wait(80);
   }
-  miss = 0; seenAt = performance.now();
-  const diff = (a, b) => a.reduce((t, v, i) => t + (v !== b[i] ? 1 : 0), 0);
-  // แผ่นเดิมยังอยู่ (คำตอบต่างจากแผ่นที่เพิ่งบันทึกไม่มาก) → ไม่บันทึกซ้ำให้คนถัดไป · แผ่นใหม่ของคนอื่นคำตอบจะต่างกันมาก
-  if (needClear && lastAns && diff(r.ans, lastAns) <= Math.max(6, Math.round(NQ() * 0.25))) { hint(lastCancel ? '✋ ยกเลิกแล้ว — ไม่ได้บันทึก · เอาแผ่นออกแล้ววางใหม่ หรือเลือกเลขที่อื่น' : '✅ บันทึกแล้ว — วางแผ่นถัดไปได้เลย', !lastCancel); return wait(150); }
-  needClear = false;
-  // อ่าน 2 ครั้งต่างกันไม่เกิน 2 ข้อ → บันทึก (ข้อที่อ่านไม่ตรงกันติดป้าย "ไม่แน่ใจ" ให้ครูดู)
-  if (!agree || diff(r.ans, agree.ans) > 2) { agree = { ans: r.ans }; hint('🔍 เจอตารางแล้ว — ถือนิ่ง ๆ'); return wait(0); }
-  r.unsure = r.ans.map((v, i) => !!(r.unsure?.[i] || v !== agree.ans[i]));
-  agree = null; lastAns = r.ans.slice(); needClear = true;
-  const snap0 = document.createElement('canvas'); snap0.width = w; snap0.height = h; snap0.getContext('2d').drawImage(fcv, 0, 0);
-  await liveSave(r, sid, rotC(snap0, r.rot));
+  miss = 0; track = r.track;
+  // กระดาษม้วน/ยับ: รอให้กดเรียบก่อน (รอไม่เกิน 6 เฟรม แล้วอ่านให้ โดยติดป้ายไม่แน่ใจ)
+  if (r.bent && bentN++ < 6) { hint('📄 กระดาษม้วนหรือยับ — กดให้เรียบอีกนิด'); return wait(60); }
+  // เฟรมนี้ต่างจากที่เก็บไว้มาก = ขยับ/เปลี่ยนแผ่น → เริ่มนับใหม่
+  if (reads.length && r.ans.reduce((t, v, i) => t + (v !== reads[0].ans[i] ? 1 : 0), 0) > 3) reads = [];
+  reads.push(r); hint(`🔍 กำลังอ่าน ${reads.length}/${NEED} — ถือนิ่ง ๆ`);
+  if (reads.length < NEED) return wait(30);
+  const m = combineReads(reads, NQ()), snap = document.createElement('canvas'); snap.width = w; snap.height = h; snap.getContext('2d').drawImage(fcv, 0, 0);
+  const s = stu(sid);
+  cur = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans: m.ans, unsure: m.unsure, scores: m.scores, on: m.on, blocks: m.blocks, cv: rotC(snap, r.rot), edited: false, saved: false, live: true };
+  setPhase('review'); navigator.vibrate?.(60);
+  $('#xsRes').hidden = false; drawRes();
   wait(150);
 }
-async function liveSave(r, sid, snap) {
-  if (!(await dupOk(sid, r.ans.slice(0, NQ())))) { lastCancel = true; hint('ยกเลิกแล้ว — ไม่ได้บันทึก (เปลี่ยนเลขที่ หรือวางแผ่นใหม่)'); return; }
-  lastCancel = false;
-  if (sel !== sid) return;
-  const s = stu(sid), ans = r.ans.slice(0, NQ()), score = grade(ans), nUns = (r.unsure || []).slice(0, NQ()).filter(Boolean).length;
-  const c = { sid, cls: s?.cls, name: s?.name || paper.roster?.[sid] || '', no: s?.no, ans, unsure: (r.unsure || []).slice(0, NQ()), scores: r.scores, on: r.on, blocks: r.blocks, cv: snap, edited: false, saved: true, score };
-  const ok = await writeResult(c);
-  navigator.vibrate?.(ok ? 60 : [60, 60, 60]);
-  const f = $('#xsFlash'); f.hidden = false; f.className = 'xs-flash xs-flash-res';
-  f.innerHTML = `<canvas class="xs-flash-cv"></canvas><div class="xs-flash-bar ${score >= PASS_AT ? 'pass' : 'fail'}">✅ เลขที่ ${esc(c.no ?? '')} · ${fmtS(score)}/${fmtS(total())}<small>${esc(c.name)}${ok ? '' : ' · เก็บในเครื่อง รอส่ง'}${nUns ? ` · ⚠ ไม่แน่ใจ ${nUns} ข้อ` : ''}</small></div>`;
-  paintTo(f.querySelector('canvas'), c, false, 900);
-  clearTimeout(flashT); flashT = setTimeout(() => { f.hidden = true; }, 1800);
-  liveLog.unshift({ ...c, nUns, ok }); liveLog = liveLog.slice(0, 6); drawLog();
-  const g = groups.find((x) => x.id === cls), idx = g ? g.list.findIndex((x) => x.sid === sid) : -1;
-  sel = g?.list.slice(idx + 1).find((x) => !results[x.sid] && !x.gone)?.sid || g?.list.find((x) => !results[x.sid] && !x.gone)?.sid || '';
-  drawPick();
-  if (!sel) hint('🎉 ตรวจครบทุกคนในห้องนี้แล้ว', true);
+// ภาพหยุดนิ่งพร้อมผลตรวจบนกล้อง (แก้คำตอบด้านล่างแล้วอัปเดตตาม)
+function drawFreeze() {
+  const c = cur, f = $('#xsFlash'), n = c.unsure.filter((u, i) => u && !c.fixed?.[i]).length, bl = c.ans.filter((a) => a === -1).length;
+  f.hidden = false; f.className = 'xs-flash xs-flash-res';
+  f.innerHTML = `<canvas class="xs-flash-cv"></canvas><div class="xs-flash-bar ${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}<small>${esc(c.name)} · ยังไม่บันทึก</small></div>`;
+  paintTo(f.querySelector('canvas'), c, false, 1000);
+  hint(n || bl ? `⚠ ดูก่อนบันทึก:${n ? ` ไม่แน่ใจ ${n} ข้อ` : ''}${bl ? ` ไม่ได้กา ${bl} ข้อ` : ''} (แก้ได้ด้านล่าง)` : 'ตรวจดูแล้วกด "บันทึก"', !(n || bl));
 }
 function drawLog() {
   const box = $('#xsLast'); box.hidden = !liveLog.length;
   box.innerHTML = (liveLog[0] ? `<div class="xs-last-img"><div class="xs-last-cap">แผ่นล่าสุด · <span class="lg g">■ ถูก</span> <span class="lg r">■ ผิด</span> <span class="lg b">□ เฉลย</span> <span class="lg o">□ ไม่แน่ใจ</span> <span class="lg p">■ กาเกิน</span></div><canvas id="xsLastCv"></canvas></div>` : '') + liveLog.map((c, i) => `<div class="xs-last-row"><span><b class="${c.score >= PASS_AT ? 'pass' : 'fail'}">เลขที่ ${esc(c.no ?? '')} · ${fmtS(c.score)}/${fmtS(total())}</b><small>${esc(c.name)}${c.ok ? '' : ' · ⏳ รอส่ง'}</small>${c.nUns ? `<em class="warn">⚠ ไม่แน่ใจ ${c.nUns} ข้อ — ควรดู</em>` : ''}</span><button class="btn light sm" type="button" data-log="${i}">ดู/แก้</button></div>`).join('');
   if (liveLog[0]) paintTo($('#xsLastCv'), liveLog[0], false, 900);
-  box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; sel = c.sid; cur = { ...c, ans: c.ans.slice(), saved: false, edited: false, fixed: {}, fromLog: true }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  box.onclick = (e) => { const b = e.target.closest('[data-log]'); if (!b) return; const c = liveLog[+b.dataset.log]; if (cur?.sid !== c.sid && !leaveCur()) return; sel = c.sid; setPhase('ready'); cur = { ...c, ans: c.ans.slice(), saved: false, saving: false, edited: false, fixed: {}, fromLog: true, live: false }; drawPick(); drawRes(); $('#xsRes').hidden = false; $('#xsRes').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }

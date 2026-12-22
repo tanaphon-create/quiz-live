@@ -19,7 +19,36 @@ function shrink(img, maxW) {
     const n = k * k, j = y * sw + x; r /= n; g /= n; b /= n;
     warm[j] = r - b; lum[j] = 0.3 * r + 0.59 * g + 0.11 * b;
   }
-  return { warm, lum, w: sw, h: sh, k };
+  return { warm: blur3(blur3(warm, sw, sh), sw, sh), lum: blur3(lum, sw, sh), w: sw, h: sh, k };
+}
+
+/* ปรับแสงให้เรียบก่อนอ่าน: หาสี "กระดาษเปล่า" รายตำแหน่ง (แยก r,g,b) แล้วหารออก → เงา/แสงเหลือง/ห้องมืด หายไป กระดาษกลายเป็นสีเทาอ่อนเท่ากันทั้งแผ่น */
+const FLAT = 210, SMALL = 520, MINFIT = 0.78;
+function flatten(img) {
+  const { data, w, h } = img, cs = Math.max(12, Math.round(w / 28)), gw = Math.ceil(w / cs), gh = Math.ceil(h / cs), G = [0, 1, 2].map(() => new Float32Array(gw * gh)), st = Math.max(1, Math.round(cs / 12));
+  const H = new Uint16Array(256);
+  for (let c = 0; c < 3; c++) for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    H.fill(0); let n = 0; for (let y = gy * cs, ye = Math.min(h, y + cs); y < ye; y += st) for (let x = gx * cs, xe = Math.min(w, x + cs); x < xe; x += st) { H[data[(y * w + x) * 4 + c]]++; n++; }
+    let t = n * 0.2, v = 255; while (v > 0 && (t -= H[v]) > 0) v--; G[c][gy * gw + gx] = v;
+  }
+  const all = Float32Array.from(G[1]).sort(), floor = Math.max(24, all[Math.floor(all.length * 0.8)] * 0.3);
+  const D = G.map((g) => { const o = new Float32Array(gw * gh); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const v = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) v.push(g[Y * gw + X]); } v.sort((p, q) => q - p); o[y * gw + x] = Math.max(floor, v[Math.min(2, v.length - 1)]); } return o; });
+  const out = new Uint8ClampedArray(w * h * 4), X0 = new Int32Array(w), TX = new Float32Array(w);
+  for (let x = 0; x < w; x++) { const f = Math.min(gw - 1, Math.max(0, (x + 0.5) / cs - 0.5)); X0[x] = Math.min(Math.max(0, gw - 2), f | 0); TX[x] = gw > 1 ? f - X0[x] : 0; }
+  const row = [0, 1, 2].map(() => new Float32Array(gw));
+  for (let y = 0; y < h; y++) {
+    const f = Math.min(gh - 1, Math.max(0, (y + 0.5) / cs - 0.5)), y0 = f | 0, y1 = Math.min(gh - 1, y0 + 1), ty = f - y0;
+    for (let c = 0; c < 3; c++) for (let x = 0; x < gw; x++) row[c][x] = D[c][y0 * gw + x] * (1 - ty) + D[c][y1 * gw + x] * ty;
+    for (let x = 0, i = y * w * 4; x < w; x++, i += 4) { const a = X0[x], b = Math.min(gw - 1, a + 1), t = TX[x]; for (let c = 0; c < 3; c++) out[i + c] = (data[i + c] * FLAT) / (row[c][a] + (row[c][b] - row[c][a]) * t); out[i + 3] = 255; }
+  }
+  return { data: out, w, h };
+}
+// เกลี่ย 3×3 (ลดจุดรบกวนของกล้องวิดีโอ ก่อนหาแถบ)
+function blur3(a, w, h) {
+  const t = new Float32Array(a.length), o = new Float32Array(a.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; t[i] = (a[x ? i - 1 : i] + a[i] + a[x < w - 1 ? i + 1 : i]) / 3; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; o[i] = (t[y ? i - w : i] + t[i] + t[y < h - 1 ? i + w : i]) / 3; }
+  return o;
 }
 
 /* หาแถบเลขข้อ: กลุ่มพิกเซลสีอุ่นที่ยาวแนวตั้ง แคบ และขนานกัน 4 แถบ */
@@ -262,18 +291,34 @@ export function cellQuad(bl, r, c) {
 /* หมึกในช่อง: สุ่มจุดกลางช่อง (ตัดขอบ 20%) นับจุดที่ "น้ำเงิน" หรือ "เข้มกว่ากระดาษชัดเจน"
    ไม่นับ "เส้นตรงทั้งแถว/ทั้งคอลัมน์" ของจุดสุ่ม = เส้นตารางที่เหลื่อมเข้ามา (กากบาทเป็นเส้นทแยง จึงไม่โดนตัด) */
 const GN = 20;
+// img.sm = ภาพเกลี่ย 3×3 (ลด/ความอุ่น) · เส้นตารางสีน้ำตาล "อุ่น" กว่ากระดาษ จึงหักออก เหลือแต่หมึก (น้ำเงิน/ดำ/ดินสอ)
+function inkMaps(img, gray) {
+  const { data, w, h } = img, N = w * h, L = new Float32Array(N), C = new Float32Array(N);
+  for (let i = 0, k = 0; i < N; i++, k += 4) { L[i] = 0.3 * data[k] + 0.59 * data[k + 1] + 0.11 * data[k + 2]; C[i] = data[k + 2] - data[k]; }
+  // ระดับจุดรบกวนของภาพ (ต่างจากพิกเซลห่าง 3 จุด) → เกณฑ์หมึกปรับตาม: ภาพสะอาดจับรอยจางได้ ภาพมืดไม่หลงจุดรบกวน
+  const l = blur3(L, w, h), c = blur3(C, w, h), dl = [], dc = [];
+  for (let y = (h * 0.2) | 0; y < h * 0.8; y += 7) for (let x = (w * 0.1) | 0; x < w * 0.9; x += 11) { const i = y * w + x; if (l[i] > FLAT - 40) { dl.push(Math.abs(l[i] - l[i + 3])); dc.push(Math.abs(c[i] - c[i + 3])); } }
+  const sl = median(dl) * 1.05, sc = median(dc) * 1.05;
+  return { L: l, C: c, gray, tL: Math.max(11, Math.min(26, sl * 5)), tC: Math.max(7, Math.min(26, sc * 4.5)) };
+}
 function inkScore(img, qd, paper) {
-  const { data, w, h } = img, val = new Float32Array(GN * GN); let n = 0;
-  const dk = Math.max(18, paper.lum * 0.12), dr = Math.max(40, paper.lum * 0.35);
+  const { w, h, maps } = img, val = new Float32Array(GN * GN), Ls = new Float32Array(GN * GN), Cs = new Float32Array(GN * GN); let n = 0;
   for (let i = 0; i < GN; i++) for (let j = 0; j < GN; j++) {
-    const u = 0.2 + 0.6 * (i / (GN - 1)), v = 0.2 + 0.6 * (j / (GN - 1));
-    const p = lerp(lerp(qd[0], qd[1], u), lerp(qd[3], qd[2], u), v);
-    const x = Math.round(p[0]), y = Math.round(p[1]); if (x < 0 || y < 0 || x >= w || y >= h) continue;
-    const k = (y * w + x) * 4, r = data[k], g = data[k + 1], b = data[k + 2], L = 0.3 * r + 0.59 * g + 0.11 * b;
-    n++;
-    // ความเป็นหมึก 0–1: เข้มกว่ากระดาษ (ดินสอ/ปากกาดำ) หรือ น้ำเงินกว่ากระดาษ (ปากกาน้ำเงิน)
-    const dark = (paper.lum - L - dk) / dr, blue = ((b - r) - paper.br - 12) / 45 * (L < paper.lum - 8 ? 1 : 0);
-    val[i * GN + j] = Math.max(0, Math.min(1, Math.max(dark, blue)));
+    const u = 0.19 + 0.62 * (i / (GN - 1)), v = 0.19 + 0.62 * (j / (GN - 1));
+    const p = lerp(lerp(qd[0], qd[1], u), lerp(qd[3], qd[2], u), v), x = Math.round(p[0]), y = Math.round(p[1]), t = i * GN + j;
+    if (x < 0 || y < 0 || x >= w || y >= h) { Ls[t] = -1; continue; }
+    const k = y * w + x; Ls[t] = maps.L[k]; Cs[t] = maps.C[k]; n++;
+  }
+  if (n) {
+    // กระดาษ "ในช่องนี้" แยก 4 มุมย่อย → ขอบเงาที่พาดผ่านช่องไม่ถูกนับเป็นรอยกา
+    const H2 = GN / 2, ref = [0, 1, 2, 3].map((q) => { const a = []; for (let i = 0; i < H2; i++) for (let j = 0; j < H2; j++) { const z = Ls[(i + (q & 1) * H2) * GN + j + (q >> 1) * H2]; if (z >= 0) a.push(z); } a.sort((x, y) => x - y); return a.length ? Math.min(paper.lum + 6, a[Math.floor(a.length * 0.8)]) : paper.lum; });
+    for (let i = 0; i < GN; i++) for (let j = 0; j < GN; j++) {
+      const t = i * GN + j; if (Ls[t] < 0) continue;
+      const fi = i / (GN - 1), fj = j / (GN - 1), R = (ref[0] * (1 - fi) + ref[1] * fi) * (1 - fj) + (ref[2] * (1 - fi) + ref[3] * fi) * fj;
+      const cool = Cs[t] - paper.br, drop = R - Ls[t];
+      const dark = (drop - (maps.gray ? 0 : Math.max(0, -cool) * 1.6) - maps.tL) / 45, blue = drop > 4 ? (cool - maps.tC) / 30 : 0;
+      val[t] = Math.max(0, Math.min(1, Math.max(dark, blue)));
+    }
   }
   SPREAD = 0; if (!n) return 0;
   const drop = new Uint8Array(GN * GN);
@@ -304,6 +349,8 @@ function paperOf(img, blocks) {
 // on = เกณฑ์ "มีรอยกา" ของแผ่นนี้ (คิดจากระดับรอยเปื้อนของช่องว่างทั้งแผ่น)
 // คืน [คำตอบ, ไม่แน่ใจ?] — ไม่แน่ใจ = ให้ครูดูข้อนั้นอีกที
 export function decide(sc, on = 0.05, sp = [9, 9, 9, 9, 9]) {
+  // จุดเปื้อน/ขี้ผง: หมึกน้อยและกระจุกมุมเดียว ไม่ใช่เส้นกากบาท → ลดน้ำหนัก
+  sc = sc.map((v, i) => (v < 0.14 && sp[i] < 7 ? v * 0.5 : v));
   const o = sc.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
   const [t, ti] = o[0], s = o[1][0];
   if (s >= on && s >= t * 0.5) return [-2, s < on * 1.5];                 // กามากกว่า 1 ช่อง
@@ -314,7 +361,7 @@ export function decide(sc, on = 0.05, sp = [9, 9, 9, 9, 9]) {
 function sheetOn(all) {
   const v = Float32Array.from(all).sort(), q = (p) => v[Math.min(v.length - 1, Math.floor(v.length * p))];
   // ช่องส่วนใหญ่ว่าง → ค่าที่ 60% คือรอยเปื้อนทั่วไป · กาจริงต้องเด่นกว่ามาก
-  return Math.max(0.025, q(0.6) * 3 + 0.012, Math.min(0.06, q(0.985) * 0.3));
+  return Math.max(0.025, q(0.6) * 3 + 0.012, Math.min(0.085, q(0.985) * 0.33));
 }
 
 /* อ่านทั้งแผ่น: img = {data (RGBA), w, h} · n = จำนวนข้อที่ใช้ (≤ 60) · quads = กำหนดเอง (ถ้าหาอัตโนมัติไม่ได้) */
@@ -331,7 +378,7 @@ const rotBy = (img, deg) => (deg === 0 ? img : deg === 90 ? rot90(img, true) : d
 // ลองตามลำดับ: มุมที่เคยใช้ได้ล่าสุด → 0° → 90° → 270° (→ 180° ถ้ากลับหัว) · คืน rot = องศาที่หมุน (ตามเข็ม) ให้หน้าเว็บหมุนภาพแสดงผลตาม
 export function readXSheet(img, n = XMAX, manual = null, opt = {}) {
   if (manual) return { ...readX1(img, n, manual, opt), rot: 0 };
-  const order = opt.rots || [...new Set([opt.rot || 0, 0, 90, 270])], tried = new Set();
+  const order = opt.rots || [...new Set([opt.rot || 0, 0, 90, 270, 180])], tried = new Set();
   let best = null;
   const tryRot = (rot) => { tried.add(rot); const r = readX1(rotBy(img, rot), n, null, opt); return { ...r, rot }; };
   for (const rot of order) {
@@ -358,11 +405,158 @@ function upsideDown(img, blocks, ref) {
   }
   return n > 20 && below / n > above / n + 12;
 }
+/* ───── จับ "ผังทั้งตาราง" พร้อมกัน ─────
+   ผังมาตรฐาน: กว้าง 24 หน่วย (4 ช่วง × [แถบเลขข้อ 1 + ช่องตอบ 5]) · สูง 15 แถว · เหนือข้อแรกมีหัวตาราง 3 แถว
+   (แถว 1–5 = น้ำตาล, ก–จ = ขาว, A–E = น้ำตาล · ส่วนหัวของแถบเลขข้อเป็นสีขาว) → ลายนี้ล็อกแถวได้แน่นอน ไม่เหลื่อมข้อ
+   P = [มุม 4 จุด (8), โค้งบน, โค้งล่าง, โค้งข้าง, โค้งไม่สมมาตร] ปรับทีละค่าให้ลายตรงที่สุด แล้วเกาะเส้นตาราง */
+const CW = XBLOCKS * (XCH + 1);
+function mapper(P) {
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = P;   // ซ้ายบน ขวาบน ขวาล่าง ซ้ายล่าง ของตัวตาราง (ข้อ 1–60)
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den, a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  return (u, v) => {
+    const s = u / CW, t = v / XROWS, w = g * s + h * t + 1, q = 4 * s * (1 - s);
+    return [(a * s + b * t + x0) / w + P[10] * 4 * t * (1 - t), (d * s + e * t + y0) / w + (P[8] * (1 - t) + P[9] * t) * q + P[11] * q * (2 * s - 1) * 2];
+  };
+}
+// จุดตรวจลาย: [u, v, น้ำหนัก] · + = ต้องเป็นสีน้ำตาล · − = ต้องเป็นกระดาษ
+const PAT = (() => {
+  const pos = [], neg = [];
+  for (let b = 0; b < XBLOCKS; b++) {
+    const U = b * (XCH + 1);
+    for (let r = 0; r < XROWS; r++) { for (const x of [0.15, 0.85]) for (const y of [0.25, 0.75]) pos.push([U + x, r + y]); for (let c = 1; c <= XCH; c++) for (const x of [0.2, 0.8]) neg.push([U + c + x, r + 0.5]); }
+    for (const x of [0.2, 0.5, 0.8]) { pos.push([U + x, 0.08], [U + x, XROWS - 0.08]); neg.push([U + x, XROWS + 0.35]); for (const y of [-0.3, -0.7, -1.3, -2.4]) neg.push([U + x, y]); }
+    for (let c = 1; c <= XCH; c++) for (const x of [0.15, 0.85]) { for (const y of [-0.25, -0.75, -2.25, -2.75]) pos.push([U + c + x, y]); for (const y of [-1.3, -1.7]) neg.push([U + c + x, y]); }
+  }
+  return [...pos.map((p) => [...p, 1 / pos.length]), ...neg.map((p) => [...p, -1 / neg.length])];
+})();
+// จุดบนเส้นตาราง (กลางขอบช่อง) สำหรับเกาะเส้นละเอียด
+const LINES = (() => {
+  const o = [];
+  for (let b = 0; b < XBLOCKS; b++) for (let r = 0; r <= XROWS; r++) for (let c = 1; c <= XCH + 1; c++) { const U = b * (XCH + 1); if (c <= XCH) for (const x of [0.12, 0.5, 0.88]) o.push([U + c + x, r]); if (r < XROWS && c > 1 && c <= XCH) for (const y of [0.12, 0.5, 0.88]) o.push([U + c, r + y]); }
+  return o;
+})();
+function bil(m, w, h, x, y) {
+  if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return 0;
+  const X = x | 0, Y = y | 0, a = x - X, b = y - Y, i = Y * w + X;
+  return (m[i] * (1 - a) + m[i + 1] * a) * (1 - b) + (m[i + w] * (1 - a) + m[i + w + 1] * a) * b;
+}
+// คะแนนรวมของจุดตรวจ (เขียนรวมฟังก์ชันไว้ในลูปเดียวเพื่อความเร็ว) · F = [s, t, น้ำหนัก, …] · cap = เพดานต่อจุด
+const packF = (a) => Float64Array.from(a.flatMap(([u, v, wt = 1]) => [u / CW, v / XROWS, wt]));
+const PATF = packF(PAT), LINF = packF(LINES);
+function sumAt(P, F, m, w, h, cap) {
+  const x0 = P[0], y0 = P[1], x1 = P[2], y1 = P[3], x2 = P[4], y2 = P[5], x3 = P[6], y3 = P[7], p8 = P[8], p9 = P[9], p10 = P[10] * 4, p11 = P[11] * 2;
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, den = dx1 * dy2 - dx2 * dy1 || 1e-9;
+  const g = (sx * dy2 - dx2 * sy) / den, hh = (dx1 * sy - sx * dy1) / den, a = x1 - x0 + g * x1, b = x3 - x0 + hh * x3, d = y1 - y0 + g * y1, e = y3 - y0 + hh * y3;
+  let sum = 0;
+  for (let i = 0; i < F.length; i += 3) {
+    const s = F[i], t = F[i + 1], z = g * s + hh * t + 1, q = 4 * s * (1 - s);
+    const x = (a * s + b * t + x0) / z + p10 * t * (1 - t), y = (d * s + e * t + y0) / z + (p8 * (1 - t) + p9 * t) * q + p11 * q * (2 * s - 1);
+    if (!(x >= 0 && y >= 0 && x < w - 1 && y < h - 1)) continue;
+    const X = x | 0, Y = y | 0, fx = x - X, fy = y - Y, j = Y * w + X, v = (m[j] * (1 - fx) + m[j + 1] * fx) * (1 - fy) + (m[j + w] * (1 - fx) + m[j + w + 1] * fx) * fy;
+    sum += F[i + 2] * (v < cap ? v : cap);
+  }
+  return sum;
+}
+function climb(P, score, step, min, only) {
+  let best = score(P); const idx = only || P.map((_, i) => i);
+  // เลื่อนทั้งตาราง/ยืดทั้งด้านพร้อมกันด้วย ไม่ใช่ทีละมุมอย่างเดียว
+  const MV = [...(only ? [] : [[0, 2, 4, 6], [1, 3, 5, 7], [1, 3], [5, 7], [0, 6], [2, 4], [8, 9]]), ...idx.map((i) => [i])];
+  while (step >= min) {
+    let up = false;
+    for (const mv of MV) for (const d of [step, -step]) { for (const i of mv) P[i] += d; const v = score(P); if (v > best + 1e-6) { best = v; up = true; break; } for (const i of mv) P[i] -= d; }
+    if (!up) step /= 2;
+  }
+  return best;
+}
+// track = ผังจากเฟรมก่อน (กล้องวิดีโอ) → เริ่มจากตรงนั้นเลย ไม่ต้องหาแถบใหม่ เร็วขึ้นมาก
+function fitTable(img, sm, strips, gray, track) {
+  const { w, h, k } = sm, N = w * h, ref = track ? track.ref : strips.paper, B = new Float32Array(N), T0 = track && track.P.map((v, i) => (i < 8 ? (v - (k - 1) / 2) / k : v / k));
+  for (let i = 0; i < N; i++) B[i] = ref.L - sm.lum[i] + (gray ? 0 : 2 * (sm.warm[i] - ref.W));
+  // ระดับ "น้ำตาลเต็มที่" ของแผ่นนี้ = ค่ากลางในแถบ
+  const v = []; if (T0) { const M = mapper(T0); for (let b = 0; b < XBLOCKS; b++) for (let r = 0; r < XROWS; r++) for (const x of [0.2, 0.8]) { const p = M(b * 6 + x, r + 0.5); v.push(bil(B, w, h, p[0], p[1])); } }
+  else for (const c of strips) for (let t = 0.1; t < 0.95; t += 0.05) for (const q of [0.25, 0.75]) { const p = c.p0 + (c.p1 - c.p0) * t, o = c.q0 + (c.q1 - c.q0) * q; v.push(bil(B, w, h, c.cx + c.ax * p + c.bx * o, c.cy + c.ay * p + c.by * o)); }
+  const lev = Math.max(8, median(v)); for (let i = 0; i < N; i++) B[i] = Math.max(0, Math.min(1.2, B[i] / lev));
+  const score = (P) => sumAt(P, PATF, B, w, h, 9);
+  // จุดเริ่ม: แถบที่หาเจอเป็นช่วงที่เท่าไร (ถ้าเจอไม่ครบ 4 ลองทุกแบบ) × หัว/ท้ายแถบอาจขาดหรือเกิน 1 แถว
+  let P = null, fit = -9; const pitch = T0 ? Math.hypot(T0[6] - T0[0], T0[7] - T0[1]) / XROWS : median(strips.map((c) => c.len)) / XROWS;
+  if (T0) { P = T0; fit = climb(P, score, pitch * 0.25, pitch * 0.06); }
+  else {
+  const n = strips.length, starts = [], Q = strips.map((c) => stripQuad(c, 1));
+  for (let first = 0; first + n <= XBLOCKS; first++) {
+    const a = Q[0], z = Q[n - 1], span = n - 1; if (span < 1) continue;
+    const at = (key, b) => lerp(a[key], z[key], (b - first) / span);
+    const tl = at('tl', 0), tr = at('tl', XBLOCKS), bl = at('bl', 0), br = at('bl', XBLOCKS);
+    for (const t0 of [-1, 0, 1]) for (const t1 of [-1, 0, 1]) {
+      const f0 = t0 / XROWS, f1 = 1 + t1 / XROWS, A = lerp(tl, bl, f0), C = lerp(tr, br, f0), D = lerp(tr, br, f1), E = lerp(tl, bl, f1), P = [...A, ...C, ...D, ...E, 0, 0, 0, 0];
+      starts.push([score(P), P]);
+    }
+  }
+  starts.sort((x, y) => y[0] - x[0]);
+  for (const [, P0] of starts.slice(0, 3)) { const s = climb(P0, score, pitch * 0.5, pitch * 0.06); if (s > fit) { fit = s; P = P0; } }
+  if (!P) return null;
+  // กันเหลื่อมข้อ: ลองเลื่อน/ยืดผังทั้งแถว (±1 ข้อ ที่หัวหรือท้าย) และทั้งช่วง แล้วเก็บแบบที่ลายตรงที่สุด
+  for (let round = 0; round < 2; round++) {
+    const M = mapper(P), c = [];
+    for (const [du, v0, v1] of [[0, -1, -1], [0, 1, 1], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-6, 0, 0], [6, 0, 0]]) c.push([...M(du, v0), ...M(CW + du, v0), ...M(CW + du, XROWS + v1), ...M(du, XROWS + v1), 0, 0, 0, 0]);
+    let moved = false;
+    for (const Q of c.map((q) => [score(q), q]).sort((x, y) => y[0] - x[0]).slice(0, 4)) { const s = climb(Q[1], score, pitch * 0.25, pitch * 0.06); if (s > fit + 0.004) { fit = s; P = Q[1]; moved = true; } }
+    if (!moved) break;
+  }
+  }
+  if (fit < MINFIT) return { fit };
+  // ── เกาะเส้นตาราง: รอบแรกบนภาพย่อ (เส้นหนา จับง่าย) รอบสองบนภาพเต็ม
+  const line = (m, mw, mh, cap) => (Q) => sumAt(Q, LINF, m, mw, mh, cap) / LINES.length;
+  const D1 = new Float32Array(N); for (let i = 0; i < N; i++) D1[i] = Math.max(0, ref.L - sm.lum[i]);
+  climb(P, line(D1, w, h, 40), pitch * 0.12, pitch * 0.02);
+  const o = (k - 1) / 2; for (let i = 0; i < 8; i++) P[i] = P[i] * k + o; for (let i = 8; i < 12; i++) P[i] *= k;
+  const W = img.w, H = img.h, D2 = new Float32Array(W * H), d = img.data; for (let i = 0; i < W * H; i++) D2[i] = Math.max(0, FLAT - (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]));
+  climb(P, line(D2, W, H, 60), pitch * k * 0.05, pitch * k * 0.01);
+  // ── เก็บงานเฉพาะที่ (กระดาษยับ/โค้งไม่เรียบ): แต่ละช่วง × ทุก 5 แถว เลื่อนได้เล็กน้อย
+  const M = mapper(P), pt = pitch * k, blocks = [], lock = [];
+  for (let b = 0; b < XBLOCKS; b++) {
+    // ขั้น 1: ลายสี (แถบเลขข้อซ้าย–ขวาบอกแนวนอน · หัวตาราง/ขอบล่างบอกแนวตั้ง) — เลื่อนได้ไกล แต่ไม่หลงไปเส้นข้างเคียง
+    const seg = [[-3, 3.2], [4.8, 10.2], [11.8, 15.6]].map(([r0, r1]) => PAT.filter(([u, v]) => u > b * 6 && u < b * 6 + 7 && v >= r0 && v <= r1)), sh = [];
+    for (let g = 0; g < 3; g++) {
+      const S0 = seg[g].map(([u, v, wt]) => { const p = M(u, v); return [(p[0] - o) / k, (p[1] - o) / k, wt > 0]; }), np = S0.filter((p) => p[2]).length || 1, nn = S0.length - np || 1;
+      const val = (x, y) => { let s = 0; for (const [px, py, pos] of S0) { const z = bil(B, w, h, px + x, py + y); s += pos ? z / np : -z / nn; } return s - (Math.hypot(x, y) / pitch) * 0.12; };
+      let x = 0, y = 0, best = val(0, 0);
+      for (let st = pitch * 0.2; st >= pitch * 0.04; ) { let up = false; for (const [ex, ey] of g === 1 ? [[st, 0], [-st, 0]] : [[st, 0], [-st, 0], [0, st], [0, -st]]) { const nx = x + ex, ny = y + ey; if (Math.hypot(nx, ny) > pitch * 0.8) continue; const s = val(nx, ny); if (s > best + 1e-4) { best = s; x = nx; y = ny; up = true; break; } } if (!up) st /= 2; }
+      sh.push([x * k, y * k]);
+    }
+    sh[1][1] = (sh[0][1] + sh[2][1]) / 2;
+    // ขั้น 2: เกาะเส้นตารางให้ตรงเป๊ะ (เลื่อนได้น้อย)
+    for (let g = 0; g < 3; g++) {
+      const [bx, by] = sh[g], pts = LINES.filter(([a, r]) => a > b * 6 && a < (b + 1) * 6 + 0.01 && r >= g * 5 && r <= g * 5 + 5).map(([a, r]) => M(a, r)), val = (x, y) => { let s = 0; for (const p of pts) s += Math.min(60, bil(D2, W, H, p[0] + x, p[1] + y)); return s / pts.length; };
+      let x = bx, y = by, best = val(x, y);
+      const fine = (st, cap) => { while (st >= pt * 0.02) { let up = false; for (const [ex, ey] of [[st, 0], [-st, 0], [0, st], [0, -st]]) { const nx = x + ex, ny = y + ey; if (Math.hypot(nx - bx, ny - by) > cap) continue; const s = val(nx, ny); if (s > best) { best = s; x = nx; y = ny; up = true; break; } } if (!up) st /= 2; } };
+      for (let ex = -2; ex <= 2; ex++) for (let ey = -2; ey <= 2; ey++) { const nx = bx + ex * pt * 0.1, ny = by + ey * pt * 0.1, s = val(nx, ny) - Math.hypot(ex, ey) * 0.5; if (s > best) { best = s; x = nx; y = ny; } }
+      fine(pt * 0.08, pt * 0.32);
+      let lk = best / Math.max(1, val(x + pt * 0.5, y + pt * 0.5));
+      // ค้างระหว่างเส้น (มุมกระดาษม้วน) → ไล่หาทั้งบริเวณ ±0.9 ช่อง ด้วยเส้น + ลายสีพร้อมกัน
+      if (lk < 1.5) {
+        const S0 = seg[g].map(([u, v, wt]) => { const p = M(u, v); return [(p[0] - o) / k, (p[1] - o) / k, wt > 0]; }), np = S0.filter((p) => p[2]).length || 1, nn = S0.length - np || 1;
+        const pat = (dx, dy) => { let s = 0; for (const [px, py, pos] of S0) { const z = bil(B, w, h, px + dx / k, py + dy / k); s += pos ? z / np : -z / nn; } return s; };
+        let top = -9, tx = x, ty = y;
+        for (let ex = -9; ex <= 9; ex++) for (let ey = -9; ey <= 9; ey++) { const nx = ex * pt * 0.1, ny = ey * pt * 0.1, s = pat(nx, ny) + val(nx, ny) / 40 - Math.hypot(ex, ey) * 0.012; if (s > top) { top = s; tx = nx; ty = ny; } }
+        const keep = [x, y, best, lk]; x = tx; y = ty; best = val(x, y); fine(pt * 0.06, pt * 1.1); lk = best / Math.max(1, val(x + pt * 0.5, y + pt * 0.5));
+        if (lk < keep[3] * 1.15) [x, y, best, lk] = keep;
+      }
+      sh[g] = [x, y]; lock.push(lk);
+    }
+    const off = (r) => { const t = Math.max(-0.4, Math.min(2.4, (r - 2.5) / 5)), i = Math.max(0, Math.min(1, Math.floor(t))); return lerp(sh[i], sh[i + 1], t - i); };
+    const edge = (u) => Array.from({ length: XROWS + 1 }, (_, r) => { const p = M(u, r), q = off(r); return [p[0] + q[0], p[1] + q[1]]; });
+    blocks.push({ left: edge(b * 6 + 1), right: edge((b + 1) * 6) });
+  }
+  return { blocks, fit, lock, track: { P: P.slice(), ref, gray: !!gray, w: img.w, h: img.h }, gray: !!gray, quads: blocks.map((_, b) => ({ tl: M(b * 6, 0), tr: M(b * 6 + 1, 0), bl: M(b * 6, XROWS), br: M(b * 6 + 1, XROWS) })) };
+}
+
 function readX1(img, n = XMAX, manual = null, opt = {}) {
-  let quads;
+  img = flatten(img);
+  let quads, table = null;
   if (manual?.nums) {
     // ตำแหน่งที่แตะคลาดได้ → ขยับให้ตรงแถบเลขข้อจริง (ถ้าหาเจอและไม่ห่างจากที่แตะเกินครึ่งช่อง)
-    const sm = shrink(img, 900), N = sm.w * sm.h, br = [], pl = [];
+    const sm = shrink(img, SMALL), N = sm.w * sm.h, br = [], pl = [];
     for (let i = 0; i < N; i += 7) if (sm.lum[i] > 120) br.push(sm.warm[i]);
     const W = median(br); for (let i = 0; i < N; i += 7) if (Math.abs(sm.warm[i] - W) < 6 && sm.lum[i] > 50) pl.push(sm.lum[i]);
     const ref = { L: median(pl), W };
@@ -374,11 +568,18 @@ function readX1(img, n = XMAX, manual = null, opt = {}) {
   }
   else if (manual) quads = manualQuads(manual);
   else {
-    const sm = shrink(img, 900), strips = findStrips(sm, opt.type || 'auto');
-    if (!strips || strips.length < Math.min(XBLOCKS, Math.ceil(n / XROWS))) return { ok: false, why: strips ? 'strips' : 'none', found: strips?.length || 0 };
-    quads = strips.map((c) => refineStrip(img, stripQuad(c, sm.k), strips.paper));
+    const sm = shrink(img, SMALL), tk = opt.track;
+    if (tk && tk.w === img.w && tk.h === img.h) { table = fitTable(img, sm, null, tk.gray, tk); if (table.fit < MINFIT) table = null; }
+    if (!table) {
+    const strips = findStrips(sm, opt.type || 'auto');
+    if (!strips || strips.length < 2) return { ok: false, why: strips ? 'strips' : 'none', found: strips?.length || 0 };
+    table = fitTable(img, sm, strips, strips.gray);
+    if (!table || table.fit < MINFIT) return { ok: false, why: 'fit', found: strips.length, fit: table?.fit };
+    }
+    quads = table.quads;
   }
-  const blocks = buildGrid(img, quads), paper = paperOf(img, blocks);
+  const blocks = table ? table.blocks : buildGrid(img, quads), paper = paperOf(img, blocks);
+  img.maps = inkMaps(img, table ? table.gray : opt.type === 'gray');
   const upside = !manual && upsideDown(img, blocks, paper.lum);
   const scores = [], spreads = [];
   // วัดทุกช่องของตาราง (แม้ข้อที่ไม่ได้ใช้) เพื่อหาระดับรอยเปื้อนของแผ่น
@@ -388,10 +589,14 @@ function readX1(img, n = XMAX, manual = null, opt = {}) {
     scores.push(sc); spreads.push(sp);
   }
   const on = sheetOn(scores.flat());
+  const raw = { sc: scores.slice(), sp: spreads };
   scores.length = Math.min(scores.length, n);
   const dd = scores.map((sc, i) => decide(sc, on, spreads[i])), ans = dd.map((d) => d[0]), unsure = dd.map((d) => d[1]);
+  // กลุ่ม 5 ข้อที่เกาะเส้นตารางไม่ได้ชัด (กระดาษม้วน/ยับ) → ตำแหน่งอาจเหลื่อม ให้ครูดูทั้งกลุ่ม · bent = จำนวนกลุ่มแบบนี้ในข้อที่ใช้
+  let bent = 0;
+  if (table) { const md = median(table.lock); for (let g = 0; g * 5 < ans.length; g++) if (table.lock[g] < Math.max(1.45, md * 0.5)) { bent++; for (let i = g * 5; i < Math.min(ans.length, g * 5 + 5); i++) unsure[i] = true; } }
   while (ans.length < n) { ans.push(-1); unsure.push(false); scores.push([0, 0, 0, 0, 0]); }
-  return { ok: true, ans, unsure, scores, on, blocks, quads, paper, upside };
+  return { ok: true, ans, unsure, scores, on, blocks, quads, paper, upside, fit: table?.fit, lock: table?.lock, bent, track: table?.track, raw };
 }
 
 /* โหมดกำหนดเอง: ครูแตะ 4 มุมของ "ตัวตาราง" (ซ้ายบนของช่องข้อ 1 · ขวาบนของช่อง จ ข้อ 46 · ขวาล่าง · ซ้ายล่าง)
@@ -415,3 +620,12 @@ export function numberQuads([p1, p15, p46, p60]) {
   return out;
 }
 
+
+/* รวมผลหลายเฟรมของแผ่นเดียวกัน: เฉลี่ยปริมาณหมึกรายช่องก่อนตัดสิน → จุดรบกวน/มือสั่นหักล้างกัน แม่นกว่าอ่านครั้งเดียว
+   ข้อที่แต่ละเฟรมอ่านไม่ตรงกัน = ไม่แน่ใจ */
+export function combineReads(rs, n) {
+  const last = rs[rs.length - 1], K = rs.length, avg = (key) => last.raw[key].map((row, i) => row.map((_, c) => rs.reduce((t, r) => t + r.raw[key][i][c], 0) / K));
+  const sc = avg('sc'), sp = avg('sp'), on = sheetOn(sc.flat()), ans = [], unsure = [], scores = [];
+  for (let i = 0; i < n; i++) { const [a, u] = sc[i] ? decide(sc[i], on, sp[i]) : [-1, false], same = rs.filter((r) => r.ans[i] === a).length; ans.push(a); unsure.push(u || same < K * 0.6 || rs.filter((r) => r.unsure[i]).length > K / 2); scores.push(sc[i] || [0, 0, 0, 0, 0]); }
+  return { ...last, ans, unsure, scores, on, bent: Math.min(...rs.map((r) => r.bent || 0)) };
+}
