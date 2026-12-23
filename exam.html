@@ -9,25 +9,28 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261203a">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261223b">
 <link rel="stylesheet" href="css/host.css">
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/cute.css">
-<link rel="stylesheet" href="css/ghost.css?v=20261222s">
+<link rel="stylesheet" href="css/ghost.css?v=20261223b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/exam.css?v=20261222a">
+<link rel="stylesheet" href="css/exam.css?v=20261223b">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
 <style>.gc-wait :is(#loginBtn,#switchBtn,.small-link){display:none!important}
 .gc-wait #loginMsg{font-size:0!important}.gc-wait #loginMsg::before{content:'🔐 กำลังเข้าสู่ระบบอัตโนมัติ…';display:block;font-size:1.05rem;font-weight:600}</style>
-<link rel="stylesheet" href="css/ui3d.css?v=20261130b">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/brand.css?v=20261222s">
-<link rel="stylesheet" href="css/fit.css?v=20261222s">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/tone.css?v=20261223a">
+<link rel="stylesheet" href="css/ui3d.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/brand.css?v=20261223b">
+<link rel="stylesheet" href="css/fit.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/tone.css?v=20261223b">
+<link rel="stylesheet" href="css/paper.css?v=20261223b">
+<link rel="stylesheet" href="css/type.css?v=20261223b">
+<script>try{document.documentElement.style.setProperty('--fz',localStorage.getItem('gc_fz')||1)}catch(e){}</script>
 </head>
 <body class="sky ex-teacher">
 
@@ -57,37 +60,42 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   <main class="ex-wrap wide">
     <nav class="ek" id="ekNav" aria-label="หมวดการสอบ"><a data-k="mid" href="exam.html?kind=mid">สอบกลางภาค</a><a data-k="final" href="exam.html?kind=final">สอบปลายภาค</a><a data-k="quiz" href="exam.html?kind=quiz">สอบนอกตาราง</a></nav>
     <nav class="ex-tabs" id="exTabs" role="tablist" aria-label="ส่วนของหน้าสอบ">
-      <button role="tab" data-tab="ov"><b aria-hidden="true">🏫</b><span>ภาพรวม</span></button>
-      <button role="tab" data-tab="rooms"><b aria-hidden="true">🗂</b><span>ห้องสอบ</span><i class="tab-n" id="liveN" hidden></i></button>
-      <button role="tab" data-tab="bank"><b aria-hidden="true">📚</b><span>คลังข้อสอบ</span></button>
-      <button role="tab" data-tab="open"><b aria-hidden="true">📝</b><span>เปิดห้องสอบ</span></button>
-      <button role="tab" data-tab="paper"><b aria-hidden="true">🖨</b><span>ข้อสอบกระดาษ</span></button>
+      <button role="tab" data-tab="paper"><span>สอบกระดาษ</span></button>
+      <button role="tab" data-tab="open"><span>สอบออนไลน์</span></button>
+      <button role="tab" data-tab="rooms"><span>ห้องสอบ</span><i class="tab-n" id="liveN" hidden></i></button>
+      <button role="tab" data-tab="bank"><span>คลังข้อสอบ</span></button>
+      <button role="tab" data-tab="ov"><span>ภาพรวม</span></button>
     </nav>
     <section class="card ex-ov" id="overview" data-pane="ov"><div class="bk-head"><div><h2>🏫 สถานะการสอบของแต่ละห้องเรียน</h2><p class="muted">เลือกวิชา แล้วดูว่าแต่ละห้องสอบชุดไหนไปแล้วกี่คน ผ่าน/ไม่ผ่าน/ยังไม่สอบ · กดช่องเพื่อดูรายชื่อ</p></div><button class="btn light sm" id="ovReload">🔄 โหลดใหม่</button></div><div id="ovBody"><p class="muted">กำลังโหลด…</p></div></section>
     <div class="ex-open card" id="openList" data-pane="rooms"></div>
     <section class="card bk" id="bank" data-pane="bank"></section>
     <section class="card pp" id="paperPane" data-pane="paper"></section>
     <form class="card ex-form" id="setupForm" data-pane="open">
-      <h1>เปิดห้อง<span data-kname>สอบนอกตาราง</span></h1>
-      <p class="muted">นักเรียนแต่ละคนได้ลำดับข้อและลำดับตัวเลือกไม่เหมือนกัน · เฉลยอยู่ที่เครื่องครูเท่านั้น</p>
-      <label class="field"><span>ชุดข้อสอบ (จากคลังข้อสอบด้านบน)</span>
-        <select class="input" id="quizSel" required></select></label>
-      <p class="hint" id="quizInfo"></p>
-      <div class="ex-grid2">
-        <label class="field"><span>เวลาทำข้อสอบ (นาที)</span><input class="input" type="number" id="dur" min="1" max="300" value="30" required></label>
-        <label class="field"><span>ออกนอกหน้าจอได้ไม่เกิน (ครั้ง)</span><input class="input" type="number" id="maxLeave" min="1" max="20" value="2" required>
-          <small class="hint">ทุกครั้งที่ออกจะเตือนทั้งนักเรียนและจอครู · เกินนี้ข้อสอบถูกล็อก</small></label>
-        <label class="field"><span>เกณฑ์ผ่าน (% ของคะแนนเต็ม)</span><input class="input" type="number" id="passPct" min="1" max="100" value="50" required>
-          <small class="hint">ไม่ผ่านสอบแก้ตัวได้ · ทำได้เกินเกณฑ์ได้คะแนนเท่าเกณฑ์</small></label>
+      <div class="px-head"><div><h2>เปิดห้องสอบออนไลน์</h2><p class="muted">นักเรียนทำบนมือถือ ระบบตรวจให้ทันที</p></div></div>
+      <div class="on-q"><b class="on-n">1</b><div>
+        <label class="field"><span>ใช้ข้อสอบชุดไหน</span><select class="input" id="quizSel" required></select></label>
+        <p class="hint" id="quizInfo"></p>
+        <p class="on-links"><button type="button" class="pf-link" id="qEdit">แก้ข้อสอบชุดนี้</button><button type="button" class="pf-link" data-gotab="bank">ไปที่คลังข้อสอบ</button></p></div></div>
+      <div class="on-q"><b class="on-n">2</b><div><span class="on-h">สอบแบบไหน</span>
+        <div class="pf-pick three" id="onMode"><button type="button" data-om="real"><b>สอบเก็บคะแนน</b><small>เริ่มพร้อมกัน สลับข้อ ออกนอกจอได้ 2 ครั้ง</small></button>
+          <button type="button" data-om="easy"><b>ฝึกทำ</b><small>เริ่มเมื่อไรก็ได้ เห็นคะแนนทันทีที่ส่ง</small></button>
+          <button type="button" data-om="own"><b>ตั้งเอง</b><small>เลือกทุกอย่างเอง</small></button></div></div></div>
+      <div class="on-q"><b class="on-n">3</b><div><span class="on-h">ให้เวลากี่นาที</span>
+        <div class="pf-chips" id="durChips"><button type="button" class="pf-chip" data-dur="10">10</button><button type="button" class="pf-chip" data-dur="20">20</button><button type="button" class="pf-chip" data-dur="30">30</button><button type="button" class="pf-chip" data-dur="45">45</button><button type="button" class="pf-chip" data-dur="60">60</button><label class="pf-num">อื่น ๆ <input class="input" type="number" id="dur" min="1" max="300" value="30" required aria-label="เวลาทำข้อสอบ (นาที)"></label></div></div></div>
+      <details class="pf-more" id="onAdv"><summary>ตั้งค่าอย่างละเอียด</summary>
+      <div class="pf-two">
+        <label class="field"><span>ออกนอกจอได้ไม่เกิน (ครั้ง)</span><input class="input" type="number" id="maxLeave" min="1" max="20" value="2" required><small class="hint">เกินจำนวนนี้ ข้อสอบจะถูกล็อก</small></label>
+        <label class="field"><span>เกณฑ์ผ่าน (%)</span><input class="input" type="number" id="passPct" min="1" max="100" value="50" required><small class="hint">คนที่ไม่ผ่านสอบแก้ตัวได้</small></label>
       </div>
       <div class="ex-checks">
-        <label class="ex-chk"><input type="checkbox" id="syncStart" checked><span>⏱ <b>เริ่มพร้อมกัน</b>: นักเรียนรอในหน้ารอ ครูกดเริ่มแล้วจับเวลาพร้อมกันทุกคน <small>(ไม่ติ๊ก = ใครกดเริ่มเมื่อไรก็นับเวลาของคนนั้น)</small></span></label>
-        <label class="ex-chk"><input type="checkbox" id="shufQ" checked><span>สุ่มลำดับข้อ</span></label>
-        <label class="ex-chk"><input type="checkbox" id="shufC" checked><span>สุ่มลำดับตัวเลือก <small>(ข้อถูก/ผิดไม่สลับ)</small></span></label>
-        <label class="ex-chk"><input type="checkbox" id="voidQ" checked><span>🛡️ โหมดเข้มงวด: ต้องทำใน <b>Safari / Chrome</b> เท่านั้น <small>(กันแอป Google · LINE · Facebook ที่มีปุ่มถาม AI — ออกนอกจอแค่เตือน เกินจำนวนจึงตัดสิทธิ์)</small></span></label>
-        <label class="ex-chk"><input type="checkbox" id="showScore"><span>ให้เห็นคะแนนทันทีที่ส่ง <small>(ปกติจะเห็นพร้อมกันเมื่อทุกคนส่งครบหรือหมดเวลา)</small></span></label>
-      </div>
-      <div class="row end"><button class="btn gold big" id="openBtn">เปิดห้องสอบ ›</button></div>
+        <label class="ex-chk"><input type="checkbox" id="syncStart" checked><span>เริ่มพร้อมกันทั้งห้อง <small>ครูกดเริ่ม แล้วจับเวลาพร้อมกัน</small></span></label>
+        <label class="ex-chk"><input type="checkbox" id="shufQ" checked><span>สลับลำดับข้อ</span></label>
+        <label class="ex-chk"><input type="checkbox" id="shufC" checked><span>สลับลำดับตัวเลือก <small>ข้อถูก/ผิดไม่สลับ</small></span></label>
+        <label class="ex-chk"><input type="checkbox" id="voidQ" checked><span>ให้ทำใน Safari หรือ Chrome เท่านั้น <small>กันแอปที่มีปุ่มถาม AI</small></span></label>
+        <label class="ex-chk"><input type="checkbox" id="showScore"><span>เห็นคะแนนทันทีที่ส่ง <small>ถ้าไม่เลือก จะเห็นพร้อมกันเมื่อสอบเสร็จ</small></span></label>
+      </div></details>
+      <p class="on-sum" id="onSum" aria-live="polite"></p>
+      <button class="px-new wide" id="openBtn">เปิดห้องสอบ</button>
     </form>
   </main>
 </section>
@@ -112,6 +120,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <div class="ex-title"><small><span data-kname>สอบนอกตาราง</span> · คุมสอบ</small><b id="pTitle"></b></div>
     <span class="sp"></span>
     <span class="pill" id="pState"></span>
+    <button class="btn ghost sm" id="setRoom">ตั้งค่า</button>
     <button class="btn ghost sm" id="addTime">＋5 นาที</button>
     <button class="btn ghost sm" id="csvBtn">⤓ CSV</button>
     <button class="btn light sm" id="backBtn">← ห้องสอบอื่น</button>
@@ -144,8 +153,8 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 </section>
 
 <dialog class="ex-dlg wide" id="exDlg"><div id="exDlgBody"></div></dialog>
-<script type="module" src="js/exam-host.js?v=20261223a"></script>
-<script src="js/festival.js?v=20261222s" defer></script>
+<script type="module" src="js/exam-host.js?v=20261223b"></script>
+<script src="js/festival.js?v=20261223b" defer></script>
 
 <!-- ═══ QR ขยายเต็มจอ ═══ -->
 <div class="qr-big" id="qrBig" hidden>
@@ -160,8 +169,8 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     </div>
   </div>
 </div>
-<script src="js/ui3d.js?v=20261222s" defer></script>
-<script type="module" src="js/gc-nav.js?v=20261223a" data-here="exam" data-header="header.topbar"></script>
-<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
+<script src="js/ui3d.js?v=20261223b" defer></script>
+<script type="module" src="js/gc-nav.js?v=20261223b" data-here="exam" data-header="header.topbar"></script>
+<script src="js/fresh.js?v=20261223b" data-build="20261223b" defer></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
 // ภาพผลตรวจ: ยืดกระดาษคำตอบที่สแกนให้ตรง แล้ววาดวงเขียว (ถูก) / วงแดง + กากบาท (ผิด) / วงฟ้า (เฉลยของข้อที่ผิด)
 // / กรอบส้ม (ไม่ได้ฝน) / กรอบม่วง + วงม่วงกากบาท (ฝนเกิน 1 ตัว = ผิด) พร้อมแถบคะแนนรวมด้านบน · บันทึกลง Google Drive ผ่าน Apps Script ของครู
-import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261222a';
+import { TH, PAGE, layout, layout2, layout3 } from './omr.js?v=20261223b';
 
 export const PPM = 5;          // พิกเซลต่อมิลลิเมตรของภาพผลตรวจ (A4 → 1050 × 1485)
 const STRIP = 32;              // แถบสรุปคะแนนด้านบน (มม.)
 const C = { ok: '#16A34A', bad: '#DC2626', key: '#0EA5E9', blank: '#F59E0B', dup: '#A21CAF', nk: '#94A3B8' };
-const FONT = "'IBM Plex Sans Thai Looped', 'Sarabun', sans-serif";
+const FONT = "'Noto Sans Thai', 'Sarabun', sans-serif";
 
 /* ยืดกระดาษให้ตรงจากภาพต้นฉบับ (สี ความละเอียดสูงสุดที่มี) · H: มม. → พิกัดภาพเทา, k: ภาพเทา → ภาพต้นฉบับ */
 export function warpSheet(src, sw, sh, H, k = 1, ppm = PPM) {

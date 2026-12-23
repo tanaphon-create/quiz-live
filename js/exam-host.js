@@ -6,10 +6,10 @@ import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
-import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261222r';
-import { initPaper, renderPaper } from './paper-exam.js?v=20261223a';
-import { KINDS, CATS, kindOf, link } from './exam-kind.js?v=20261223a';
-import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204d';
+import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261223b';
+import { initPaper, renderPaper, newPaper } from './paper-exam.js?v=20261223b';
+import { KINDS, CATS, kindOf, link } from './exam-kind.js?v=20261223b';
+import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261223b';
 
 // หน้านี้ทำงาน 3 หมวด: ?kind=mid (กลางภาค) · final (ปลายภาค) · quiz (นอกตาราง)
 const Q = new URLSearchParams(location.search), EK = KINDS[Q.get('kind')] ? Q.get('kind') : 'quiz', K = KINDS[EK], TABK = 'gc_exam_tab_' + EK;
@@ -57,12 +57,12 @@ async function loadSetup() {
   const qsubj = [...new Set(quizzes.map(subjOf))].sort((a, b) => (a === NOSUBJ) - (b === NOSUBJ) || a.localeCompare(b, 'th'));
   $('#quizSel').innerHTML = quizzes.length
     ? qsubj.map((g) => `<optgroup label="📘 ${esc(g)}">${quizzes.filter((q) => subjOf(q) === g).map((q) => `<option value="${esc(q.id)}">${esc(q.title)} (${q.questions.filter(usable).length} ข้อ)</option>`).join('')}</optgroup>`).join('')
-    : '<option value="">ยังไม่มีชุดข้อสอบที่พร้อมใช้ — สร้างหรือนำเข้าในคลังข้อสอบก่อน</option>';
+    : '<option value="">ยังไม่มีชุดข้อสอบ สร้างในคลังข้อสอบก่อน</option>';
   $('#subjList').innerHTML = subjectList(sets).map((s) => `<option value="${esc(s)}">`).join('');
-  $('#openBtn').disabled = !quizzes.length;
-  quizInfo();
+  $('#openBtn').disabled = !quizzes.length; $('#qEdit').hidden = !quizzes.length;
+  drawOpen();
   if (roomsData) drawRooms(); else await renderOpenList();
-  setTab(exTab || (EK !== 'quiz' ? 'paper' : Object.keys(mine()).length ? 'ov' : 'bank'));
+  setTab(exTab || (EK !== 'quiz' ? 'paper' : quizzes.length ? 'open' : 'bank'));
 }
 /* ── แท็บ: ภาพรวมห้องเรียน · ห้องสอบ · คลังข้อสอบ · เปิดห้องสอบ ── */
 let exTab = ['ov', 'rooms', 'bank', 'open', 'paper'].includes(Q.get('tab')) ? Q.get('tab') : sessionStorage.getItem(TABK) || '', paperInit = false;
@@ -138,22 +138,44 @@ async function openRetakeRoom(root, allow, duration) {
   return p;
 }
 $('#overview').onchange = (e) => { if (e.target.id === 'ovAll') { ovUi.allClasses = e.target.checked; renderOverview(); } };
+/* ── เปิดสอบออนไลน์: 3 แบบสำเร็จรูป + ตั้งเอง · จำค่าครั้งล่าสุดแยกตามหมวด ── */
+const MODES = { real: { syncStart: true, shufQ: true, shufC: true, voidQ: true, showScore: false, maxLeave: 2 }, easy: { syncStart: false, shufQ: true, shufC: true, voidQ: false, showScore: true, maxLeave: 20 } };
+const OFLD = ['syncStart', 'shufQ', 'shufC', 'voidQ', 'showScore', 'maxLeave', 'passPct', 'dur'], OKEY = 'gc_open_' + EK;
+const fv = (id) => { const e = $('#' + id); return e.type === 'checkbox' ? e.checked : +e.value; }, fs = (id, v) => { const e = $('#' + id); if (e.type === 'checkbox') e.checked = !!v; else e.value = v; };
+let ownMode = false;
+const modeNow = () => (ownMode ? 'own' : Object.keys(MODES).find((m) => Object.entries(MODES[m]).every(([k, v]) => fv(k) === v)) || 'own');
+function drawOpen() {
+  const m = modeNow(), d = fv('dur');
+  document.querySelectorAll('#onMode [data-om]').forEach((b) => { const on = b.dataset.om === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('#durChips [data-dur]').forEach((b) => { const on = +b.dataset.dur === d; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#onSum').textContent = `สรุป: ${d || 0} นาที ${fv('syncStart') ? 'เริ่มพร้อมกันเมื่อครูกด' : 'นับเวลาแยกแต่ละคน'} ออกนอกจอได้ ${fv('maxLeave')} ครั้ง ผ่านที่ ${fv('passPct')}% ${fv('showScore') ? 'เห็นคะแนนทันที' : 'ประกาศคะแนนเมื่อสอบเสร็จ'}`;
+  quizInfo();
+}
+try { const v = JSON.parse(localStorage.getItem(OKEY) || 'null'); if (v) OFLD.forEach((k) => k in v && fs(k, v[k])); } catch {}
+$('#onMode').onclick = (e) => { const b = e.target.closest('[data-om]'); if (!b) return; ownMode = b.dataset.om === 'own'; if (ownMode) $('#onAdv').open = true; else Object.entries(MODES[b.dataset.om]).forEach(([k, v]) => fs(k, v)); drawOpen(); };
+$('#durChips').onclick = (e) => { const b = e.target.closest('[data-dur]'); if (b) { fs('dur', b.dataset.dur); drawOpen(); } };
+$('#setupForm').addEventListener('input', () => { ownMode = false; drawOpen(); });
+$('#setupForm').addEventListener('click', (e) => { const t = e.target.closest('[data-gotab]'); if (t) setTab(t.dataset.gotab); });
+$('#qEdit').onclick = () => { const s = sets[$('#quizSel').value]; if (s) editSet(structuredClone(s), false); else setTab('bank'); };
 function quizInfo() {
   const q = quizzes.find((x) => x.id === $('#quizSel').value);
   if (!q) { $('#quizInfo').textContent = ''; return; }
   const all = q.questions.length, ok = q.questions.filter(usable).length, pass = passOf({ passPct: +$('#passPct').value || 50 }, ok);
   $('#quizInfo').textContent = `${ok} ข้อ (ข้อละ 1 คะแนน) · ผ่านเมื่อได้ ${pass} คะแนนขึ้นไป` + (all > ok ? ` · ข้ามข้อที่ยังไม่สมบูรณ์ ${all - ok} ข้อ` : '');
 }
+const editSet = (s, isNew) => { show('editor'); openEditor(s, { onSave: async (x) => { await saveSet(x); s.id = x.id; }, onClose: async () => { await loadSetup(); show('setup'); } }); if (isNew) $('#edTitle').select(); };
 function drawBank() {
   renderBank($('#bank'), sets, {
-    edit: (s, isNew) => { show('editor'); openEditor(s, { onSave: async (x) => { await saveSet(x); s.id = x.id; }, onClose: async () => { await loadSetup(); show('setup'); } }); if (isNew) $('#edTitle').select(); },
+    edit: editSet,
+    online: (id) => { setTab('open'); $('#quizSel').value = id; drawOpen(); },
+    paper: (id) => { setTab('paper'); newPaper(id); },
     save: async (s) => { await saveSet(s); await loadSetup(); },
     remove: async (id) => { try { await toTrash(DB, me, 'examSets', id, sets[id].title, sets[id]); } catch (e) { console.error(e); return toast('ลบไม่สำเร็จ — ตรวจอินเทอร์เน็ต'); } delete sets[id]; await loadSetup(); toast('ย้ายไปถังขยะแล้ว'); },
     trash: () => openTrash(DB, me, ['examSets'], () => loadSetup()),
   });
 }
 async function saveSet(s) { await DB.set(`quiz/banks/${me}/examSets/${s.id}`, JSON.parse(JSON.stringify(s))); sets[s.id] = s; }
-$('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo;
+
 
 let roomsData = null, roomUi = { subject: 'all', status: 'all' };
 async function renderOpenList() {
@@ -230,10 +252,11 @@ $('#setupForm').onsubmit = async (e) => {
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
     const rec = { title: q.title, subject: m.subject, setId: q.id, kind: EK, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
     await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
+    try { localStorage.setItem(OKEY, JSON.stringify(Object.fromEntries(OFLD.map((k) => [k, fv(k)])))); } catch {}
     openProctor(p);
     sendRoster(p);
   } catch (err) { console.error(err); toast('เปิดห้องสอบไม่สำเร็จ ลองใหม่อีกครั้ง'); }
-  b.disabled = false; b.textContent = 'เปิดห้องสอบ ›';
+  b.disabled = false; b.textContent = 'เปิดห้องสอบ';
 };
 
 /* ── รายชื่อนักเรียนจากสมุดคะแนน → ห้องสอบ (นักเรียนพิมพ์เลขประจำตัวแล้วขึ้นชื่อเอง) ── */
@@ -295,7 +318,7 @@ function renderHead() {
     : meta.sync && !meta.startedAt ? `⏳ รอครูกดเริ่ม · ${meta.duration} นาที` : meta.sync ? (meta.startedAt > DB.now() ? `🚦 กำลังนับถอยหลัง…` : `⏱ เหลือ ${mmss(syncLeft())} (เวลาร่วม)`) : `🟢 เปิดสอบ · ${meta.duration} นาที`;
   $('#pRule').innerHTML = `${meta.n} ข้อ · ${meta.duration} นาที · ผ่าน ${pass} คะแนน (${meta.passPct ?? 50}%)<br>ออกนอกจอได้ ${meta.maxLeave} ครั้ง · ${meta.shuffleQ ? 'สุ่มข้อ' : 'ไม่สุ่มข้อ'} · ${meta.shuffleC ? 'สุ่มตัวเลือก' : 'ไม่สุ่มตัวเลือก'}${meta.voidOnLeave ? ' · 🛡️ ออกนอกจอ = ตัดสิทธิ์ข้อนั้น' : ''}`
     + (meta.round ? '<br><b>เข้าได้เฉพาะคนในรายชื่อ · แก้ตัว: ได้ไม่เกินเกณฑ์ผ่าน · ซ่อม: ได้คะแนนตามจริง</b>' : '');
-  $('#closeBtn').hidden = $('#addTime').hidden = meta.state !== 'open';
+  $('#closeBtn').hidden = $('#setRoom').hidden = $('#addTime').hidden = meta.state !== 'open';
 }
 
 const answered = (u) => Object.values(ans[u] || {}).filter((v) => v != null).length;
@@ -470,6 +493,7 @@ function autoSubmit() {
   }
 }
 
+$('#setRoom').onclick = () => meta?.state === 'open' && openDlg('room');
 $('#addTime').onclick = async () => { if (meta?.state !== 'open') return; await DB.update(`quiz/exams/${pin}/meta`, { duration: (meta.duration || 0) + 5 }); log('⏱ เพิ่มเวลาให้ทุกคน 5 นาที'); };
 async function closeRoom() {
   const upd = { 'meta/state': 'closed', 'meta/closedAt': DB.now() };
@@ -499,6 +523,24 @@ function openDlg(kind) {
       <div class="row end"><button class="btn light" data-x>ยกเลิก</button><button class="btn gold" id="rvGo">เฉลยเลย</button></div>`;
     body.querySelector('[data-x]').onclick = close;
     $('#rvGo').onclick = async () => { $('#rvGo').disabled = true; await doReveal($('#rvKey').checked); close(); };
+    return;
+  }
+  if (kind === 'room') {
+    const got = Object.keys(results).length, wait = meta.sync && !meta.startedAt;
+    body.innerHTML = `<h3>ตั้งค่าห้องสอบนี้</h3><p class="muted">มีผลกับนักเรียนทุกคนในห้องทันที</p>
+      <div class="pf-two"><label class="field"><span>เวลาทำ (นาที)</span><input class="input" type="number" id="rmDur" min="1" max="300" value="${meta.duration}">${wait ? '' : '<small class="hint">เริ่มสอบแล้ว ลดเวลาได้แต่นักเรียนจะเหลือเวลาน้อยลงทันที</small>'}</label>
+      <label class="field"><span>ออกนอกจอได้ (ครั้ง)</span><input class="input" type="number" id="rmLeave" min="1" max="20" value="${meta.maxLeave}"></label>
+      <label class="field"><span>เกณฑ์ผ่าน (%)</span><input class="input" type="number" id="rmPass" min="1" max="100" value="${meta.passPct ?? 50}" ${got ? 'disabled' : ''}>${got ? '<small class="hint">มีคนส่งและตรวจแล้ว เปลี่ยนเกณฑ์ไม่ได้</small>' : ''}</label></div>
+      <label class="ex-chk"><input type="checkbox" id="rmShow" ${meta.showScore ? 'checked' : ''}><span>เห็นคะแนนทันทีที่ส่ง</span></label>
+      <div class="row end"><button class="btn light" data-x>ยกเลิก</button><button class="btn gold" id="rmGo">บันทึก</button></div>`;
+    body.querySelector('[data-x]').onclick = close;
+    $('#rmGo').onclick = async () => {
+      const c = (id, d, a, b) => Math.min(b, Math.max(a, Math.round(+$(id).value) || d)), up = { duration: c('#rmDur', meta.duration, 1, 300), maxLeave: c('#rmLeave', meta.maxLeave, 1, 20), showScore: $('#rmShow').checked };
+      if (!got) up.passPct = c('#rmPass', meta.passPct ?? 50, 1, 100);
+      if (!wait && up.duration < meta.duration && !confirm(`ลดเวลาจาก ${meta.duration} เหลือ ${up.duration} นาที คนที่ใช้เวลาเกินแล้วจะถูกส่งข้อสอบทันที ยืนยันไหม`)) return;
+      $('#rmGo').disabled = true;
+      try { await DB.update(`quiz/exams/${pin}/meta`, up); close(); toast('บันทึกแล้ว'); log('ปรับการตั้งค่าห้องสอบ', 'ok'); } catch (e) { console.error(e); $('#rmGo').disabled = false; toast('บันทึกไม่สำเร็จ ลองใหม่'); }
+    };
     return;
   }
   if (kind === 'retake') { retakeDialog(body, close); return; }
@@ -649,7 +691,7 @@ async function bookDialog(body, close) {
   draw();
 }
 
-$('#backBtn').onclick = async () => { stop(); sessionStorage.removeItem('gc_exam_pin'); await loadSetup(); show('setup'); };
+$('#backBtn').onclick = async () => { stop(); roomsData = null; ovData = null; sessionStorage.removeItem('gc_exam_pin'); await loadSetup(); show('setup'); };
 $('#csvBtn').onclick = () => {
   const pass = passOf(meta, meta.n);
   const head = ['เลขประจำตัว', 'ชื่อ', 'สถานะ', 'ตอบแล้ว', 'คะแนน', 'เต็ม', 'ผล', ...(family?.rounds ? ['คะแนนสุดท้าย (รวมแก้ตัว)'] : []), 'ออกนอกจอ (ครั้ง)', 'ถูกล็อก', 'หมายเหตุ'];

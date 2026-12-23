@@ -1,0 +1,33 @@
+/* ═════════ ตัวอักษรทั้งเว็บ (โหลดไฟล์สุดท้ายทุกหน้า) ═════════
+   ใช้แบบอักษรเดียว: Noto Sans Thai · น้ำหนัก 3 ระดับ (400 เนื้อความ / 600 ปุ่มและหัวข้อย่อย / 700 หัวเรื่อง)
+   ขนาดปรับได้จากเมนู (ก- ก+) ผ่าน --fz บน <html> */
+:root {
+  --th: 'Noto Sans Thai', 'IBM Plex Sans Thai', 'Thonburi', 'Leelawadee UI', system-ui, sans-serif;
+  --font-read: var(--th); --font-ui: var(--th); --font-display: var(--th); --font: var(--th); --head: var(--th);
+  --gc-font: var(--th); --gc-f-head: var(--th); --gc-f-body: var(--th);
+}
+html { font-size: calc(100% * var(--fz, 1)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html body, body.gc-body { font-family: var(--th); font-weight: 400; line-height: 1.65; letter-spacing: 0; }
+html body :is(h1, h2, h3, h4) { font-family: var(--th) !important; font-weight: 700 !important; line-height: 1.45; letter-spacing: 0; text-wrap: balance; }
+html body :is(button, input, select, textarea, .btn) { font-family: inherit; letter-spacing: 0; }
+html body :is(.btn, .seg button, .ex-tabs button, .chip-btn) { font-weight: 600; }
+html body :is(p, li, small, .muted, .hint, label.field > span, .field > span) { letter-spacing: 0; line-height: 1.65; }
+html body :is(.muted, .hint, small) { font-weight: 400; }
+html body .field > span { font-size: 1rem; font-weight: 600; color: #2F2752; }
+html body :is(.input, select.input, textarea.input) { font-size: max(16px, 1.02rem); font-weight: 400; }
+/* ข้อความรอง: เข้มพออ่านบนพื้นขาว */
+html body:not(.scan-body) .card :is(.muted, .hint), html body .pp-top small, html body .bk-info small { color: #564D7A; }
+
+/* ผู้ใช้คีย์บอร์ดเห็นชัดว่าอยู่ปุ่มไหน · ปุ่มยุบตามนิ้ว */
+html body :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid #FFB020; outline-offset: 2px; }
+html body :is(.btn, .px-new, .px-main, .px-sub, .pf-chip, .pf-b, .px-st):active:not(:disabled) { transform: scale(.96); }
+
+/* แถบหัว: ปุ่มที่ซ้ำกับเมนู ☰ เอาออก เหลือเฉพาะของหน้านั้น */
+.topbar .in-menu { display: none !important; }
+
+.lr-q > :first-child b, .lr-q .pill, .topbar .pill { white-space: nowrap; }
+@media (max-width: 700px) { .topbar .who, .topbar #modeBadge { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 480px) { .topbar #modeBadge { display: none; } }
+.lr-setup, .lr-card, .lr-qs, .lr-q { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.lr-setup { width: 100%; box-sizing: border-box; } .lr-q > *, .lr-card > * { min-width: 0; max-width: 100%; }
+.lr-q > :first-child { flex-wrap: wrap; } .lr-card .seg { flex-wrap: wrap; } .lr-card .seg > * { flex: 1 1 auto; }

@@ -258,7 +258,7 @@ function outfit(t) {
       low: P(LONG, '#2B2540', '#15111F') + `<path d="M92 166 L90 192 M108 166 L110 192" stroke="#F2B705" stroke-width="7"/><path d="M92 166 L90 192 M108 166 L110 192" stroke="#E8344E" stroke-width="2"/>`, feet: '#15111F' };
     // ── กีฬาสี: เสื้อกีฬามีเบอร์ กางเกงขาสั้นแถบข้าง ──
     case 'sport': return { sleeve: '#FFC83D', cuff: '#3E6CD6',
-      clip: P(NECK_V, '#FFC83D', '#D99A00') + `<path d="M48 150 V200 M152 150 V200" stroke="#3E6CD6" stroke-width="7"/><text x="100" y="186" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="17" fill="#3E6CD6">10</text>`,
+      clip: P(NECK_V, '#FFC83D', '#D99A00') + `<path d="M48 150 V200 M152 150 V200" stroke="#3E6CD6" stroke-width="7"/><text x="100" y="186" text-anchor="middle" font-family="'Noto Sans Thai', sans-serif" font-weight="700" font-size="17" fill="#3E6CD6">10</text>`,
       over: `<path d="M78 147 L100 165 L122 147" stroke="#3E6CD6" stroke-width="4" fill="none" stroke-linejoin="round"/>`,
       low: P(SHORTS, '#3E6CD6', '#24489E') + `<path d="M56 168 L52 184 M144 168 L148 184" stroke="#fff" stroke-width="3"/>`, feet: '#FFFFFF' };
     // ── เสื้อหัวใจ (วาเลนไทน์/ปีใหม่) ──

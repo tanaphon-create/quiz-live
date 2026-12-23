@@ -9,25 +9,27 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261203a">
-<link rel="stylesheet" href="css/host.css?v=20261214a">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261223b">
+<link rel="stylesheet" href="css/host.css?v=20261223b">
 <link rel="stylesheet" href="css/bright.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-<link rel="stylesheet" href="css/ghost.css?v=20261222s">
-<link rel="stylesheet" href="css/themes.css?v=20261222s">
+<link rel="stylesheet" href="css/ghost.css?v=20261223b">
+<link rel="stylesheet" href="css/themes.css?v=20261223b">
 <link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/land.css?v=20261124a">
+<link rel="stylesheet" href="css/land.css?v=20261223b">
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
 <style>.gc-wait :is(#loginBtn,#switchBtn,#gateLogin,#gateSwitch,.small-link,.gate-note){display:none!important}
 .gc-wait :is(#loginMsg,#gateMsg){font-size:0!important}.gc-wait :is(#loginMsg,#gateMsg)::before{content:'🔐 กำลังเข้าสู่ระบบอัตโนมัติ…';display:block;font-size:1.05rem;font-weight:600}</style>
-<link rel="stylesheet" href="css/game2d.css?v=20261210a">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/brand.css?v=20261222s">
-<link rel="stylesheet" href="css/fit.css?v=20261222s">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/tone.css?v=20261223a">
+<link rel="stylesheet" href="css/game2d.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/brand.css?v=20261223b">
+<link rel="stylesheet" href="css/fit.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/tone.css?v=20261223b">
+<link rel="stylesheet" href="css/type.css?v=20261223b">
+<script>try{document.documentElement.style.setProperty('--fz',localStorage.getItem('gc_fz')||1)}catch(e){}</script>
 </head>
 <body class="sky qz">
 <script>try{var t=localStorage.getItem("gc_theme");document.documentElement.dataset.theme=t||"ghost"}catch(e){document.documentElement.dataset.theme="ghost"}</script>
@@ -57,10 +59,10 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <span class="pill" id="modeBadge">กำลังเชื่อมต่อ…</span>
     <button class="btn ghost sm" id="themeBtnHome" title="เลือกธีมพื้นหลังเกม">🎨 ธีม</button>
     <button class="btn ghost sm" id="musicPickHome" title="เลือกเพลงประกอบเกม">🎼 เพลง</button>
-    <a class="btn ghost sm" href="../score-book/" title="กลับไปสมุดคะแนน">← สมุดคะแนน</a>
-    <a class="btn ghost sm" href="live.html" title="จอคะแนนกลุ่ม ปุ่มกดแข่ง สุ่มตอบ ความคิดเห็น">🖥 โหมดห้องเรียน</a>
+    <a class="btn ghost sm in-menu" href="../score-book/" title="กลับไปสมุดคะแนน">← สมุดคะแนน</a>
+    <a class="btn ghost sm in-menu" href="live.html" title="จอคะแนนกลุ่ม ปุ่มกดแข่ง สุ่มตอบ ความคิดเห็น">🖥 โหมดห้องเรียน</a>
     <span class="pill who" id="who"></span>
-    <button class="btn ghost sm" id="logoutBtn">ออกจากระบบ</button>
+    <button class="btn ghost sm in-menu" id="logoutBtn">ออกจากระบบ</button>
   </header>
   <main class="home-wrap">
     <div class="home-head">
@@ -211,10 +213,10 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   </div>
 </dialog>
 
-<script type="module" src="js/host.js?v=20261222s"></script>
-<script src="js/festival.js?v=20261222s" defer></script>
-<script src="js/ui3d.js?v=20261222s" defer></script>
-<script type="module" src="js/gc-nav.js?v=20261223a" data-here="host" data-header="header.topbar"></script>
-<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
+<script type="module" src="js/host.js?v=20261223b"></script>
+<script src="js/festival.js?v=20261223b" defer></script>
+<script src="js/ui3d.js?v=20261223b" defer></script>
+<script type="module" src="js/gc-nav.js?v=20261223b" data-here="host" data-header="header.topbar"></script>
+<script src="js/fresh.js?v=20261223b" data-build="20261223b" defer></script>
 </body>
 </html>

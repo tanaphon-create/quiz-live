@@ -9,7 +9,7 @@
 @property --paper { syntax: '<color>'; inherits: true; initial-value: #F3F0FF; }
 *, ::before, ::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body.hm { --head: 'Prompt', 'Noto Sans Thai', sans-serif; --out: cubic-bezier(.2, .8, .2, 1); --pad: clamp(18px, 4vw, 64px); margin: 0; overflow-x: clip; background: var(--paper); color: #241A4D; font: 400 17px/1.7 'IBM Plex Sans Thai Looped', 'Noto Sans Thai', sans-serif; }
+body.hm { --head: 'Noto Sans Thai', sans-serif; --out: cubic-bezier(.2, .8, .2, 1); --pad: clamp(18px, 4vw, 64px); margin: 0; overflow-x: clip; background: var(--paper); color: #241A4D; font: 400 17px/1.7 'Noto Sans Thai', sans-serif; }
 body.on { transition: --bg .7s, --bg2 .7s, --ink .45s, --acc .6s, --on .45s, --word .7s, --paper .7s; }
 button { font: inherit; color: inherit; } a { color: inherit; } ul { list-style: none; margin: 0; padding: 0; }
 [hidden] { display: none !important; }

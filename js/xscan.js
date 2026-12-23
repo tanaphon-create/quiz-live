@@ -4,10 +4,10 @@
 import { connect, isTeacher } from './db.js';
 import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
-import { readXSheet, combineReads, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261222b';
+import { readXSheet, combineReads, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261223b';
 
-import { KINDS, kindOf, kindFor, link } from './exam-kind.js?v=20261223a';
-import { sendToBook } from './to-book.js?v=20261223a';
+import { KINDS, kindOf, kindFor, link } from './exam-kind.js?v=20261223b';
+import { sendToBook } from './to-book.js?v=20261223b';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
@@ -278,7 +278,7 @@ function readAsync(img, n, manual = null, extra = {}) {
   return new Promise((res) => {
     const opt = { type: TYPE, rot: lastRot, ...extra };
     const local = () => { try { const v = readXSheet(img, n, manual, opt); if (v?.ok) lastRot = v.rot || 0; res(v); } catch (err) { console.error(err); res({ ok: false, why: 'error' }); } };
-    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261222b', import.meta.url), { type: 'module' }); } catch { W = null; }
+    try { W ||= new Worker(new URL('./xmark-worker.js?v=20261223b', import.meta.url), { type: 'module' }); } catch { W = null; }
     if (!W) return local();
     const t = setTimeout(() => { W?.terminate(); W = null; res({ ok: false, why: 'timeout' }); }, 25000);
     W.onmessage = (e) => { clearTimeout(t); if (e.data?.ok) lastRot = e.data.rot || 0; res(e.data); };

@@ -60,7 +60,7 @@ const roomSubject = (r, rooms, sets) => {
 /* ───────── หน้า "ห้องสอบ": แยกตามวิชา → ชุดข้อสอบ → ห้อง (มีสอบแก้ตัวอยู่ใต้ห้องหลัก) ───────── */
 export function roomsHtml(rooms, sets, ui) {
   const list = Object.values(rooms);
-  if (!list.length) return '<p class="bk-empty">ยังไม่มีห้องสอบ — ไปที่แท็บ “📝 เปิดห้องสอบ”</p>';
+  if (!list.length) return '<p class="bk-empty">ยังไม่มีห้องสอบออนไลน์ เปิดได้ที่แท็บ “สอบออนไลน์”</p>';
   const subjects = [...new Set(list.map((r) => roomSubject(r, rooms, sets)))].sort((a, b) => (a === NOSUBJ) - (b === NOSUBJ) || a.localeCompare(b, 'th'));
   const f = ui.subject && subjects.includes(ui.subject) ? ui.subject : 'all';
   const st = ui.status || 'all';

@@ -1,10 +1,10 @@
 // ส่งคะแนนของชุดข้อสอบกระดาษเข้าสมุดคะแนน (ใช้ร่วมกัน: หน้าสอบ · หน้าสแกนทั้งสองแบบ) — ส่งเมื่อครูกดเท่านั้น
 import { esc } from './ui.js';
-import { kindOf, CATS } from './exam-kind.js?v=20261223a';
-const css = `.tb-dlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:24px;padding:22px;color:#241A4D;background:#fff;font:400 16px/1.65 'IBM Plex Sans Thai Looped',sans-serif}.tb-dlg::backdrop{background:rgba(20,12,50,.55)}
-.tb-dlg h3{margin:0 0 2px;font:600 22px/1.45 'Prompt','Mitr',sans-serif}.tb-dlg p{margin:0 0 12px}.tb-dlg label{display:block;margin:0 0 12px;font-weight:600}.tb-dlg :is(input,select){display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 14px;border:2px solid #D8D1F0;border-radius:14px;background:#fff;color:inherit;font:500 16px/1.5 inherit;font-family:inherit}
+import { kindOf, CATS } from './exam-kind.js?v=20261223b';
+const css = `.tb-dlg{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:24px;padding:22px;color:#241A4D;background:#fff;font:400 16px/1.65 'Noto Sans Thai',sans-serif}.tb-dlg::backdrop{background:rgba(20,12,50,.55)}
+.tb-dlg h3{margin:0 0 2px;font:600 22px/1.45 'Noto Sans Thai',sans-serif}.tb-dlg p{margin:0 0 12px}.tb-dlg label{display:block;margin:0 0 12px;font-weight:600}.tb-dlg :is(input,select){display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 14px;border:2px solid #D8D1F0;border-radius:14px;background:#fff;color:inherit;font:500 16px/1.5 inherit;font-family:inherit}
 .tb-dlg ul{list-style:none;margin:0 0 14px;padding:0;border-top:1px solid #E6E1F5}.tb-dlg li{display:flex;gap:10px;justify-content:space-between;padding:9px 2px;border-bottom:1px solid #E6E1F5}.tb-dlg li em{font-style:normal;font-weight:600;text-align:right}.tb-dlg li.ok em{color:#0B7A43}.tb-dlg li.bad em{color:#B4232F}
-.tb-warn{padding:10px 14px;border-radius:14px;background:#FFF1D6;color:#6B4300}.tb-row{display:flex;gap:10px}.tb-row button{flex:1;min-height:52px;border:0;border-radius:99px;font:600 17px/1.4 'Prompt','Mitr',sans-serif;cursor:pointer;background:#ECE8F8;color:#33276B}.tb-row .go{flex:1.6;background:#0F8A55;color:#fff}.tb-row button:disabled{opacity:.6;cursor:default}`;
+.tb-warn{padding:10px 14px;border-radius:14px;background:#FFF1D6;color:#6B4300}.tb-row{display:flex;gap:10px}.tb-row button{flex:1;min-height:52px;border:0;border-radius:99px;font:600 17px/1.4 'Noto Sans Thai',sans-serif;cursor:pointer;background:#ECE8F8;color:#33276B}.tb-row .go{flex:1.6;background:#0F8A55;color:#fff}.tb-row button:disabled{opacity:.6;cursor:default}`;
 const pts = (p) => (+p?.pts === 0.5 ? 0.5 : 1), clsId = (p, s) => p.rosterCls?.[s] ?? p.classId ?? '';
 let dlg = null;
 /* p = ชุดข้อสอบ (ผลใน results), bookApi = ตัวเรียกสมุดคะแนน, onSent(info) = บันทึกว่าเคยส่งแล้ว */

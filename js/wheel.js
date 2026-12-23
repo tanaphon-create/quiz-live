@@ -37,10 +37,10 @@ export function makeWheel(cv, say, opt){
       if(String(lab).length <= 3){   // เลขสั้น ๆ: วางแบบหน้าปัดนาฬิกา หัวตั้งออกด้านนอก อ่านง่าย
         const f2 = Math.max(14, Math.min(maxFs*1.6, span*R*0.5));
         g.save(); g.rotate(mid); g.translate(R*0.7, 0); g.rotate(Math.PI/2); g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=opt.ink||'#2B2350'; if(opt.ink){ g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=6; }
-        g.font = `800 ${f2}px 'IBM Plex Sans Thai Looped','Noto Sans Thai',system-ui,sans-serif`; g.fillText(lab, 0, 2); g.restore(); return;
+        g.font = `800 ${f2}px 'Noto Sans Thai',system-ui,sans-serif`; g.fillText(lab, 0, 2); g.restore(); return;
       }
       g.save(); g.rotate(mid); g.textAlign='right'; g.textBaseline='middle'; g.fillStyle=opt.ink||'#2B2350'; if(opt.ink){ g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=6; }
-      g.font = `700 ${fs}px 'IBM Plex Sans Thai Looped','Noto Sans Thai',system-ui,sans-serif`;
+      g.font = `700 ${fs}px 'Noto Sans Thai',system-ui,sans-serif`;
       let t = String(lab); const maxW = R*0.68;
       while(g.measureText(t).width > maxW && t.length > 2) t = t.slice(0,-1);
       g.fillText(t, R-14, 1); g.restore();

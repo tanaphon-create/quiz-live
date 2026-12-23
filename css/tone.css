@@ -1,12 +1,12 @@
 /* หน้าตาเครื่องมือให้เข้าชุดกับหน้าแรก: แถบหัวสีเดียวประจำเครื่องมือ · หัวเรื่อง Prompt · ผีน้อย 3 มิติ (โหลดท้ายสุด) */
-:root { --tone: #5B3DF5; --tone-ink: #fff; --tone-acc: #FFD54A; --head: 'Prompt', 'Mitr', 'Noto Sans Thai', sans-serif; }
+:root { --tone: #5B3DF5; --tone-ink: #fff; --tone-acc: #FFD54A; --head: 'Noto Sans Thai', sans-serif; }
 html[data-tone=exam] { --tone: #C2255C; } html[data-kind=mid] { --tone: #1D4ED8; } html[data-kind=final] { --tone: #6D28D9; }
 html[data-tone=scan] { --tone: #0B6E8F; } html[data-tone=host] { --tone: #B8326A; } html[data-tone=live] { --tone: #0B7A55; } html[data-tone=learn] { --tone: #7A3FD1; } html[data-tone=wheel] { --tone: #A8480B; } html[data-tone=doc] { --tone: #0F766E; }
 body:not(.gc-body) .topbar, body .live-top, .scan-body .sc-top { background: var(--tone); color: var(--tone-ink); box-shadow: none; }
 body:not(.gc-body) .topbar { border-radius: 0; }
 body:not(.gc-body) .topbar .brand small, body:not(.gc-body) .topbar .muted, body:not(.gc-body) .topbar small, .scan-body .sc-title small { color: #ffffffd9; }
 body :is(h1, h2, h3) { font-family: var(--head); font-weight: 600; line-height: 1.45; }
-.logo .mark.gmark { background: url(../img/g3/wave.webp?v=20261223a) center / contain no-repeat !important; filter: none !important; }
+.logo .mark.gmark { background: url(../img/g3/wave.webp?v=20261223b) center / contain no-repeat !important; filter: none !important; }
 .logo.big .mark.gmark { animation: tn-bob 3.6s ease-in-out infinite !important; }
 @keyframes tn-bob { 50% { transform: translateY(-8px); } }
 

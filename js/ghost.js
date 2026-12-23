@@ -133,13 +133,13 @@ function prop(kind) {
     case 'paper': return `<g transform="translate(100 154) rotate(-6)"><rect x="-34" y="-30" width="68" height="56" rx="7" fill="#fff" stroke="${INK}" stroke-width="4"/>
       <path d="M-24 -16 h26 M-24 -4 h34 M-24 8 h22" stroke="#C9BDFF" stroke-width="4" stroke-linecap="round"/>
       <path d="M10 2 l6 7 l12 -16" stroke="#2EC4A0" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="22" y="-12" font-family="Fredoka, sans-serif" font-weight="700" font-size="15" fill="#FF5C8A" text-anchor="middle">A+</text></g>
+      <text x="22" y="-12" font-family="'Noto Sans Thai', sans-serif" font-weight="700" font-size="15" fill="#FF5C8A" text-anchor="middle">A+</text></g>
       <g transform="translate(150 124) rotate(38)"><rect x="-5" y="-30" width="10" height="44" rx="3" fill="#FFC83D" stroke="${INK}" stroke-width="3"/><path d="M-5 14 L0 24 L5 14 Z" fill="#F6D7B0" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="-5" y="-34" width="10" height="7" rx="2" fill="#FF8FB1" stroke="${INK}" stroke-width="3"/></g>`;
     case 'notebook': return `<g transform="translate(100 153)"><rect x="-40" y="-22" width="80" height="46" rx="8" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
       <rect x="-32" y="-15" width="64" height="32" rx="4" fill="#fff"/>${[-20, -8, 4, 16, 28].map((x, i) => `<rect x="${x - 4}" y="${8 - [10, 16, 12, 22, 18][i]}" width="8" height="${[10, 16, 12, 22, 18][i]}" rx="2" fill="${['#FF8FB1', '#FFC83D', '#6FD8C0', '#7C5CFF', '#FF8FB1'][i]}"/>`).join('')}
       ${[-30, -18, -6, 6, 18, 30].map((x) => `<circle cx="${x}" cy="-22" r="3.5" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`).join('')}</g>`;
     case 'cardA': return `<g><path d="M166 84 L166 50" stroke="#B07A4A" stroke-width="5" stroke-linecap="round"/><g transform="translate(166 28) rotate(8)"><rect x="-26" y="-26" width="52" height="50" rx="12" fill="#7C5CFF" stroke="${INK}" stroke-width="4"/>
-      <text x="0" y="13" font-family="Fredoka, sans-serif" font-weight="700" font-size="36" fill="#fff" text-anchor="middle">A</text></g></g>`;
+      <text x="0" y="13" font-family="'Noto Sans Thai', sans-serif" font-weight="700" font-size="36" fill="#fff" text-anchor="middle">A</text></g></g>`;
     case 'wheel': return `<g transform="translate(160 136)"><circle r="30" fill="#fff" stroke="${INK}" stroke-width="4"/>
       ${['#FF8FB1', '#FFC83D', '#6FD8C0', '#7C5CFF', '#FF9640', '#4FB3FF'].map((c, i) => { const a1 = (i * 60 - 90) * Math.PI / 180, a2 = ((i + 1) * 60 - 90) * Math.PI / 180; return `<path d="M0 0 L${(26 * Math.cos(a1)).toFixed(1)} ${(26 * Math.sin(a1)).toFixed(1)} A26 26 0 0 1 ${(26 * Math.cos(a2)).toFixed(1)} ${(26 * Math.sin(a2)).toFixed(1)} Z" fill="${c}"/>`; }).join('')}
       <circle r="7" fill="#fff" stroke="${INK}" stroke-width="3"/><path d="M0 -38 L-7 -28 L7 -28 Z" fill="#FF5C8A" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></g>`;

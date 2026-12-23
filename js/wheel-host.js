@@ -111,7 +111,7 @@ function rebuild() {
   const g = off.getContext('2d'); g.clearRect(0, 0, W, W); g.save(); g.translate(r, r);
   if (!items.length) {
     g.beginPath(); g.arc(0, 0, R0, 0, TAU); g.fillStyle = '#EEE9FF'; g.fill();
-    g.fillStyle = '#9A90C8'; g.font = `600 ${r * 0.075}px 'IBM Plex Sans Thai Looped', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#9A90C8'; g.font = `600 ${r * 0.075}px 'Noto Sans Thai', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('รอนักเรียนสแกนเข้า…', 0, -r * 0.42);
   }
   items.forEach((p, i) => {
@@ -123,7 +123,7 @@ function rebuild() {
     // ชื่อ (เขียนตามรัศมี)
     g.save(); g.rotate(a0 + seg / 2);
     const fs = Math.max(10 * dpr, Math.min(r * 0.11, (seg * R0 * 0.62) * 0.9, r * 1.25 / Math.max(4, [...p.name].length)));
-    g.font = `700 ${fs}px 'IBM Plex Sans Thai Looped', 'Fredoka', sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.font = `700 ${fs}px 'Noto Sans Thai', sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
     let t = p.name; const maxW = R0 * 0.66; while (g.measureText(t).width > maxW && t.length > 2) t = t.slice(0, -2) + '…';
     g.fillStyle = 'rgba(0,0,0,.18)'; g.fillText(t, R0 * 0.9, fs * 0.08);
     g.fillStyle = '#fff'; g.fillText(t, R0 * 0.9 - 1, 0); g.restore();

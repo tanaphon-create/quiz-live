@@ -2,7 +2,7 @@
 import { connect, TS } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TYPES, CHOICE_C, FACES, SCALE_LBL } from './learn-viz.js?v=20261222r';
+import { TYPES, CHOICE_C, FACES, SCALE_LBL } from './learn-viz.js?v=20261223b';
 
 const qs = new URLSearchParams(location.search), NK = 'gc_learn_nick';
 let DB, pin = qs.get('pin') || '', R = '', meta = null, room = [], me = null, mine = null, mineUnsub = null, curQ = -1;

@@ -3,11 +3,11 @@
 import { connect, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
-import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt, decide3, idFrom, fmtOf } from './omr.js?v=20261222a';
-import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261222a';
-import { KINDS, kindOf, link } from './exam-kind.js?v=20261223a';
-import { sendToBook } from './to-book.js?v=20261223a';
-import { writeQueue } from './wq.js?v=20261223a';
+import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt, decide3, idFrom, fmtOf } from './omr.js?v=20261223b';
+import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261223b';
+import { KINDS, kindOf, link } from './exam-kind.js?v=20261223b';
+import { sendToBook } from './to-book.js?v=20261223b';
+import { writeQueue } from './wq.js?v=20261223b';
 import { SCOREBOOK_API } from './config.js';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
@@ -64,7 +64,7 @@ function drawHub() {
       ${miss ? `<p class="hb-warn">ยังไม่ได้ใส่เฉลย ${miss} ข้อ</p>` : ''}
       <div class="hb-act"><a class="hb-go" href="${link(`${p.xsheet ? 'xscan' : 'scan'}.html?p=${encodeURIComponent(pid)}`)}">เปิดกล้องตรวจ</a><button type="button" data-send="${esc(pid)}" ${done ? '' : 'disabled'}>${p.booked?.at ? 'ส่งคะแนนอีกครั้ง' : 'ส่งเข้าสมุดคะแนน'}</button></div></article>`; }).join('')
     || `<p class="hb-empty">ยังไม่มีชุดข้อสอบในหมวด${KINDS[hubKind].name}<br>สร้างกระดาษคำตอบก่อน แล้วกลับมาสแกนที่นี่</p>`;
-  $('#hbNew').href = link(`exam.html?kind=${hubKind}&tab=paper`); $('#hbNewT').textContent = `สร้างกระดาษคำตอบ${KINDS[hubKind].name}`; $('#hbX').href = link(`xscan.html?kind=${hubKind}`);
+  $('#hbNew').href = link(`exam.html?kind=${hubKind}&tab=paper&new=1`); $('#hbNewT').textContent = `สร้างกระดาษคำตอบ${KINDS[hubKind].name}`; $('#hbX').href = link(`xscan.html?kind=${hubKind}`);
 }
 $('#hbTabs').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; hubKind = b.dataset.k; try { localStorage.setItem('gc_scan_kind', hubKind); } catch {} drawHub(); };
 $('#hbList').onclick = (e) => { const b = e.target.closest('[data-send]'); if (b) send(b.dataset.send, hubAll[b.dataset.send]); };
@@ -453,8 +453,8 @@ function idle() {
   for (const s of ids) { const c = clsOf(s) || paper.className || 'ห้อง'; (by[c] ||= [0, 0])[1]++; if (results[s]) by[c][0]++; }
   const cls = `<div class="hb-cls">${Object.entries(by).sort((a, b) => a[0].localeCompare(b[0], 'th', { numeric: true })).map(([c, [d, t]]) => `<span class="${d >= t ? 'ok' : ''}">${esc(c)} <b>${d}/${t}</b></span>`).join('')}</div>`;
   $('#scResult').innerHTML = ids.length && !left
-    ? `<div class="sr-idle"><img src="img/g3/trophy.webp?v=20261223a" alt="" width="130" height="130"><b>ตรวจครบทุกคนแล้ว</b>${cls}<button type="button" class="hb-go" id="scBook2">ส่งคะแนนเข้าสมุดคะแนน</button></div>`
-    : `<div class="sr-idle"><img src="img/g3/scan.webp?v=20261223a" alt="" width="110" height="110"><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น ระบบอ่านเลขประจำตัว ตรวจ และบันทึกให้เอง</p><small>เหลืออีก ${left} คน</small>${cls}</div>`;
+    ? `<div class="sr-idle"><img src="img/g3/trophy.webp?v=20261223b" alt="" width="130" height="130"><b>ตรวจครบทุกคนแล้ว</b>${cls}<button type="button" class="hb-go" id="scBook2">ส่งคะแนนเข้าสมุดคะแนน</button></div>`
+    : `<div class="sr-idle"><img src="img/g3/scan.webp?v=20261223b" alt="" width="110" height="110"><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น ระบบอ่านเลขประจำตัว ตรวจ และบันทึกให้เอง</p><small>เหลืออีก ${left} คน</small>${cls}</div>`;
   $('#scBook2') && ($('#scBook2').onclick = () => $('#scBook').click());
 }
 

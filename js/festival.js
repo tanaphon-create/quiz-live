@@ -146,7 +146,7 @@
   @media print{#gcFest,#gcFestFront,#gcFestHi{display:none!important}}
   #gcFestHi{position:fixed;left:50%;bottom:calc(clamp(54px,9vh,92px) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);z-index:60;
     display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:999px;background:rgba(255,255,255,.95);color:#3A2E5C;
-    box-shadow:0 10px 30px rgba(60,48,130,.22);font:600 15px/1.3 'IBM Plex Sans Thai Looped','Noto Sans Thai',system-ui,sans-serif;opacity:0;transition:opacity .4s,transform .4s;width:max-content;max-width:calc(100vw - 24px);white-space:nowrap}
+    box-shadow:0 10px 30px rgba(60,48,130,.22);font:600 15px/1.3 'Noto Sans Thai',system-ui,sans-serif;opacity:0;transition:opacity .4s,transform .4s;width:max-content;max-width:calc(100vw - 24px);white-space:nowrap}
   #gcFestHi.on{opacity:1;transform:translateX(-50%) translateY(0)}
   #gcFestHi button{border:0;background:#F1EEFC;color:#3A2E5C;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;flex:none}
   @media (max-width:700px){#gcFestHi{bottom:calc(84px + env(safe-area-inset-bottom))}}
@@ -304,7 +304,7 @@
   .gc-intro.fx .in-stage{margin-top:min(16vh,150px)}
   .gc-intro.fx .in-title{margin-top:calc(8px + min(3vh,24px))}
   .gc-intro.fx .in-bubble{background:#FFF8E6}
-  .fx-hello{display:block;margin-top:4px;font:600 clamp(15px,3.6vw,19px)/1.4 'IBM Plex Sans Thai Looped',system-ui,sans-serif}
+  .fx-hello{display:block;margin-top:4px;font:600 clamp(15px,3.6vw,19px)/1.4 'Noto Sans Thai',system-ui,sans-serif}
   .intro.fx .dawn,.intro.fx .clouds,.intro.fx .bubbles{display:none}
   .intro.fx .lk-moon{display:none}
   /* ลอยกระทง & กลางคืน: ฟ้ามืด ตัวหนังสือสว่าง */

@@ -24,7 +24,7 @@
     x.onclick = () => { b.remove(); setTimeout(() => (shown = false), 30 * 60e3); };
     if (!document.querySelector('link[href*="fit.css"]')) {   // สมุดคะแนนไม่ได้โหลด fit.css
       const c = document.createElement('style');
-      c.textContent = '#gcFresh{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 12px 9px 18px;border-radius:99px;font:600 15px/1.5 Anuphan,sans-serif;background:#2B2350;color:#fff;box-shadow:0 12px 30px rgba(20,12,60,.35)}#gcFresh button{flex:none;border:0;border-radius:99px;padding:8px 16px;font:inherit;background:#FFE08A;color:#3A2A00;cursor:pointer}#gcFresh .x{padding:8px 11px;background:none;color:#fff}@media print{#gcFresh{display:none}}';
+      c.textContent = '#gcFresh{position:fixed;left:50%;translate:-50% 0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:2000;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 12px 9px 18px;border-radius:99px;font:600 15px/1.5 "Noto Sans Thai",sans-serif;background:#2B2350;color:#fff;box-shadow:0 12px 30px rgba(20,12,60,.35)}#gcFresh button{flex:none;border:0;border-radius:99px;padding:8px 16px;font:inherit;background:#FFE08A;color:#3A2A00;cursor:pointer}#gcFresh .x{padding:8px 11px;background:none;color:#fff}@media print{#gcFresh{display:none}}';
       document.head.append(c);
     }
     document.body.append(b);

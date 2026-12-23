@@ -9,26 +9,28 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261203a">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261223b">
 <link rel="stylesheet" href="css/host.css">
-<link rel="stylesheet" href="css/live.css?v=20261125b">
-<link rel="stylesheet" href="css/gact.css?v=20261130b">
+<link rel="stylesheet" href="css/live.css?v=20261223b">
+<link rel="stylesheet" href="css/gact.css?v=20261223b">
 <link rel="stylesheet" href="css/bright.css">
 <link rel="stylesheet" href="css/cute.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-<link rel="stylesheet" href="css/ghost.css?v=20261222s">
+<link rel="stylesheet" href="css/ghost.css?v=20261223b">
 <link rel="stylesheet" href="css/readable.css">
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
 <style>.gc-wait :is(#loginBtn,#switchBtn,#gateLogin,#gateSwitch,.small-link,.gate-note){display:none!important}
 .gc-wait :is(#loginMsg,#gateMsg){font-size:0!important}.gc-wait :is(#loginMsg,#gateMsg)::before{content:'🔐 กำลังเข้าสู่ระบบอัตโนมัติ…';display:block;font-size:1.05rem;font-weight:600}</style>
-<link rel="stylesheet" href="css/ui3d.css?v=20261130b">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/brand.css?v=20261222s">
-<link rel="stylesheet" href="css/fit.css?v=20261222s">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/tone.css?v=20261223a">
+<link rel="stylesheet" href="css/ui3d.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/brand.css?v=20261223b">
+<link rel="stylesheet" href="css/fit.css?v=20261223b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/tone.css?v=20261223b">
+<link rel="stylesheet" href="css/type.css?v=20261223b">
+<script>try{document.documentElement.style.setProperty('--fz',localStorage.getItem('gc_fz')||1)}catch(e){}</script>
 </head>
 <body class="sky live-body">
 <div class="deco" aria-hidden="true"><i>☁️</i><i>⭐</i><i>💖</i><i>☁️</i><i>✨</i><i>🎈</i><i>⭐</i><i>💜</i></div>
@@ -54,13 +56,13 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <div class="logo"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small>โหมดห้องเรียน</small><span>Ghost <b>Class</b></span></span></div>
     <span class="sp"></span>
     <a class="home-link" href="./" title="เมนูรวม Ghost Class" aria-label="เมนูรวม"><img src="img/ghost.svg?v=2" alt=""></a>
-    <a class="btn ghost sm" href="../score-book/">← สมุดคะแนน</a>
-    <a class="btn ghost sm" href="host.html">🎮 เกมคำถาม</a>
+    <a class="btn ghost sm in-menu" href="../score-book/">← สมุดคะแนน</a>
+    <a class="btn ghost sm in-menu" href="host.html">🎮 เกมคำถาม</a>
   </header>
   <main class="setup-wrap">
     <div class="card setup-card">
       <h1>🖥 เปิดโหมดห้องเรียน</h1>
-      <p class="muted">จอแสดงคะแนนกลุ่ม · ปุ่มกดแข่งความไว · สุ่มตอบ · ร่วมแสดงความคิดเห็นท้ายคาบ</p>
+      <p class="muted">คะแนนกลุ่ม กดแข่ง สุ่มตอบ และแสดงความคิดเห็น</p>
       <div class="seg src-seg" id="srcSeg">
         <button data-src="book" class="on">ใช้กลุ่มจากสมุดคะแนน</button>
         <button data-src="custom">กำหนดจำนวนกลุ่มเอง</button>
@@ -76,8 +78,8 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
       </div>
       <div class="field"><span>นักเรียนเข้าห้องแบบไหน</span>
         <div class="seg src-seg" id="joinSeg">
-          <button data-join="each" class="on">👤 เข้าทีละคน (มือถือใครมือถือมัน)</button>
-          <button data-join="group">📱 กลุ่มละ 1 เครื่อง (ตัวแทนกลุ่มสแกน)</button>
+          <button data-join="each" class="on">👤 เข้าทีละคน</button>
+          <button data-join="group">📱 กลุ่มละ 1 เครื่อง</button>
         </div>
         <small class="hint" id="joinHint">นักเรียนทุกคนสแกนเข้าเอง · ตอบ ABCD ได้ทุกคนในกลุ่ม (ใช้คำตอบล่าสุดของกลุ่ม)</small></div>
       <label class="field"><span>ชื่อคาบ / หัวข้อ (แสดงบนจอ)</span><input class="input" id="liveTitle" maxlength="60" placeholder="เช่น การฟื้นฟูศิลปวิทยาการ"></label>
@@ -125,10 +127,10 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <!-- สรุปท้ายคาบ -->
 <dialog id="endDlg" class="dlg card end-dlg"><div id="endBody"></div></dialog>
 
-<script type="module" src="js/live.js?v=20261222s"></script>
-<script src="js/festival.js?v=20261222s" defer></script>
-<script src="js/ui3d.js?v=20261222s" defer></script>
-<script type="module" src="js/gc-nav.js?v=20261223a" data-here="live" data-header="header.topbar"></script>
-<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
+<script type="module" src="js/live.js?v=20261223b"></script>
+<script src="js/festival.js?v=20261223b" defer></script>
+<script src="js/ui3d.js?v=20261223b" defer></script>
+<script type="module" src="js/gc-nav.js?v=20261223b" data-here="live" data-header="header.topbar"></script>
+<script src="js/fresh.js?v=20261223b" data-build="20261223b" defer></script>
 </body>
 </html>

@@ -12,15 +12,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700;800&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/home.css?v=20261223a">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/home.css?v=20261223b">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="css/type.css?v=20261223b">
+<script>try{document.documentElement.style.setProperty('--fz',localStorage.getItem('gc_fz')||1)}catch(e){}</script>
 </head>
 <body class="hm">
 
 <section class="stage" id="stage" aria-label="หมวดเครื่องมือ ปัดซ้ายขวาเพื่อเปลี่ยน">
   <header class="top">
-    <a class="logo" href="./" aria-label="Ghost Class หน้าแรก"><img src="img/g3/wave.webp?v=20261223a" alt="" width="44" height="44"><span>Ghost Class</span></a>
+    <a class="logo" href="./" aria-label="Ghost Class หน้าแรก"><img src="img/g3/wave.webp?v=20261223b" alt="" width="44" height="44"><span>Ghost Class</span></a>
     <nav id="nav" aria-label="หมวด"></nav>
     <div class="acct" id="acct"><span id="acctTxt">กำลังตรวจสอบ…</span></div>
   </header>
@@ -54,9 +56,9 @@
   <footer>Ghost Class ใช้งานฟรี ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และโทรศัพท์</footer>
 </main>
 
-<script src="js/festival.js?v=20261222s" defer></script>
+<script src="js/festival.js?v=20261223b" defer></script>
 <script type="module">
-import { initHome } from './js/home.js?v=20261223a';
+import { initHome } from './js/home.js?v=20261223b';
 import { connect, isTeacher } from './js/db.js';
 const $ = (s) => document.querySelector(s);
 
@@ -100,6 +102,6 @@ connect({ host: true }).then((db) => { DB = db; db.onUser((u) => {
   acct.append(b);
 }); }).catch(() => { txt.textContent = 'ออฟไลน์'; });
 </script>
-<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
+<script src="js/fresh.js?v=20261223b" data-build="20261223b" defer></script>
 </body>
 </html>

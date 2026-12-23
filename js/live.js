@@ -4,8 +4,8 @@ import { SCOREBOOK_API } from './config.js';
 import { sfx, setMuted, isMuted, unlock, music, currentSong } from './sound.js';
 import { openMusicPicker } from './music-picker.js';
 import { $, $$, esc, wait, show, toast, confetti, VCOLORS, MASCOTS, mascotOf } from './ui.js';
-import { renderAvatar } from './avatar.js?v=20261222s';
-import { makeWheel } from './wheel.js?v=20261125a';
+import { renderAvatar } from './avatar.js?v=20261223b';
+import { makeWheel } from './wheel.js?v=20261223b';
 const av = (g) => renderAvatar(mascotOf(g), { bg: false });
 
 const qs = new URLSearchParams(location.search);

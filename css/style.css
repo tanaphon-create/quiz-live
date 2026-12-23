@@ -22,7 +22,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  font-family: 'Kanit', system-ui, sans-serif;
+  font-family: 'Noto Sans Thai', system-ui, sans-serif;
   color: #fff;
   background:
     radial-gradient(1200px 700px at 10% -10%, #5B2BB8 0%, transparent 60%),
@@ -72,7 +72,7 @@ img { max-width: 100%; }
 
 .card { background: var(--paper); color: var(--ink); border-radius: var(--r); box-shadow: var(--shadow); }
 .field { display: grid; gap: 6px; }
-.field > span { font-size: .85rem; color: var(--ink2); font-weight: 500; }
+.field > span { font-size: .92rem; color: var(--ink2); font-weight: 500; }
 .input {
   width: 100%; padding: .7em .9em; border-radius: 14px; border: 2px solid var(--line);
   background: #fff; color: var(--ink); outline: none; transition: border-color .15s, box-shadow .15s;
@@ -147,8 +147,8 @@ img { max-width: 100%; }
   --bg0: #120E33; --bg1: #1C1650;
   --coral: #FF6F91; --orange: #FF9F43; --mint: #3DD6A8; --sky: #4FB3FF; --lilac: #A78BFA; --butter: #FFD45E;
   --gold: #FFD45E;
-  --font-ui: 'Prompt', 'Noto Sans Thai', system-ui, sans-serif;
-  --font-display: 'Mitr', 'Prompt', system-ui, sans-serif;
+  --font-ui: 'Noto Sans Thai', system-ui, sans-serif;
+  --font-display: 'Noto Sans Thai', system-ui, sans-serif;
 }
 body {
   font-family: var(--font-ui);

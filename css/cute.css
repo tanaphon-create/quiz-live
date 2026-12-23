@@ -63,7 +63,7 @@
 .bzm { display: grid; justify-items: center; width: 92px; }
 .bzm svg { width: 80px; display: block; filter: drop-shadow(0 6px 5px rgba(60,48,130,.18)); animation: mBob 2.4s ease-in-out infinite; }
 .bzm:nth-child(2n) svg { animation-delay: -1.2s; }
-.bzm small { margin-top: -4px; background: var(--gc); color: #fff; font-weight: 600; padding: 1px 10px; border-radius: 99px; font-size: .8rem; white-space: nowrap; }
+.bzm small { margin-top: -4px; background: var(--gc); color: #fff; font-weight: 600; padding: 1px 10px; border-radius: 99px; font-size: .92rem; white-space: nowrap; }
 .bz-crowd.shake .bzm svg { animation: mShake .35s ease-in-out infinite; }
 .bz-crowd.shake .bzm:nth-child(2n) svg { animation-delay: -.17s; }
 @keyframes mShake { 25% { transform: translateY(-6px) rotate(-6deg); } 75% { transform: translateY(-2px) rotate(6deg); } }

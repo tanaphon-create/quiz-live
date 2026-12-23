@@ -10,7 +10,7 @@ select.input, input.input, textarea.input { max-width: 100%; min-width: 0; }
   body.gc-body .gc-head { gap: 8px; }
   body.gc-body .gc-head .acct { flex: 0 1 auto; min-width: 0; gap: 6px; }
   body.gc-body .gc-head .acct .pill { min-width: 0; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  body.gc-body .gc-head .acct .btn { flex: none; padding-left: 10px; padding-right: 10px; font-size: .8rem; }
+  body.gc-body .gc-head .acct .btn { flex: none; padding-left: 10px; padding-right: 10px; font-size: .92rem; }
 }
 @media (max-width: 400px) { body.gc-body .gc-logo span { font-size: 18px; } body.gc-body .gc-logo img { width: 38px; height: 38px; } }
 
@@ -47,11 +47,11 @@ body .topbar.ed-top .saved { color: #CFCBEF !important; }
   .board .rk { gap: 8px; padding: 8px 10px 8px 8px; font-size: 1rem; }
   .rk-n { width: 34px; height: 34px; } .rk-av { width: 40px; }
   .rk-s { min-width: 0; font-size: 1.15rem; }
-  .board .gain { font-size: .85rem; }
-  .fire { padding: 1px 6px; margin-left: 4px; font-size: .8rem; }
+  .board .gain { font-size: .92rem; }
+  .fire { padding: 1px 6px; margin-left: 4px; font-size: .92rem; }
   .board .rk.rl { grid-template-columns: 34px minmax(0, 84px) minmax(0, 1fr) auto auto; gap: 6px; font-size: .9rem; }
   .all-rank { padding: 8px; } .all-rank th, .all-rank td { padding: 6px 5px; font-size: .88rem; }
-  .end-tabs button { padding: 7px 11px; font-size: .85rem; }
+  .end-tabs button { padding: 7px 11px; font-size: .92rem; }
   .st-tiles { grid-template-columns: repeat(2, 1fr); } .q-call { grid-template-columns: 1fr; }
   .awards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
@@ -72,8 +72,8 @@ body .topbar.ed-top .saved { color: #CFCBEF !important; }
 @media (max-width: 640px) {
   .podium { gap: 6px; }
   .podium .pod, .podium.n4 .pod, .podium.n5 .pod { width: auto; flex: 1 1 0; }
-  .podium .pod-name, .podium.n5 .pod-name { font-size: .82rem; padding: 3px 7px; }
-  .podium.n5 .pod-col small { font-size: .72rem; }
+  .podium .pod-name, .podium.n5 .pod-name { font-size: .92rem; padding: 3px 7px; }
+  .podium.n5 .pod-col small { font-size: .84rem; }
 }
 
 /* สนามบอส */
@@ -126,7 +126,7 @@ body .topbar.ed-top .saved { color: #CFCBEF !important; }
   .vz-cloud { height: max(46vh, 300px); overflow: hidden; }
   .vs-bars { gap: 6px; height: 240px; }
 }
-@media (max-width: 640px) { .vs-avg { gap: 10px; } .vs-stars i { font-size: 1.5rem; } .vs-col b { font-size: 1.5rem; } .vs-col small { font-size: .68rem; } .vs-col span { font-size: 1.1rem; } }
+@media (max-width: 640px) { .vs-avg { gap: 10px; } .vs-stars i { font-size: 1.5rem; } .vs-col b { font-size: 1.5rem; } .vs-col small { font-size: .84rem; } .vs-col span { font-size: 1.1rem; } }
 
 /* ───── วงล้อ ───── */
 .wh-win { overflow: auto; padding: 12px; }
@@ -145,7 +145,7 @@ body .topbar.ed-top .saved { color: #CFCBEF !important; }
 @media (max-height: 480px) { .cam-off { padding: 10px; } .co-ico { display: none; } .co-btns { display: flex; } .co-card { gap: 6px; max-width: 520px; } .cam-bar { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } }
 
 /* ───── แถบแจ้งเตือนทุกหน้า + ถังขยะ ───── */
-#gcFresh, #gcNet { position: fixed; left: 50%; translate: -50% 0; z-index: 2000; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 9px 12px 9px 18px; border-radius: 99px; font: 600 15px/1.5 'IBM Plex Sans Thai Looped', 'Anuphan', sans-serif; box-shadow: 0 12px 30px rgba(20,12,60,.35); }
+#gcFresh, #gcNet { position: fixed; left: 50%; translate: -50% 0; z-index: 2000; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 9px 12px 9px 18px; border-radius: 99px; font: 600 15px/1.5 'Noto Sans Thai', sans-serif; box-shadow: 0 12px 30px rgba(20,12,60,.35); }
 #gcFresh { bottom: calc(14px + env(safe-area-inset-bottom)); background: #2B2350; color: #fff; }
 #gcFresh button { flex: none; border: 0; border-radius: 99px; padding: 8px 16px; font: inherit; background: #FFE08A; color: #3A2A00; cursor: pointer; }
 #gcFresh .x { padding: 8px 11px; background: transparent; color: #fff; }

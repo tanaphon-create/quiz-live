@@ -2,10 +2,10 @@
    ภาษาไทย = IBM Plex Sans Thai Looped (แบบมีหัว อ่านง่ายสำหรับนักเรียน)
    ตัวเลข/อังกฤษในหัวข้อใหญ่ = Fredoka (กลม ชัด น่ารัก) */
 :root {
-  --font-read: 'IBM Plex Sans Thai Looped', 'Noto Sans Thai Looped', 'Noto Sans Thai', system-ui, sans-serif;
+  --font-read: 'Noto Sans Thai', system-ui, sans-serif;
   --font-ui: var(--font-read);
-  --font-display: 'Fredoka', var(--font-read);
-  --gc-font: 'Fredoka', var(--font-read);
+  --font-display: 'Noto Sans Thai', var(--font-read);
+  --gc-font: 'Noto Sans Thai', var(--font-read);
 }
 body, .gc-body { font-family: var(--font-read); line-height: 1.6; letter-spacing: .005em; -webkit-font-smoothing: antialiased; }
 input, button, select, textarea { font-family: inherit; }

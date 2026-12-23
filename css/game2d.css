@@ -17,7 +17,7 @@
 
 .say-b { position: absolute; bottom: calc(100% - 14px); left: 50%; translate: -50% 0; z-index: 4; pointer-events: none;
   max-width: 150px; padding: 5px 12px; border-radius: 16px; background: #fff; color: #2A2560; border: 2.5px solid #2A2560;
-  font: 600 .95rem/1.5 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 600 .95rem/1.5 'Noto Sans Thai', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   animation: g2Pop .32s cubic-bezier(.3, 1.6, .5, 1) both; }
 .say-b::after { content: ''; position: absolute; top: 100%; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
   background: #fff; border: solid #2A2560; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
@@ -56,7 +56,7 @@ html.gc-lite dialog[open] { animation: none; }
 .locker-inside::after { content: '✦'; position: absolute; top: 6%; right: 12%; color: #FF9EC0; font-size: 1.1rem; }
 .me-av { width: 86%; margin: 0 0 6% 0; filter: none; }
 .name-plate { top: auto; bottom: -18px; padding: 3px 18px; border-radius: 999px; background: #fff; color: #2A2560; border: 2.5px solid #2A2560;
-  font: 500 1rem/1.5 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; box-shadow: none; max-width: 80vw; }
+  font: 500 1rem/1.5 'Noto Sans Thai', sans-serif; box-shadow: none; max-width: 80vw; }
 .locker-scene .mode-badge { z-index: 2; }
 .wait-msg { bottom: -2px; font-size: .9rem; }
 .locker-scene + .closet { margin-top: 18px; }
@@ -69,13 +69,13 @@ html.gc-lite dialog[open] { animation: none; }
 .locker-scene .mode-badge { position: static; transform: none; order: -1; margin-bottom: -14px; }
 .wait-msg { position: static; order: 2; padding: 0; }
 .me-av { width: 80%; margin-bottom: 8%; }
-@media (max-height: 700px) { .my-locker { width: min(44vw, 170px); } .locker-scene { gap: 22px; padding-top: 8px; } .wait-msg { font-size: .82rem; } }
+@media (max-height: 700px) { .my-locker { width: min(44vw, 170px); } .locker-scene { gap: 22px; padding-top: 8px; } .wait-msg { font-size: .92rem; } }
 
 /* ตู้เสื้อผ้า: แท็บชุดเทศกาลมีชื่อใต้รูป */
 .opt-grid.sets { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 .opt.set { aspect-ratio: auto; display: grid; justify-items: center; gap: 0; padding: 4px 4px 6px; }
 .opt.set svg { width: 100%; height: auto; aspect-ratio: 1; }
-.opt.set small { font: 500 .74rem/1.3 'Mitr', 'IBM Plex Sans Thai Looped', sans-serif; color: #2A2560; white-space: nowrap; }
+.opt.set small { font: 500 .88rem/1.3 'Noto Sans Thai', sans-serif; color: #2A2560; white-space: nowrap; }
 
 /* ═════════ อ่านง่ายบนโปรเจกเตอร์ ═════════
    สีปุ่มคำตอบเข้มขึ้นให้ตัวหนังสือขาวอ่านออก (คอนทราสต์ ≥ 3.6:1 เดิม 2.0–3.0:1) — ใช้ทั้งจอครูและมือถือ สีจึงตรงกัน */

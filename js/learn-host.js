@@ -3,7 +3,7 @@
 import { connect, TS, isTeacher } from './db.js';
 import { sfx, unlock } from './sound.js';
 import { $, $$, esc, show, toast, confetti } from './ui.js';
-import { TYPES, tally, vizHtml, layoutCloud, CHOICE_C } from './learn-viz.js?v=20261222r';
+import { TYPES, tally, vizHtml, layoutCloud, CHOICE_C } from './learn-viz.js?v=20261223b';
 
 const qs = new URLSearchParams(location.search);
 let DB = null, authed = '', anon = false, qList = [], saved = {};

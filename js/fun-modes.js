@@ -1,5 +1,5 @@
 // โหมดสนุก ๆ: ปราบบอส · เดิมพัน · แข่งจรวด (ใช้ทั้งจอครูและมือถือนักเรียน)
-import { MODES } from './ui.js?v=20261203a';
+import { MODES } from './ui.js?v=20261223b';
 const INK = '#3A2E5C';
 
 Object.assign(MODES, {
