@@ -5,6 +5,10 @@ import { sfx, unlock } from './sound.js';
 import { $, esc, show, toast } from './ui.js';
 import { TH, readSheet, readSheet2, readSheet3, idLenOf, cropMM, toGray, findSheet, readQrAt, decide3, idFrom, fmtOf } from './omr.js?v=20261222a';
 import { warpSheet, renderMarked, toBlob, driveSave, drivePing, folderName, fileName, termTxt } from './scan-mark.js?v=20261222a';
+import { KINDS, kindOf, link } from './exam-kind.js?v=20261223a';
+import { sendToBook } from './to-book.js?v=20261223a';
+import { writeQueue } from './wq.js?v=20261223a';
+import { SCOREBOOK_API } from './config.js';
 const clsOf = (sid) => paper.classes?.[paper.rosterCls?.[sid]] || (paper.rosterCls ? '' : paper.className) || '';
 // นับเฉพาะห้องที่มีคนส่งแล้ว (ชุดที่ใช้ทุกห้องที่สอน)
 const doneN = () => Object.keys(results).filter((s) => paper?.roster?.[s]).length;   // ไม่นับเลขที่ครูพิมพ์เองนอกรายชื่อ
@@ -27,12 +31,55 @@ async function onUser(u) {
 $('#loginBtn').onclick = async () => { if (!(await ready)) return; try { await DB.signIn(); } catch (e) { $('#loginMsg').textContent = e.code === 'auth/popup-closed-by-user' ? '' : 'ล็อกอินไม่สำเร็จ ลองใหม่อีกครั้ง'; } };
 $('#switchBtn').onclick = () => DB.signOut();
 
+/* ───────── เน็ตหลุดก็ตรวจต่อได้: คะแนนเข้าคิวในเครื่องก่อน แล้วส่งเอง ───────── */
+const WQ = writeQueue({ db: () => DB, me: () => me, onState: (n) => { const b = $('#scNet'); b.hidden = !n; b.textContent = navigator.onLine === false ? `ออฟไลน์ ตรวจต่อได้ เก็บไว้ในเครื่อง ${n} คน` : `กำลังส่งคะแนนที่ค้าง ${n} คน…`; } });
+const RES = () => `quiz/banks/${me}/papers/${PID}/results/`;
+async function bookApi(body) {
+  const tok = DB.mode === 'firebase' ? await DB.user().getIdToken() : 'local-test';
+  const r = await fetch(SCOREBOOK_API, { method: 'POST', body: JSON.stringify({ ...body, idToken: tok }) }), j = await r.json(); if (!j.ok) throw j; return j;
+}
+const send = (pid, p, res) => sendToBook({ pid, p, results: res, bookApi, onSent: (b) => { p.booked = b; DB.set(`quiz/banks/${me}/papers/${pid}/booked`, b).catch(() => {}); if (!PID) drawHub(); } });
+$('#scBook').onclick = () => { if (paper) send(PID, paper, results); };
+
+/* ───────── หน้ารวมสแกน: เลือกชุดข้อสอบ แยกกลางภาค / ปลายภาค / นอกตาราง ───────── */
+let hubAll = {}, hubKind = { term: 'mid', mid: 'mid', final: 'final', quiz: 'quiz' }[qs.get('kind')] || '';
+async function hub() {
+  show('hub'); WQ.flush();
+  try { hubAll = (await DB.get(`quiz/banks/${me}/papers`)) || {}; } catch (e) { console.warn(e); $('#hbList').innerHTML = '<p class="hb-empty">โหลดไม่ได้ ตรวจอินเทอร์เน็ตแล้วรีเฟรช</p>'; return; }
+  if (!hubKind) { try { hubKind = localStorage.getItem('gc_scan_kind') || ''; } catch {} }
+  const has = (k) => Object.values(hubAll).some((p) => p && kindOf(p) === k);
+  if (!KINDS[hubKind]) hubKind = Object.entries(hubAll).sort((a, b) => (b[1]?.createdAt || 0) - (a[1]?.createdAt || 0)).map(([, p]) => p && kindOf(p))[0] || 'mid';
+  if (qs.get('kind') === 'term' && !has('mid') && has('final')) hubKind = 'final';
+  drawHub();
+}
+function drawHub() {
+  const list = Object.entries(hubAll).filter(([, p]) => p?.roster || p?.n).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0)), cnt = (k) => list.filter(([, p]) => kindOf(p) === k).length;
+  $('#hbTabs').innerHTML = Object.entries(KINDS).map(([k, v]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === hubKind}">${v.short}<small>${cnt(k)}</small></button>`).join('');
+  $('#hbList').innerHTML = list.filter(([, p]) => kindOf(p) === hubKind).map(([pid, p]) => {
+    const res = p.results || {}, by = {}; for (const s of Object.keys(p.roster || {})) { const c = p.classes?.[p.rosterCls?.[s]] || p.className || 'ห้อง'; (by[c] ||= [0, 0])[1]++; if (res[s]) by[c][0]++; }
+    const all = Object.values(by), cls = p.clsSel ? Object.entries(by) : Object.entries(by).filter(([, v]) => v[0]), done = all.reduce((t, v) => t + v[0], 0), tot = (cls.length ? cls.map((x) => x[1]) : all).reduce((t, v) => t + v[1], 0), miss = (p.key || []).filter((k) => k < 0).length;
+    return `<article class="hb-card"><div class="hb-t"><b>${esc(p.title)}</b><small>${esc([p.subjCode, p.subject].filter(Boolean).join(' ') || 'ไม่ระบุวิชา')} · ${p.n} ข้อ · ${p.xsheet ? 'แถบน้ำตาล' : 'กระดาษของระบบ'}</small></div>
+      <div class="hb-n"><b>${done}</b>/${tot}</div><div class="hb-bar"><i style="width:${tot ? done / tot * 100 : 0}%"></i></div>
+      ${cls.length ? `<div class="hb-cls">${cls.sort((a, b) => a[0].localeCompare(b[0], 'th', { numeric: true })).map(([c, [d, t]]) => `<span class="${d >= t ? 'ok' : ''}">${esc(c)} <b>${d}/${t}</b></span>`).join('')}</div>` : ''}
+      ${miss ? `<p class="hb-warn">ยังไม่ได้ใส่เฉลย ${miss} ข้อ</p>` : ''}
+      <div class="hb-act"><a class="hb-go" href="${link(`${p.xsheet ? 'xscan' : 'scan'}.html?p=${encodeURIComponent(pid)}`)}">เปิดกล้องตรวจ</a><button type="button" data-send="${esc(pid)}" ${done ? '' : 'disabled'}>${p.booked?.at ? 'ส่งคะแนนอีกครั้ง' : 'ส่งเข้าสมุดคะแนน'}</button></div></article>`; }).join('')
+    || `<p class="hb-empty">ยังไม่มีชุดข้อสอบในหมวด${KINDS[hubKind].name}<br>สร้างกระดาษคำตอบก่อน แล้วกลับมาสแกนที่นี่</p>`;
+  $('#hbNew').href = link(`exam.html?kind=${hubKind}&tab=paper`); $('#hbNewT').textContent = `สร้างกระดาษคำตอบ${KINDS[hubKind].name}`; $('#hbX').href = link(`xscan.html?kind=${hubKind}`);
+}
+$('#hbTabs').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; hubKind = b.dataset.k; try { localStorage.setItem('gc_scan_kind', hubKind); } catch {} drawHub(); };
+$('#hbList').onclick = (e) => { const b = e.target.closest('[data-send]'); if (b) send(b.dataset.send, hubAll[b.dataset.send]); };
+
 async function start() {
-  show('scan');
-  paper = PID ? await DB.get(`quiz/banks/${me}/papers/${PID}`) : null;
-  if (!paper) { $('#scTitle').textContent = 'ไม่พบชุดข้อสอบนี้'; $('#scSub').textContent = 'เปิดจากหน้า สอบนอกตาราง → ข้อสอบกระดาษ'; return; }
+  if (!PID) return hub();
+  show('scan'); $('#scBack').href = link('scan.html');
+  const CK = `scan.paper.${PID}`;   // สำเนาชุดข้อสอบในเครื่อง: เปิดตอนเน็ตไม่ดีก็ตรวจได้
+  try { paper = await Promise.race([DB.get(`quiz/banks/${me}/papers/${PID}`), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 9000))]); if (paper) { try { const { questions, ...slim } = paper; localStorage.setItem(CK, JSON.stringify(slim)); } catch {} } }
+  catch (e) { console.warn('paper', e); try { paper = JSON.parse(localStorage.getItem(CK) || 'null'); } catch {} }
+  if (paper?.xsheet) return location.replace(link(`xscan.html?p=${encodeURIComponent(PID)}`));
+  if (!paper) { $('#scTitle').textContent = 'ไม่พบชุดข้อสอบนี้'; $('#scSub').textContent = 'กด ‹ เพื่อเลือกชุดข้อสอบ'; return; }
   $('#scTitle').textContent = paper.title; $('#scSub').textContent = `${paper.className} · ${paper.n} ข้อ${PTS() === 0.5 ? ' · หาร 2' : ''}`;
-  DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = v || {}; count(); });
+  DB.on(`quiz/banks/${me}/papers/${PID}/results`, (v) => { results = { ...(v || {}), ...WQ.local(RES()) }; count(); });
+  results = { ...(paper.results || {}), ...WQ.local(RES()) }; WQ.flush();
   DB.on(`quiz/banks/${me}/papers/${PID}/key`, (k) => { if (k) { paper.key = k; if (cur) { cur.score = grade(cur.ans); drawResult(); } } });
   loadDrive(); idle(); startCam();
 }
@@ -47,6 +94,7 @@ async function startCam() {
     const v = $('#scVideo'); v.srcObject = stream; await v.play();
     const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {};
     if (caps.focusMode?.includes?.('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    if (caps.zoom?.max >= 1.5) { const z = $('#scZoom'), mn = Math.max(1, caps.zoom.min || 1); let x = mn; z.hidden = false; z.onclick = () => { x = x > mn ? mn : Math.min(2, caps.zoom.max); z.textContent = x > mn ? 'ซูม 2×' : 'ซูม 1×'; track.applyConstraints({ advanced: [{ zoom: x }] }).catch(() => {}); }; }
     if (caps.torch) { $('#scTorch').hidden = false; let on = false; $('#scTorch').onclick = () => { on = !on; track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }; }
     $('#scOff').hidden = true; loop();
   } catch (e) { console.warn(e); $('#scOff').hidden = false; }
@@ -265,7 +313,9 @@ async function save() {
   unlock();
   const c = cur;
   try {
-    await DB.set(`quiz/banks/${me}/papers/${PID}/results/${c.sid}`, { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}), ...(c.offRoster ? { offRoster: true } : {}) });
+    const rec = { sid: c.sid, name: c.name, ans: c.ans, score: c.score, at: Date.now(), ...(c.edited ? { edited: true } : {}), ...(c.picked ? { picked: true } : {}), ...(c.offRoster ? { offRoster: true } : {}) };
+    const p = WQ.set(RES() + c.sid, rec); results = { ...results, [c.sid]: rec }; count();   // เก็บลงเครื่องทันที ไม่ต้องรอเน็ต
+    p.then((ok) => { if (!ok) { results = { ...results, [c.sid]: { ...rec, pending: true } }; toast('เน็ตไม่ดี เก็บคะแนนไว้ในเครื่องแล้ว จะส่งให้เอง', 3000); } });
     c.saved = true; savedSig = lastSig; lockUntil = Date.now() + (c.ver === 3 ? 350 : 1800); sfx.correct(); drawResult(); hint('✅ บันทึกแล้ว — ส่องแผ่นต่อไปได้เลย');
     if (drv.auto && drv.api && c.warp && c.drive !== 'ok') toDrive(c);   // อยู่ในคิวแล้ว = แทนที่ด้วยภาพล่าสุด
   } catch (e) { console.error(e); toast('บันทึกไม่สำเร็จ — ตรวจอินเทอร์เน็ต', 4000); }
@@ -398,8 +448,14 @@ function openDrive() {
 }
 $('#scDrive').onclick = () => { if (paper) openDrive(); };
 function idle() {
-  const left = paper ? activeIds().filter((s) => !results[s]).length : 0;
-  $('#scResult').innerHTML = `<div class="sr-idle"><div class="sr-big">📄</div><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น · ระบบอ่านเลขประจำตัวที่ฝน ตรวจคำตอบที่ฝนกับเฉลย และบันทึกให้เอง</p>${paper ? `<small>เหลืออีก ${left} คนที่ยังไม่ได้ตรวจ</small>` : ''}</div>`;
+  if (!paper) return;
+  const ids = activeIds(), left = ids.filter((s) => !results[s]).length, by = {};
+  for (const s of ids) { const c = clsOf(s) || paper.className || 'ห้อง'; (by[c] ||= [0, 0])[1]++; if (results[s]) by[c][0]++; }
+  const cls = `<div class="hb-cls">${Object.entries(by).sort((a, b) => a[0].localeCompare(b[0], 'th', { numeric: true })).map(([c, [d, t]]) => `<span class="${d >= t ? 'ok' : ''}">${esc(c)} <b>${d}/${t}</b></span>`).join('')}</div>`;
+  $('#scResult').innerHTML = ids.length && !left
+    ? `<div class="sr-idle"><img src="img/g3/trophy.webp?v=20261223a" alt="" width="130" height="130"><b>ตรวจครบทุกคนแล้ว</b>${cls}<button type="button" class="hb-go" id="scBook2">ส่งคะแนนเข้าสมุดคะแนน</button></div>`
+    : `<div class="sr-idle"><img src="img/g3/scan.webp?v=20261223a" alt="" width="110" height="110"><b>ส่องกระดาษคำตอบทีละแผ่น</b><p>วางบนโต๊ะที่สว่าง ให้เห็นทั้งแผ่น ระบบอ่านเลขประจำตัว ตรวจ และบันทึกให้เอง</p><small>เหลืออีก ${left} คน</small>${cls}</div>`;
+  $('#scBook2') && ($('#scBook2').onclick = () => $('#scBook').click());
 }
 
 /* ───────── รายชื่อ / เช็คชื่อ ───────── */

@@ -9,18 +9,23 @@ const u = (p) => new URL(p, ROOT).href;
 const here = me?.dataset.here || '';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
+const kindNow = new URLSearchParams(location.search).get('kind');
+const HERE = here === 'exam' ? (kindNow === 'mid' || kindNow === 'final' ? kindNow : 'exam') : here;
+const IMG = (n) => u(`img/g3/${n}.webp?v=20261223a`);
 const GROUPS = [
-  { t: '📒 งานประจำ', items: [
-    { id: 'book', pose: 'score', tc: '#7C5CFF', ic: '📒', name: 'สมุดคะแนน', sub: 'คะแนน · เช็คชื่อ · คะแนนเสริม · Google Sheet', href: new URL('score-book/', SITE).href },
-    { id: 'exam', pose: 'exam', tc: '#E0457F', ic: '📝', name: 'สอบนอกตาราง', sub: 'คลังข้อสอบ · เปิดห้องสอบ · คุมสอบ · ข้อสอบกระดาษ', href: u('exam.html') },
-    { id: 'scan', pose: 'search', tc: '#3B9BFF', ic: '📷', name: 'สแกนตรวจข้อสอบกระดาษ', sub: 'ใช้กล้องมือถือตรวจกระดาษคำตอบ', href: u('scan.html') },
-    { id: 'docscan', pose: 'book', tc: '#22B8A0', ic: '📄', name: 'สแกนเอกสาร', sub: 'จับกรอบกระดาษอัตโนมัติ · บันทึกเป็นรูป / PDF', href: u('docscan.html') },
+  { t: 'คะแนนและการสอบ', items: [
+    { id: 'book', im: 'book', name: 'สมุดคะแนน', sub: 'คะแนน เช็คชื่อ คะแนนเสริม', href: new URL('score-book/', SITE).href },
+    { id: 'mid', im: 'term', name: 'สอบกลางภาค', sub: 'ทำกระดาษคำตอบ ตรวจ ส่งคะแนน', href: u('exam.html?kind=mid') },
+    { id: 'final', im: 'trophy', name: 'สอบปลายภาค', sub: 'ทำกระดาษคำตอบ ตรวจ ส่งคะแนน', href: u('exam.html?kind=final') },
+    { id: 'exam', im: 'exam', name: 'สอบนอกตาราง', sub: 'คลังข้อสอบ ห้องสอบออนไลน์', href: u('exam.html?kind=quiz') },
+    { id: 'scan', im: 'scan', name: 'สแกนตรวจข้อสอบ', sub: 'ตรวจกระดาษคำตอบด้วยกล้อง', href: u('scan.html') },
+    { id: 'docscan', im: 'docscan', name: 'สแกนเอกสาร', sub: 'ถ่ายเอกสารเก็บเป็น PDF', href: u('docscan.html') },
   ] },
-  { t: '🎮 สอนในห้อง', items: [
-    { id: 'host', pose: 'game', tc: '#FF5C8A', ic: '🎮', name: 'เกมคำถาม', sub: 'แข่งตอบเรียลไทม์บนจอ', href: u('host.html') },
-    { id: 'live', pose: 'abcd', tc: '#1FBF8F', ic: '🖥', name: 'โหมดห้องเรียน', sub: 'ตอบเป็นกลุ่ม · กดแข่ง · ความคิดเห็น', href: u('live.html') },
-    { id: 'learn', pose: 'chat', tc: '#A66BFF', ic: '💬', name: 'โหมดจัดการเรียนรู้', sub: 'ถาม–ตอบสด · เมฆคำ · ให้คะแนน', href: u('learn.html') },
-    { id: 'wheel', pose: 'wheel', tc: '#FF9F43', ic: '🎡', name: 'วงล้อมหาสนุก', sub: 'สุ่มชื่อด้วยวงล้อ', href: u('wheel.html') },
+  { t: 'สอนในห้อง', items: [
+    { id: 'host', im: 'teach', name: 'เกมคำถาม', sub: 'แข่งตอบสดบนจอ', href: u('host.html') },
+    { id: 'live', im: 'live', name: 'โหมดห้องเรียน', sub: 'ตอบเป็นกลุ่ม กดแข่ง', href: u('live.html') },
+    { id: 'learn', im: 'learn', name: 'โหมดจัดการเรียนรู้', sub: 'ถามตอบสด เมฆคำ', href: u('learn.html') },
+    { id: 'wheel', im: 'wheel', name: 'วงล้อสุ่มชื่อ', sub: 'สุ่มเรียกนักเรียน', href: u('wheel.html') },
   ] },
 ];
 const STUDENT = [
@@ -36,21 +41,17 @@ const css = `
 .gcn-veil{position:fixed;inset:0;z-index:9998;background:rgba(20,10,50,.35);backdrop-filter:blur(2px);opacity:0;transition:opacity .2s}
 .gcn-panel{position:fixed;z-index:9999;top:0;left:0;bottom:0;width:min(380px,92vw);background:#FBFAFF;color:#241a4d;box-shadow:12px 0 40px -12px rgba(30,10,90,.45);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .25s cubic-bezier(.2,.8,.2,1);font-family:inherit}
 .gcn-open .gcn-veil{opacity:1}.gcn-open .gcn-panel{transform:none}
-.gcn-head{display:flex;align-items:center;gap:10px;padding:16px 14px 14px;color:#fff;background:radial-gradient(1.2px 1.2px at 20% 30%,#fff 60%,transparent 61%),radial-gradient(1px 1px at 62% 70%,#fff 60%,transparent 61%),radial-gradient(1.4px 1.4px at 80% 24%,#FFE9A8 60%,transparent 61%),linear-gradient(160deg,#1B1840,#2A2560)}
-.gcn-head img{width:38px;height:38px;filter:drop-shadow(0 0 8px #FFE7A0aa)}.gcn-head b{font:600 20px Fredoka,Mitr,sans-serif}.gcn-head b i{font-style:normal;color:#FFD45C}
+.gcn-head{display:flex;align-items:center;gap:10px;padding:16px 14px 14px;color:#fff;background:#5B3DF5}
+.gcn-head img{width:48px;height:48px;object-fit:contain}.gcn-head b{font:600 20px Fredoka,Mitr,sans-serif}.gcn-head b i{font-style:normal;color:#FFD45C}
 .gcn-x{margin-left:auto;width:36px;height:36px;border-radius:11px;border:0;background:#ffffff1f;color:#fff;font-size:18px;cursor:pointer}
 .gcn-body{flex:1;overflow-y:auto;padding:6px 12px 12px;overscroll-behavior:contain}
-.gcn-g{margin:12px 0 4px;font-size:12.5px;font-weight:700;color:#7a6fa8;letter-spacing:.2px}
+.gcn-g{margin:14px 0 4px;font-size:14px;font-weight:700;color:#5F5788;letter-spacing:.2px}
 .gcn-a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:13px;text-decoration:none;color:inherit;transition:background .12s}
 .gcn-a:hover{background:#F0ECFF}
-.gcn-a .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:#F1EEFF;font-size:18px;flex:none;position:relative}
-.gcn-a .ic.gh{background:linear-gradient(155deg,color-mix(in srgb,var(--tc) 16%,#fff),color-mix(in srgb,var(--tc) 34%,#fff));box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--tc) 22%,transparent)}
-.gcn-a .ic.gh svg{width:46px;height:46px;transform:translateY(-5px);transition:transform .3s cubic-bezier(.34,1.6,.5,1)}
-.gcn-a .ic.gh .gh-shadow{display:none}.gcn-a .ic.gh .gh-fx{display:none}
-.gcn-a:hover .ic.gh svg{transform:translateY(-8px) scale(1.08) rotate(-4deg)}
-.gcn-a.on .ic.gh{background:#ffffff38;box-shadow:none}
-.gcn-a b{display:block;font-size:15px}.gcn-a small{display:block;font-size:12px;color:#7d75a3;line-height:1.35}
-.gcn-a.on{background:linear-gradient(135deg,#6C4DFF,#9D7BFF);color:#fff}.gcn-a.on small{color:rgba(255,255,255,.85)}.gcn-a.on .ic{background:rgba(255,255,255,.22)}
+.gcn-a .ic{width:52px;height:52px;flex:none;display:grid;place-items:center}.gcn-a .ic img{width:52px;height:52px;object-fit:contain;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.gcn-a:hover .ic img{transform:translateY(-3px)}
+.gcn-a b{display:block;font:600 16px/1.45 Prompt,Mitr,sans-serif}.gcn-a small{display:block;font-size:13px;color:#5F5788;line-height:1.35}
+.gcn-a.on{background:#5B3DF5;color:#fff}.gcn-a.on small{color:rgba(255,255,255,.85)}
 .gcn-home{margin-top:6px}
 .gcn-stu{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .gcn-stu button{border:1px solid #E4DEFA;background:#fff;border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;color:#4b3aa8;cursor:pointer}
@@ -72,7 +73,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function build() {
   if (window.__gcNav) return; window.__gcNav = true;
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
-  const btn = el(`<button type="button" class="gcn-btn" aria-haspopup="dialog" aria-expanded="false" title="เมนูครู — ไปเครื่องมืออื่น"><img src="${u('img/ghost.svg?v=2')}" alt=""><span class="gcn-bars" aria-hidden="true">☰</span><span class="gcn-t">เมนู</span></button>`);
+  const btn = el(`<button type="button" class="gcn-btn" aria-haspopup="dialog" aria-expanded="false" title="เมนูครู — ไปเครื่องมืออื่น"><img src="${IMG('wave')}" alt=""><span class="gcn-bars" aria-hidden="true">☰</span><span class="gcn-t">เมนู</span></button>`);
   // แทนปุ่มผี “กลับเมนูรวม” เดิมทุกจุดด้วยปุ่มเมนูนี้ (หน้าจอคุมสอบ/จอเกมที่ไม่มีปุ่มกลับ ก็จะไม่มีปุ่มเมนู กันกดออกกลางคัน)
   const buttons = [];
   const place = () => {
@@ -83,11 +84,11 @@ function build() {
   const wrap = el(`<div class="gcn" hidden>
     <div class="gcn-veil"></div>
     <aside class="gcn-panel" role="dialog" aria-modal="true" aria-label="เมนูครู">
-      <div class="gcn-head"><img src="${u('img/ghost.svg?v=2')}" alt=""><b>Ghost <i>Class</i></b><button class="gcn-x" type="button" aria-label="ปิดเมนู">✕</button></div>
+      <div class="gcn-head"><img src="${IMG('wave')}" alt=""><b>Ghost <i>Class</i></b><button class="gcn-x" type="button" aria-label="ปิดเมนู">✕</button></div>
       <nav class="gcn-body">
-        <a class="gcn-a gcn-home${here === 'hub' ? ' on' : ''}" href="${u('./')}"><span class="ic" data-pose="wave" style="--tc:#8C7BFF">🏠</span><span><b>หน้าหลัก</b><small>เมนูรวม · ธีมทั้งเว็บ</small></span></a>
-        ${GROUPS.map((g) => `<div class="gcn-g">${g.t}</div>${g.items.map((i) => `<a class="gcn-a${i.id === here ? ' on' : ''}" href="${i.href}"${i.id === here ? ' aria-current="page"' : ''}><span class="ic" data-pose="${i.pose}" style="--tc:${i.tc}">${i.ic}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></a>`).join('')}`).join('')}
-        <div class="gcn-g">🔗 ลิงก์ให้นักเรียน <small style="font-weight:500">(กดเพื่อคัดลอก)</small></div>
+        <a class="gcn-a gcn-home${here === 'hub' ? ' on' : ''}" href="${u('./')}"><span class="ic"><img src="${IMG('wave')}" alt=""></span><span><b>หน้าหลัก</b><small>เครื่องมือทั้งหมดและธีม</small></span></a>
+        ${GROUPS.map((g) => `<div class="gcn-g">${g.t}</div>${g.items.map((i) => `<a class="gcn-a${i.id === HERE ? ' on' : ''}" href="${i.href}"${i.id === HERE ? ' aria-current="page"' : ''}><span class="ic"><img src="${IMG(i.im)}" alt="" loading="lazy"></span><span><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span></a>`).join('')}`).join('')}
+        <div class="gcn-g">ลิงก์ให้นักเรียน <small style="font-weight:500">(กดเพื่อคัดลอก)</small></div>
         <div class="gcn-stu">${STUDENT.map(([t, p]) => `<button type="button" data-copy="${esc(new URL(p, ROOT).href)}">${t}</button>`).join('')}</div>
         <p class="gcn-hint">นักเรียนไม่ต้องล็อกอิน · ครูล็อกอินครั้งเดียวใช้ได้ทุกหน้า</p>
       </nav>
@@ -107,10 +108,6 @@ function build() {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast('คัดลอกลิงก์แล้ว: ' + b.textContent); } catch { prompt('คัดลอกลิงก์นี้', b.dataset.copy); }
   };
   wrap.querySelector('.gcn-out').onclick = logout;
-  // ไอคอนผีน้อยถือของประจำเครื่องมือ (ถ้าโหลดไม่ได้ ใช้อีโมจิเดิม)
-  import(new URL('ghost.js?v=20261222s', import.meta.url).href).then(({ ghost }) => {
-    wrap.querySelectorAll('.ic[data-pose]').forEach((x) => { x.innerHTML = ghost(x.dataset.pose); x.classList.add('gh'); });
-  }).catch(() => {});
 }
 
 function toast(t) { const d = el(`<div class="gcn-toast" role="status">${esc(t)}</div>`); document.body.append(d); setTimeout(() => d.remove(), 2200); }

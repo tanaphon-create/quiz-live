@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-tone="scan">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,6 +15,8 @@
 <link rel="stylesheet" href="css/scan.css?v=20261221a">
 <link rel="stylesheet" href="css/xscan.css?v=20261222b">
 <link rel="stylesheet" href="css/fit.css?v=20261222s">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/tone.css?v=20261223a">
 <script>/* ล็อกอินครั้งเดียวใช้ทุกระบบ: เคยล็อกอินครูในเครื่องนี้ → ไม่โชว์ปุ่มล็อกอิน ระหว่างรอระบบเข้าให้อัตโนมัติ */
 try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.add('gc-wait');setTimeout(function(){document.documentElement.classList.remove('gc-wait')},12000)}}catch(e){}</script>
 <style>.gc-wait :is(#loginBtn,#switchBtn,.small-link){display:none!important}
@@ -38,8 +40,8 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <!-- หน้าแรก: สร้างการตรวจจากสมุดคะแนน (เลือกรายวิชา → ห้อง) + รายการที่มีอยู่ -->
 <section class="screen" id="scr-home">
   <header class="sc-top">
-    <a class="sc-back" href="exam.html" aria-label="กลับหน้าสอบนอกตาราง">‹</a>
-    <div class="sc-title"><b>✍️ ตรวจกระดาษกากบาท</b><small>กระดาษคำตอบแบบกากบาท 60 ข้อ · 5 ตัวเลือก</small></div>
+    <a class="sc-back" href="scan.html" aria-label="กลับหน้ารวมสแกน">‹</a>
+    <div class="sc-title"><b>ตรวจกระดาษแถบน้ำตาล</b><small>กระดาษคำตอบแบบกากบาท 60 ข้อ · 5 ตัวเลือก</small></div>
   </header>
   <div class="xs-net" id="xsNet" hidden></div>
 
@@ -74,6 +76,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <a class="sc-back" href="xscan.html" id="xsBack" aria-label="กลับรายการการตรวจ">‹</a>
     <div class="sc-title"><b id="xsTitle">กำลังโหลด…</b><small id="xsSub"></small></div>
     <button class="sc-count xs-keybtn" id="xsKeyBtn" type="button">🔑 เฉลย</button>
+    <button class="sc-count" id="xsBook" type="button">📒 ส่งคะแนน</button>
     <span class="sc-count" id="xsCount">0/0</span>
   </header>
   <div class="xs-net" id="xsNet2" hidden></div>
@@ -113,6 +116,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
         <div class="xs-flash" id="xsFlash" hidden></div>
         <div class="sc-hint" id="xsHint">เลือกเลขที่ แล้วส่องกล้องให้เห็นตารางคำตอบครบ 4 แถว</div>
       </div>
+      <div class="xs-ctools" id="xsCamTools" hidden><button class="btn light sm" type="button" id="xsTorch" hidden>🔦 ไฟฉาย</button><button class="btn light sm" type="button" id="xsZoom" hidden>ซูม 1×</button></div>
       <div class="xs-step" id="xsStep">
         <button class="btn light xs-stp" type="button" id="xsPrev" aria-label="เลขที่ก่อนหน้า">‹</button>
         <div class="xs-stw" id="xsStepWho" aria-live="polite"></div>
@@ -152,7 +156,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   </form>
 </dialog>
 
-<script type="module" src="js/xscan.js?v=20261222s"></script>
-<script src="js/fresh.js?v=20261222s" data-build="20261222s" defer></script>
+<script type="module" src="js/xscan.js?v=20261223a"></script>
+<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
 </body>
 </html>

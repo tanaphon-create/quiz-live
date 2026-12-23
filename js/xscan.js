@@ -6,6 +6,9 @@ import { $, esc, show, toast } from './ui.js';
 import { SCOREBOOK_API } from './config.js';
 import { readXSheet, combineReads, cellQuad, XROWS, XCH, XMAX } from './xmark.js?v=20261222b';
 
+import { KINDS, kindOf, kindFor, link } from './exam-kind.js?v=20261223a';
+import { sendToBook } from './to-book.js?v=20261223a';
+
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ'], PASS_AT = 10, NOSUB = 'ไม่ระบุวิชา';
 const qs = new URLSearchParams(location.search);
 let PID = qs.get('p') || '';
@@ -99,7 +102,8 @@ let ked = null;
 async function home() {
   stopCam();
   PID = ''; paper = null; offs.forEach((f) => f()); offs = [];
-  history.replaceState(null, '', location.pathname + (qs.has('local') ? '?local=1' : ''));
+  history.replaceState(null, '', link(location.pathname + (KINDS[qs.get('kind')] ? '?kind=' + qs.get('kind') : '')));
+  if (KINDS[qs.get('kind')] && qs.get('kind') !== 'quiz' && !$('#nTitle').value) $('#nTitle').value = KINDS[qs.get('kind')].name;
   show('home'); netState(online);
   ked = keyEditor($('#nKey'), $('#nKgrid'), $('#nKeyN'), () => nVal(), []);
   $('#nN').oninput = () => ked.draw();
@@ -136,7 +140,7 @@ $('#xsNew').onsubmit = async (e) => {
   const d = new Date(), m = d.getMonth(), be = d.getFullYear() + 543, ay = m < 4 ? { year: String(be - 1), term: '2' } : m < 10 ? { year: String(be), term: '1' } : { year: String(be), term: '2' };
   const sm = /^([ก-ฮA-Za-z]{1,2}\s?\d{4,5})\s+(.+)$/.exec(subj === NOSUB ? '' : subj);
   const title = $('#nTitle').value.trim() || `สอบ ${n} ข้อ`;
-  const rec = { title, subject: sm ? sm[2] : subj === NOSUB ? '' : subj, subjCode: sm ? sm[1] : '', pts: $('#nPts').value === '0.5' ? 0.5 : 1, term: ay.term, year: ay.year,
+  const rec = { title, kind: kindFor(title, KINDS[qs.get('kind')] ? qs.get('kind') : ''), subject: sm ? sm[2] : subj === NOSUB ? '' : subj, subjCode: sm ? sm[1] : '', pts: $('#nPts').value === '0.5' ? 0.5 : 1, term: ay.term, year: ay.year,
     sheetOnly: true, xsheet: true, sheetV: 3, idLen: 5, classId: '', className: picked.map((c) => c.name).join(', '), clsSel: picked.map((c) => c.id), roster, rosterCls, classes, n, key, nch: Array(n).fill(5), createdAt: Date.now() };
   const pid = 'p' + Date.now().toString(36), btn = $('#nCreate'); btn.disabled = true; btn.textContent = 'กำลังสร้าง…';
   const ok = await safeWrite(`quiz/banks/${me}/papers/${pid}`, rec);
@@ -146,11 +150,13 @@ $('#xsNew').onsubmit = async (e) => {
 };
 function drawList() {
   const list = Object.entries(papers).filter(([, p]) => p && (p.xsheet || ((p.n || 0) <= XMAX && (p.nch || []).length && (p.nch || []).every((c) => c === 5)))).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-  $('#xsList').innerHTML = list.length ? list.map(([pid, p]) => { const tot = Object.keys(p.roster || {}).length, done = Object.keys(p.results || {}).length; return `<button type="button" class="xs-item" data-pid="${esc(pid)}"><span><b>${esc(p.title)}</b><small>${esc([p.subjCode, p.subject].filter(Boolean).join(' ') || 'ไม่ระบุวิชา')} · ${esc(p.className || '')}</small></span><em>${done}/${tot}<small>${p.n} ข้อ</small></em></button>`; }).join('')
+  $('#xsList').innerHTML = list.length ? list.map(([pid, p]) => { const tot = Object.keys(p.roster || {}).length, done = Object.keys(p.results || {}).length; return `<button type="button" class="xs-item" data-pid="${esc(pid)}"><span><b>${esc(p.title)}</b><small>${KINDS[kindOf(p)].short} · ${esc([p.subjCode, p.subject].filter(Boolean).join(' ') || 'ไม่ระบุวิชา')} · ${esc(p.className || '')}</small></span><em>${done}/${tot}<small>${p.n} ข้อ</small></em></button>`; }).join('')
     : '<p class="xs-hint">ยังไม่มี — สร้างการตรวจใหม่ด้านบน</p>';
   $('#xsList').onclick = (e) => { const b = e.target.closest('[data-pid]'); if (b) openPaper(b.dataset.pid); };
 }
 $('#xsBack').onclick = (e) => { e.preventDefault(); if (cur && !cur.saved && !confirm('ผลตรวจล่าสุดยังไม่ได้บันทึก — ออกเลยไหม?')) return; cur = null; home(); };
+
+$('#xsBook').onclick = () => { if (paper) sendToBook({ pid: PID, p: paper, results, bookApi, onSent: (b) => safeWrite(`quiz/banks/${me}/papers/${PID}/booked`, b) }); };
 
 /* ───── หน้าตรวจ ───── */
 const PTS = () => (+paper.pts === 0.5 ? 0.5 : 1);
@@ -474,6 +480,7 @@ $('#keyForm').onsubmit = async (e) => {
 let TYPE = localStorage.getItem('xscan.type') || 'brown', MODE = localStorage.getItem('xscan.mode') || 'live';
 const segOn = (box, attr, v) => box.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === v));
 segOn($('#xsType'), 'type', TYPE);
+function keep(k, v) { try { localStorage.setItem(k, v); } catch {} }   // จำตัวเลือกไว้ในเครื่อง
 $('#xsType').onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; TYPE = b.dataset.type; keep('xscan.type', TYPE); segOn($('#xsType'), 'type', TYPE); reads = []; track = null; miss = 0; };
 $('#xsMode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
 function setMode(m) {
@@ -501,13 +508,20 @@ async function startCam() {
   try {
     cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
     video.srcObject = cam; await video.play();
-    focusMode('continuous'); sharpMax = 0;
+    focusMode('continuous'); sharpMax = 0; camTools();
     $('#xsCamOff').hidden = true; liveOn = true; setPhase(cur?.live ? 'review' : 'ready'); tick();
     $('#xsRosterBox').open = false; $('#xsCam').scrollIntoView({ behavior: 'smooth', block: 'start' });   // พับรายชื่อ ให้กล้อง+ปุ่มอยู่ในจอเดียว (ชื่อคนที่ตรวจอยู่ใต้กล้อง)
   } catch (e) {
     console.warn('camera', e);
     $('#xsCamErr').textContent = e?.name === 'NotAllowedError' ? 'ไม่ได้รับอนุญาตให้ใช้กล้อง — กดอนุญาตในเบราว์เซอร์ หรือใช้ "ถ่ายทีละรูป"' : 'เปิดกล้องไม่ได้ — ลองรีเฟรช หรือใช้ "ถ่ายทีละรูป"';
   }
+}
+// ไฟฉายและซูม (แสดงเฉพาะเครื่องที่รองรับ)
+function camTools() {
+  const t = cam?.getVideoTracks?.()[0], caps = t?.getCapabilities?.() || {}, box = $('#xsCamTools'), T = $('#xsTorch'), Z = $('#xsZoom'), set = (o) => t.applyConstraints({ advanced: [o] }).catch(() => {});
+  let on = false, x = 1; T.hidden = !caps.torch; Z.hidden = !(caps.zoom?.max >= 1.5); box.hidden = T.hidden && Z.hidden; T.setAttribute('aria-pressed', 'false'); Z.textContent = 'ซูม 1×';
+  T.onclick = () => { on = !on; T.setAttribute('aria-pressed', on); set({ torch: on }); };
+  Z.onclick = () => { x = x > 1 ? 1 : 2; Z.textContent = `ซูม ${x}×`; set({ zoom: Math.min(caps.zoom.max, Math.max(caps.zoom.min || 1, x)) }); };
 }
 // ขอให้กล้องโฟกัสอัตโนมัติต่อเนื่อง (มือถือที่ไม่รองรับก็ข้ามไป) · แตะภาพกล้อง = โฟกัสใหม่
 async function focusMode(m) {

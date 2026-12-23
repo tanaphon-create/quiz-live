@@ -3,83 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1B1840">
+<meta name="theme-color" content="#5B3DF5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ghost Class">
-<meta name="description" content="Ghost Class — ห้องเรียนสนุก ๆ: สมุดคะแนน เกมคำถาม โหมดห้องเรียน และหน้าสำหรับนักเรียน">
+<meta name="description" content="Ghost Class ห้องเรียนสนุก ๆ: สมุดคะแนน สอบกลางภาคปลายภาค สแกนตรวจข้อสอบ เกมคำถาม และหน้าสำหรับนักเรียน">
 <title>Ghost Class</title>
 <link rel="icon" href="img/favicon.svg?v=2" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://quizlive-wcw-default-rtdb.asia-southeast1.firebasedatabase.app">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261203a">
-<link rel="stylesheet" href="css/bright.css">
-<link rel="stylesheet" href="css/ghost.css?v=20261222s">
-<link rel="stylesheet" href="css/readable.css">
-<link rel="stylesheet" href="css/ui3d.css?v=20261130b">
-<link rel="stylesheet" href="css/brand.css?v=20261222s">
-<link rel="stylesheet" href="css/fit.css?v=20261222s">
-<link rel="stylesheet" href="css/home.css?v=20261222t">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700;800&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/home.css?v=20261223a">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
-<body class="sky gc-body hm">
+<body class="hm">
 
-<!-- ═══ INTRO MOTION ═══ -->
-<div class="gc-intro" id="intro" role="dialog" aria-label="ยินดีต้อนรับสู่ Ghost Class">
-  <div class="fog f1"></div><div class="fog f2"></div><div class="fog f3"></div>
-  <div class="mini-ghosts" id="miniGhosts" aria-hidden="true"></div>
-  <div class="in-stage">
-    <div class="poof" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="in-ghost" id="inGhost"></div>
-    <div class="in-bubble" id="inBubble">บู๋! สวัสดี~</div>
-  </div>
-  <h1 class="in-title" id="inTitle" aria-label="Ghost Class"></h1>
-  <p class="in-sub">ห้องเรียนสนุก ๆ มีผีน้อยช่วยครู</p>
-  <button class="in-go" id="inGo">แตะเพื่อเข้าห้องเรียน <span aria-hidden="true">›</span></button>
-  <button class="in-skip" id="inSkip">ข้าม</button>
-</div>
-
-<!-- ═══ เวทีปัดเปลี่ยนสี ═══ -->
-<section class="hm-stage" id="stage" aria-roledescription="สไลด์" aria-label="เครื่องมือของครู ปัดซ้ายขวาเพื่อเปลี่ยน">
-  <header class="hm-top">
-    <a class="hm-logo gc-logo-s" href="./" aria-label="Ghost Class หน้าแรก"><img src="img/ghost.svg?v=2" alt="" width="40" height="40"><span>Ghost Class</span></a>
-    <div class="acct" id="acct"><a class="hm-stu" href="#students">สำหรับนักเรียน</a><span class="pill" id="acctTxt">กำลังตรวจสอบ…</span></div>
+<section class="stage" id="stage" aria-label="หมวดเครื่องมือ ปัดซ้ายขวาเพื่อเปลี่ยน">
+  <header class="top">
+    <a class="logo" href="./" aria-label="Ghost Class หน้าแรก"><img src="img/g3/wave.webp?v=20261223a" alt="" width="44" height="44"><span>Ghost Class</span></a>
+    <nav id="nav" aria-label="หมวด"></nav>
+    <div class="acct" id="acct"><span id="acctTxt">กำลังตรวจสอบ…</span></div>
   </header>
-  <div class="hm-word" id="word" aria-hidden="true"></div>
-  <div class="hm-hero" id="hero" aria-hidden="true"></div>
-  <div class="hm-info" id="info" aria-live="polite"></div>
-  <nav class="hm-nav" aria-label="เลือกเครื่องมือ">
-    <button type="button" class="hm-arrow" id="prev" aria-label="ก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="hm-dots" id="dots"></div>
-    <button type="button" class="hm-arrow" id="next" aria-label="ถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-  </nav>
-  <a class="hm-all" href="#all">ดูทั้งหมด<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></a>
+  <div class="word" id="word" aria-hidden="true"></div>
+  <div class="hero" id="hero" aria-hidden="true"></div>
+  <div class="sw">
+    <button type="button" class="ar" id="prev" aria-label="ก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="thumbs"></div>
+    <button type="button" class="ar" id="next" aria-label="ถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="txt"><p class="hi" id="hi"></p><div id="info" aria-live="polite"></div></div>
+  <ul id="panel"></ul>
 </section>
 
-<main class="hm-list" id="all">
-  <section class="sec">
-    <h3><span class="dot" style="--tc:#7C5CFF"></span>งานประจำของครู <small>ต้องเข้าสู่ระบบด้วยอีเมลครู · ล็อกอินครั้งเดียวใช้ได้ทุกหน้า</small></h3>
-    <div class="tiles tiles-2">
-      <a class="gtile" style="--tc:#7C5CFF" href="../score-book/" data-pose="score"><span class="gt-ghost"></span><span class="gt-txt"><b>สมุดคะแนน</b><span>กรอกคะแนน เช็คชื่อ คะแนนเสริม จัดกลุ่ม สุ่มชื่อ ซิงก์ Google Sheet</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#E0457F" href="exam.html" data-pose="exam"><span class="gt-ghost"></span><span class="gt-txt"><b>สอบนอกตาราง</b><span>สุ่มข้อและตัวเลือก ล็อกหน้าจอ คุมสอบสด ตรวจคะแนนให้</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#3B9BFF" href="scan.html" data-pose="search"><span class="gt-ghost"></span><span class="gt-txt"><b>สแกนตรวจข้อสอบ</b><span>ใช้กล้องมือถือตรวจกระดาษคำตอบ เห็นคะแนนทันที</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#22B8A0" href="docscan.html" data-pose="book"><span class="gt-ghost"></span><span class="gt-txt"><b>สแกนเอกสาร</b><span>ถ่ายด้วยกล้องมือถือ จับกรอบกระดาษอัตโนมัติ ดัดให้ตรง ลบเงา บันทึกเป็นรูปหรือ PDF หลายหน้า</span></span><span class="gt-go">›</span></a>
-    </div>
-  </section>
+<main id="all">
+  <h2>เครื่องมือทั้งหมด</h2>
+  <div class="groups" id="groups"></div>
 
-  <section class="sec">
-    <h3><span class="dot" style="--tc:#FF5C8A"></span>สอนในห้องเรียน <small>เปิดบนจอโปรเจกเตอร์ นักเรียนเข้าร่วมด้วยมือถือ</small></h3>
-    <div class="tiles">
-      <a class="gtile" style="--tc:#FF5C8A" href="host.html" data-pose="game"><span class="gt-ghost"></span><span class="gt-txt"><b>เกมคำถาม</b><span>สร้างชุดคำถาม เปิดห้องแข่งตอบเรียลไทม์</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#1FBF8F" href="live.html" data-pose="abcd"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดห้องเรียน</b><span>ตอบ ABCD ทั้งกลุ่ม (กลุ่มละ 1 เครื่องได้) คะแนนกลุ่ม กดแข่ง สุ่มตอบ ความคิดเห็นท้ายคาบ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#A66BFF" href="learn.html" data-pose="chat"><span class="gt-ghost"></span><span class="gt-txt"><b>โหมดจัดการเรียนรู้</b><span>ถาม–ตอบสดผ่าน QR · เลือกตอบ ความคิดเห็น เมฆคำ ให้คะแนน · ชื่อเล่นหรือไม่ระบุตัวตน</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#FF9F43" href="wheel.html" data-pose="wheel"><span class="gt-ghost"></span><span class="gt-txt"><b>วงล้อมหาสนุก</b><span>นักเรียนสแกนใส่ชื่อเล่น ชื่อเด้งเข้าวงล้อ · กดหมุนหาผู้โชคดี (รอบต่อไปหมุนกวน ๆ)</span></span><span class="gt-go">›</span></a>
-    </div>
-  </section>
-
-  <section class="sec fest-sec" id="festSec" hidden>
-    <details class="fest-box"><summary><span class="dot" style="--tc:#F27B2E"></span>ธีมทั้งเว็บ <small id="festNow"></small><small class="fest-tip">เฉพาะครูเปลี่ยนได้ · ทุกหน้าและมือถือนักเรียนเห็นเหมือนกัน</small></summary>
+  <section class="fest" id="festSec" hidden>
+    <h2>ธีมทั้งเว็บ</h2>
+    <p>ครูเปลี่ยนแล้วทุกหน้าและมือถือนักเรียนเห็นเหมือนกัน <span id="festNow"></span></p>
     <div class="fest-row" role="radiogroup" aria-label="ธีมทั้งเว็บ">
       <button type="button" class="fest-opt" data-fest="auto" role="radio"><b>📅 อัตโนมัติ</b><span>เปลี่ยนเองตามเทศกาล</span></button>
       <button type="button" class="fest-opt" data-fest="night" role="radio"><b>🌙 กลางคืน</b><span>ดาวเต็มฟ้า หิ่งห้อย</span></button>
@@ -87,71 +49,16 @@
       <button type="button" class="fest-opt" data-fest="thai" role="radio"><b>🏵️ ผ้าไทย ชุดไทย</b><span>ลายผ้าซิ่น พวงมาลัย ผีน้อยใส่ชุดไทย</span></button>
       <button type="button" class="fest-opt" data-fest="off" role="radio"><b>🤍 เรียบง่าย</b><span>หน้าตาปกติ ไม่มีของตกแต่ง</span></button>
     </div>
-    <p class="fest-msg" id="festMsg" aria-live="polite"></p>
-    </details>
+    <p id="festMsg" aria-live="polite"></p>
   </section>
-
-  <section class="sec stu" id="students">
-    <h3><span class="dot" style="--tc:#FF9640"></span>สำหรับนักเรียน <small>ไม่ต้องล็อกอิน</small></h3>
-    <div class="tiles">
-      <a class="gtile" style="--tc:#FF9640" href="play.html" data-pose="target"><span class="gt-ghost"></span><span class="gt-txt"><b>เข้าร่วมเกม</b><span>ใส่ PIN จากจอครู แล้วแต่งตัวรอ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#3B9BFF" href="buzz.html" data-pose="bell"><span class="gt-ghost"></span><span class="gt-txt"><b>ห้องเรียนสด</b><span>เข้ากลุ่ม กดปุ่มแข่ง ส่งความคิดเห็น</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#A66BFF" href="lq.html" data-pose="love"><span class="gt-ghost"></span><span class="gt-txt"><b>ร่วมตอบ</b><span>ใส่ PIN จากจอครู แล้วตอบทีละข้อ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#FF9F43" href="wq.html" data-pose="target"><span class="gt-ghost"></span><span class="gt-txt"><b>ลงชื่อในวงล้อ</b><span>ใส่ PIN จากจอครู แล้วใส่ชื่อเล่นเข้าวงล้อ</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#E0457F" href="take.html" data-pose="exam"><span class="gt-ghost"></span><span class="gt-txt"><b>ทำข้อสอบ</b><span>ใส่ PIN ห้องสอบจากครู</span></span><span class="gt-go">›</span></a>
-      <a class="gtile" style="--tc:#A66BFF" href="../score-book/student.html" data-pose="search"><span class="gt-ghost"></span><span class="gt-txt"><b>ดูคะแนนของฉัน</b><span>พิมพ์เลขประจำตัว (เมื่อครูเปิดให้ดู)</span></span><span class="gt-go">›</span></a>
-    </div>
-  </section>
-
-  <footer class="gc-foot"><span class="foot-ghost" id="footGhost" aria-hidden="true"></span><span>Ghost Class · ใช้งานฟรี · ใช้ได้ทั้งมือถือ แท็บเล็ต โน้ตบุ๊ก และจอโปรเจกเตอร์</span><button class="link-btn" id="replay">▶ ดู INTRO อีกครั้ง</button></footer>
+  <footer>Ghost Class ใช้งานฟรี ใช้ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และโทรศัพท์</footer>
 </main>
 
 <script src="js/festival.js?v=20261222s" defer></script>
 <script type="module">
-import { ghost } from './js/ghost.js?v=20261222s';
-import { initHome } from './js/home.js?v=20261222t';
+import { initHome } from './js/home.js?v=20261223a';
 import { connect, isTeacher } from './js/db.js';
 const $ = (s) => document.querySelector(s);
-
-// ── วาดผีน้อยทุกจุด ──
-document.querySelectorAll('.gtile').forEach((t) => (t.querySelector('.gt-ghost').innerHTML = ghost(t.dataset.pose)));
-$('#footGhost').innerHTML = ghost('sleepy');
-
-// ── INTRO ──
-const intro = $('#intro');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const letters = 'Ghost Class'.split('');
-$('#inTitle').innerHTML = letters.map((c, i) => c === ' ' ? '<span class="sp"> </span>' : `<span style="--i:${i}">${c}</span>`).join('');
-$('#inGhost').innerHTML = ghost('wave');
-$('#miniGhosts').innerHTML = Array.from({ length: 7 }, (_, i) => `<i style="left:${8 + i * 13}%;--d:${(i * 0.9).toFixed(1)}s;--s:${(0.5 + (i % 3) * 0.2).toFixed(1)}">${ghost(['peek', 'love', 'sleepy', 'hello'][i % 4])}</i>`).join('');
-let lines = ['บู๋! สวัสดี~', 'พร้อมเรียนหรือยัง?', 'ไม่ต้องกลัวนะ ผีใจดี 💜'];
-addEventListener('gc-fest-intro', (e) => { lines = e.detail.lines; li = 0; $('#inBubble').textContent = lines[0]; });
-let li = 0, sayH = setInterval(() => { li = (li + 1) % lines.length; const b = $('#inBubble'); b.classList.remove('pop'); void b.offsetWidth; b.textContent = lines[li]; b.classList.add('pop'); }, 1500);
-let exitH = null;
-function closeIntro() {
-  if (intro.classList.contains('leave')) return;
-  clearInterval(sayH); clearTimeout(exitH);
-  try { sessionStorage.setItem('gc_intro', '1'); } catch {}
-  const logo = $('.hm-logo img').getBoundingClientRect();
-  intro.style.setProperty('--ox', `${logo.left + logo.width / 2}px`);
-  intro.style.setProperty('--oy', `${logo.top + logo.height / 2}px`);
-  intro.classList.add('leave');
-  document.body.classList.add('hub-in');
-  setTimeout(() => { intro.hidden = true; }, 900);
-}
-function openIntro() {
-  intro.hidden = false; intro.classList.remove('leave'); document.body.classList.remove('hub-in');
-  void intro.offsetWidth; intro.classList.add('play');
-  exitH = setTimeout(closeIntro, 3400);
-}
-$('#inGo').onclick = closeIntro; $('#inSkip').onclick = closeIntro;
-addEventListener('gc-intro-hold', () => clearTimeout(exitH));
-intro.addEventListener('keydown', (e) => (e.key === 'Escape' || e.key === 'Enter') && closeIntro());
-window.gcOpenIntro = () => { clearInterval(sayH); sayH = setInterval(() => { li = (li + 1) % lines.length; $('#inBubble').textContent = lines[li]; }, 1500); openIntro(); window.scrollTo(0, 0); };
-$('#replay').onclick = () => { window.GCFest?.decorateIntro(); sayH = setInterval(() => { li = (li + 1) % lines.length; $('#inBubble').textContent = lines[li]; }, 1500); openIntro(); window.scrollTo(0, 0); };
-let seen = false; try { seen = sessionStorage.getItem('gc_intro') === '1'; } catch {}
-if ((seen || reduce) && !new URLSearchParams(location.search).has('intro')) { intro.hidden = true; document.body.classList.add('hub-in'); clearInterval(sayH); }
-else openIntro();
 
 // ── ของตกแต่งตามเทศกาล (เฉพาะครู) ──
 function setupFest(DB) {
@@ -177,8 +84,7 @@ async function enter(e, href) {
   e.preventDefault();
   if (await signIn() && isTeacher(DB.user())) location.href = href;
 }
-initHome({ enter: (e, s) => s.teacher && enter(e, s.href) });
-document.querySelectorAll('.hm-list .sec:not(.stu) .gtile').forEach((a) => { if (!/docscan/.test(a.href)) a.addEventListener('click', (e) => enter(e, a.href)); });
+initHome({ enter });
 connect({ host: true }).then((db) => { DB = db; db.onUser((u) => {
   $('#inBtn')?.remove(); $('#outBtn')?.remove();
   teacher = !!isTeacher(u);
@@ -194,7 +100,6 @@ connect({ host: true }).then((db) => { DB = db; db.onUser((u) => {
   acct.append(b);
 }); }).catch(() => { txt.textContent = 'ออฟไลน์'; });
 </script>
-<script src="js/ui3d.js?v=20261222s" defer></script>
-<script src="js/fresh.js?v=20261222s" data-build="20261222s" defer></script>
+<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
 </body>
 </html>

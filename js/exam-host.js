@@ -7,8 +7,17 @@ import { $, esc, show, toast } from './ui.js';
 import { sfx, unlock } from './sound.js';
 import { SCOREBOOK_API } from './config.js';
 import { usable, renderBank, openEditor, subjectList } from './exam-bank.js?v=20261222r';
-import { initPaper, renderPaper } from './paper-exam.js?v=20261222r';
+import { initPaper, renderPaper } from './paper-exam.js?v=20261223a';
+import { KINDS, CATS, kindOf, link } from './exam-kind.js?v=20261223a';
 import { loadRooms, roomsHtml, buildOverview, overviewHtml, cellDetailHtml, subjOf, NOSUBJ, todoBanner } from './exam-overview.js?v=20261204d';
+
+// หน้านี้ทำงาน 3 หมวด: ?kind=mid (กลางภาค) · final (ปลายภาค) · quiz (นอกตาราง)
+const Q = new URLSearchParams(location.search), EK = KINDS[Q.get('kind')] ? Q.get('kind') : 'quiz', K = KINDS[EK], TABK = 'gc_exam_tab_' + EK;
+const roomKind = (p) => kindOf({ kind: exams[p]?.kind, title: exams[p]?.title });
+const mine = () => Object.fromEntries(Object.entries(exams).filter(([p]) => roomKind(p) === EK));
+document.title = `${K.name} · Ghost Class`; document.documentElement.dataset.kind = EK;
+document.querySelectorAll('[data-kname]').forEach((e) => (e.textContent = K.name));
+document.querySelectorAll('#ekNav a').forEach((a) => { a.href = link('exam.html?kind=' + a.dataset.k); if (a.dataset.k === EK) a.setAttribute('aria-current', 'page'); });
 
 let DB, me = null, quizzes = [], exams = {}, sets = {};
 let pin = '', meta = null, key = [], students = {}, ans = {}, results = {}, unsubs = [], family = null;
@@ -25,7 +34,7 @@ async function onUser(u) {
     me = u.uid; $('#who').textContent = u.email;
     await loadSetup();
     const last = sessionStorage.getItem('gc_exam_pin');
-    if (last && exams[last]) openProctor(last); else show('setup');
+    if (last && exams[last] && roomKind(last) === EK) openProctor(last); else show('setup');
     document.documentElement.classList.remove('gc-wait');
     return;
   }
@@ -53,16 +62,16 @@ async function loadSetup() {
   $('#openBtn').disabled = !quizzes.length;
   quizInfo();
   if (roomsData) drawRooms(); else await renderOpenList();
-  setTab(exTab || (Object.keys(exams).length ? 'ov' : 'bank'));
+  setTab(exTab || (EK !== 'quiz' ? 'paper' : Object.keys(mine()).length ? 'ov' : 'bank'));
 }
 /* ── แท็บ: ภาพรวมห้องเรียน · ห้องสอบ · คลังข้อสอบ · เปิดห้องสอบ ── */
-let exTab = sessionStorage.getItem('gc_exam_tab') || '', paperInit = false;
+let exTab = ['ov', 'rooms', 'bank', 'open', 'paper'].includes(Q.get('tab')) ? Q.get('tab') : sessionStorage.getItem(TABK) || '', paperInit = false;
 function setTab(t) {
-  exTab = t; try { sessionStorage.setItem('gc_exam_tab', t); } catch {}
+  exTab = t; try { sessionStorage.setItem(TABK, t); } catch {}
   document.querySelectorAll('#exTabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
   if (t === 'ov') renderOverview();
-  if (t === 'paper') { if (!paperInit) { initPaper({ DB, me: () => me, sets: () => sets, bookApi, box: $('#paperPane') }); paperInit = true; } renderPaper(); }
+  if (t === 'paper') { if (!paperInit) { initPaper({ DB, me: () => me, sets: () => sets, bookApi, kind: EK, box: $('#paperPane') }); paperInit = true; } renderPaper(); }
   if (t === 'rooms' && !roomsData) renderOpenList();
 }
 $('#exTabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); };
@@ -72,9 +81,9 @@ async function renderOverview(force) {
   if (force || !bookClasses) {
     body.innerHTML = '<p class="muted">กำลังโหลดรายชื่อห้องเรียนจากสมุดคะแนน และผลสอบทุกห้อง…</p>';
     try { bookClasses = (await bookApi({ action: 'classes' })).classes || []; } catch (e) { console.warn(e); bookClasses = bookClasses || null; }
-    if (force) roomsData = await loadRooms(DB, exams);
+    if (force) roomsData = await loadRooms(DB, mine());
   }
-  if (!roomsData) { roomsData = await loadRooms(DB, exams); drawRooms(); }
+  if (!roomsData) { roomsData = await loadRooms(DB, mine()); drawRooms(); }
   ovData = buildOverview(roomsData, sets, bookClasses || []);
   if (!ovUi.subject) ovUi.subject = Object.keys(ovData.data)[0] || '';
   body.innerHTML = todoBanner(roomsData) + overviewHtml(ovData, bookClasses, ovUi);
@@ -122,7 +131,7 @@ async function openRetakeRoom(root, allow, duration) {
   const m = { ...rootMeta, hostUid: me, state: 'open', revealed: false, retakeOf: root, round, duration: Math.max(1, +duration || rootMeta.duration || 30), createdAt: Date.now() };
   delete m.closedAt; delete m.revealedAt; delete m.autoRevealed; delete m.roster; delete m.startedAt;
   await DB.set(`quiz/exams/${p}`, { meta: m, paper, allow });
-  const rec = { title: rootRec?.title || rootMeta.title, subject: rootRec?.subject || rootMeta.subject || '', setId: rootRec?.setId || '', key: rootRec?.key || [], retakeOf: root, round, createdAt: m.createdAt };
+  const rec = { title: rootRec?.title || rootMeta.title, subject: rootRec?.subject || rootMeta.subject || '', setId: rootRec?.setId || '', kind: roomKind(root), key: rootRec?.key || [], retakeOf: root, round, createdAt: m.createdAt };
   await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
   sendRoster(p);
   roomsData = null;   // ครั้งหน้าที่เปิดแท็บห้องสอบ/ภาพรวม จะโหลดใหม่
@@ -149,7 +158,7 @@ $('#quizSel').onchange = quizInfo; $('#passPct').oninput = quizInfo;
 let roomsData = null, roomUi = { subject: 'all', status: 'all' };
 async function renderOpenList() {
   if ($('#openList').childElementCount) $('#openList').classList.add('loading');
-  roomsData = await loadRooms(DB, exams);
+  roomsData = await loadRooms(DB, mine());
   $('#openList').classList.remove('loading');
   ovData = null;   // ภาพรวมคำนวณใหม่จากข้อมูลชุดใหม่
   drawRooms();
@@ -219,7 +228,7 @@ $('#setupForm').onsubmit = async (e) => {
       passPct: Math.min(100, Math.max(1, +$('#passPct').value || 50)), shuffleQ: $('#shufQ').checked, shuffleC: $('#shufC').checked, strictBrowser: $('#voidQ').checked, voidOnLeave: false, sync: $('#syncStart').checked, showScore: $('#showScore').checked, createdAt: Date.now() };
     const paper = qs.map((x) => ({ type: x.type, text: x.text, image: x.image || '', choices: (x.choices || []).slice(0, x.type === 'tf' ? 2 : 4).map((c) => String(c ?? '')) }));
     await DB.set(`quiz/exams/${p}`, { meta: m, paper });
-    const rec = { title: q.title, subject: m.subject, setId: q.id, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
+    const rec = { title: q.title, subject: m.subject, setId: q.id, kind: EK, key: qs.map((x) => +x.correct || 0), createdAt: m.createdAt };
     await DB.set(`quiz/banks/${me}/exams/${p}`, rec); exams[p] = rec;
     openProctor(p);
     sendRoster(p);
@@ -598,7 +607,6 @@ async function bookApi(body) {
   if (!j.ok) throw j;
   return j;
 }
-const CATS = { quiz: 'สอบย่อย', mid: 'สอบกลางภาค', final: 'สอบปลายภาค', work: 'งาน/การบ้าน', ex: 'แบบฝึกหัด', att: 'จิตพิสัย' };
 async function bookDialog(body, close) {
   body.innerHTML = '<p class="muted">กำลังโหลดผลสอบ…</p>';
   if (!family) await loadFamily();
@@ -617,8 +625,8 @@ async function bookDialog(body, close) {
     body.innerHTML = `<h3>📒 บันทึกลงสมุดคะแนน</h3>
       <p class="muted">สร้างช่องคะแนนใหม่ 1 ช่อง (บันทึกซ้ำจะอัปเดตช่องเดิม) · คะแนนสุดท้ายรวมสอบแก้ตัวแล้ว</p>
       <label class="field"><span>ห้อง (จับคู่ด้วยเลขประจำตัว)</span><select class="input" id="bkCls">${opts.map(({ c, n }) => `<option value="${esc(c.id)}" ${c === cls ? 'selected' : ''}>${esc(c.name)}${c.subject ? ' · ' + esc(c.subject) : ''} — ตรง ${n}/${entries.length} คน</option>`).join('')}</select></label>
-      <div class="ex-grid2"><label class="field"><span>ชื่อช่องคะแนน</span><input class="input" id="bkName" maxlength="80" value="${esc('สอบนอกตาราง เรื่อง ' + family.rootMeta.title)}"></label>
-      <label class="field"><span>ประเภท</span><select class="input" id="bkCat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label></div>
+      <div class="ex-grid2"><label class="field"><span>ชื่อช่องคะแนน</span><input class="input" id="bkName" maxlength="80" value="${esc(K.name + ' เรื่อง ' + family.rootMeta.title)}"></label>
+      <label class="field"><span>ประเภท</span><select class="input" id="bkCat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}"${k === K.cat ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
       <div class="ex-tbl-wrap"><table class="ex-tbl"><thead><tr><th>เลขประจำตัว</th><th>ชื่อในข้อสอบ</th><th>ในสมุดคะแนน</th><th>คะแนน (เต็ม ${family.total})</th></tr></thead><tbody>
       ${entries.map((r) => { const nm = byCode.get(r.sid); return `<tr class="${nm ? '' : 'r-locked'}"><td>${esc(r.sid)}</td><td>${esc(r.name)}</td><td>${nm ? esc(nm) : '<b>ไม่พบเลขนี้ในห้อง</b>'}</td><td><b>${r.score}</b>${family.base[r.sid] != null && family.base[r.sid] !== r.score ? ` <small>(เดิม ${family.base[r.sid]} · แก้ตัวแล้ว)</small>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
@@ -628,7 +636,7 @@ async function bookDialog(body, close) {
     $('#bkGo').onclick = async () => {
       const b = $('#bkGo'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
       try {
-        const j = await bookApi({ action: 'setexam', classId: cls.id, ext: 'exam-' + family.root, name: $('#bkName').value.trim() || 'สอบนอกตาราง', max: family.total, cat: $('#bkCat').value,
+        const j = await bookApi({ action: 'setexam', classId: cls.id, ext: 'exam-' + family.root, name: $('#bkName').value.trim() || K.name, max: family.total, cat: $('#bkCat').value,
           entries: entries.filter((r) => byCode.has(r.sid)).map((r) => ({ code: r.sid, score: r.score })) });
         body.innerHTML = `<div class="ex-done-dlg"><div class="ex-big">✅</div><h3>บันทึกช่อง “${esc(j.task)}” ลง “${esc(j.cls)}” แล้ว</h3>
           <p>${j.set.length} คน${j.missing.length ? ` · ไม่พบเลข ${j.missing.map(esc).join(', ')}` : ''}</p><p class="muted">เปิดสมุดคะแนน ช่องใหม่จะเข้ามาเอง (หรือกด 🔄 ซิงก์)</p>

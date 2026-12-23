@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="th" data-tone="exam">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,13 +26,15 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mitr:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/brand.css?v=20261222s">
 <link rel="stylesheet" href="css/fit.css?v=20261222s">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/tone.css?v=20261223a">
 </head>
 <body class="sky ex-teacher">
 
 <!-- ล็อกอินครู -->
 <section class="screen on" id="scr-login">
   <div class="login-wrap">
-    <div class="logo big"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small>สอบนอกตาราง</small><span>Ghost <b>Class</b></span></span></div>
+    <div class="logo big"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small data-kname>สอบนอกตาราง</small><span>Ghost <b>Class</b></span></span></div>
     <div class="login-card card">
       <h2>เข้าสู่ระบบสำหรับครู</h2>
       <p class="muted">ใช้บัญชี Google ของโรงเรียนที่ได้รับอนุญาตเท่านั้น</p>
@@ -48,12 +50,13 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <section class="screen" id="scr-setup">
   <header class="topbar">
     <a class="home-link" href="./" title="เมนูรวม Ghost Class" aria-label="เมนูรวม"><img src="img/ghost.svg?v=2" alt=""></a>
-    <div class="logo"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small>สอบนอกตาราง</small><span>Ghost <b>Class</b></span></span></div>
+    <div class="logo"><span class="mark gmark" aria-hidden="true"></span><span class="brand"><small data-kname>สอบนอกตาราง</small><span>Ghost <b>Class</b></span></span></div>
     <span class="sp"></span>
     <span class="pill who" id="who"></span>
   </header>
   <main class="ex-wrap wide">
-    <nav class="ex-tabs" id="exTabs" role="tablist" aria-label="ส่วนของหน้าสอบนอกตาราง">
+    <nav class="ek" id="ekNav" aria-label="หมวดการสอบ"><a data-k="mid" href="exam.html?kind=mid">สอบกลางภาค</a><a data-k="final" href="exam.html?kind=final">สอบปลายภาค</a><a data-k="quiz" href="exam.html?kind=quiz">สอบนอกตาราง</a></nav>
+    <nav class="ex-tabs" id="exTabs" role="tablist" aria-label="ส่วนของหน้าสอบ">
       <button role="tab" data-tab="ov"><b aria-hidden="true">🏫</b><span>ภาพรวม</span></button>
       <button role="tab" data-tab="rooms"><b aria-hidden="true">🗂</b><span>ห้องสอบ</span><i class="tab-n" id="liveN" hidden></i></button>
       <button role="tab" data-tab="bank"><b aria-hidden="true">📚</b><span>คลังข้อสอบ</span></button>
@@ -65,7 +68,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
     <section class="card bk" id="bank" data-pane="bank"></section>
     <section class="card pp" id="paperPane" data-pane="paper"></section>
     <form class="card ex-form" id="setupForm" data-pane="open">
-      <h1>📝 เปิดห้องสอบนอกตาราง</h1>
+      <h1>เปิดห้อง<span data-kname>สอบนอกตาราง</span></h1>
       <p class="muted">นักเรียนแต่ละคนได้ลำดับข้อและลำดับตัวเลือกไม่เหมือนกัน · เฉลยอยู่ที่เครื่องครูเท่านั้น</p>
       <label class="field"><span>ชุดข้อสอบ (จากคลังข้อสอบด้านบน)</span>
         <select class="input" id="quizSel" required></select></label>
@@ -106,7 +109,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 <section class="screen" id="scr-proctor">
   <header class="topbar">
     <a class="home-link" href="./" title="เมนูรวม Ghost Class" aria-label="เมนูรวม"><img src="img/ghost.svg?v=2" alt=""></a>
-    <div class="ex-title"><small>สอบนอกตาราง · คุมสอบ</small><b id="pTitle"></b></div>
+    <div class="ex-title"><small><span data-kname>สอบนอกตาราง</span> · คุมสอบ</small><b id="pTitle"></b></div>
     <span class="sp"></span>
     <span class="pill" id="pState"></span>
     <button class="btn ghost sm" id="addTime">＋5 นาที</button>
@@ -141,7 +144,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
 </section>
 
 <dialog class="ex-dlg wide" id="exDlg"><div id="exDlgBody"></div></dialog>
-<script type="module" src="js/exam-host.js?v=20261222s"></script>
+<script type="module" src="js/exam-host.js?v=20261223a"></script>
 <script src="js/festival.js?v=20261222s" defer></script>
 
 <!-- ═══ QR ขยายเต็มจอ ═══ -->
@@ -158,7 +161,7 @@ try{if(localStorage.getItem('gc_teacher')){document.documentElement.classList.ad
   </div>
 </div>
 <script src="js/ui3d.js?v=20261222s" defer></script>
-<script type="module" src="js/gc-nav.js?v=20261222s" data-here="exam" data-header="header.topbar"></script>
-<script src="js/fresh.js?v=20261222s" data-build="20261222s" defer></script>
+<script type="module" src="js/gc-nav.js?v=20261223a" data-here="exam" data-header="header.topbar"></script>
+<script src="js/fresh.js?v=20261223a" data-build="20261223a" defer></script>
 </body>
 </html>
